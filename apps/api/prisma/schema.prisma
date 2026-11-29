@@ -33,3 +33,145 @@ model Verificacao {
   canal          String
   criadaEm       DateTime @default(now())
 }
+
+// ---------------------------------------------------------------------------
+// Better Auth (sessões anônimas, plugin `anonymous` + `bearer`). Issue #5.
+// Nomes e campos são os que o adaptador Prisma do Better Auth espera.
+
+model User {
+  id            String       @id
+  name          String
+  email         String       @unique
+  emailVerified Boolean      @default(false)
+  image         String?
+  isAnonymous   Boolean?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  dispositivo   Dispositivo?
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ---------------------------------------------------------------------------
+// Modo responsável (issue #5). Spec: docs/superpowers/specs/2026-11-29-modo-responsavel-design.md
+
+enum PapelDispositivo {
+  idoso
+  responsavel
+}
+
+// Um por sessão. Guarda só o estado da proteção, nunca o nome da pessoa.
+model Dispositivo {
+  id                  String           @id @default(uuid())
+  usuarioId           String           @unique
+  usuario             User             @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  papel               PapelDispositivo
+  estado              Json?
+  regraAtual          String?
+  versaoBase          Int?
+  vistoEm             DateTime?
+  tokenPush           String?
+  criadoEm            DateTime         @default(now())
+  pareamentos         Pareamento[]
+  acompanhadoPor      Acompanhamento[] @relation("idoso")
+  acompanha           Acompanhamento[] @relation("responsavel")
+  configuracao        Configuracao?    @relation("idoso")
+  configuracoesFeitas Configuracao[]   @relation("autor")
+  eventos             Evento[]
+}
+
+model Pareamento {
+  id       String      @id @default(uuid())
+  codigo   String
+  idosoId  String
+  idoso    Dispositivo @relation(fields: [idosoId], references: [id], onDelete: Cascade)
+  expiraEm DateTime
+  usadoEm  DateTime?
+  criadoEm DateTime    @default(now())
+
+  @@index([codigo])
+}
+
+model Acompanhamento {
+  id            String      @id @default(uuid())
+  responsavelId String
+  responsavel   Dispositivo @relation("responsavel", fields: [responsavelId], references: [id], onDelete: Cascade)
+  idosoId       String
+  idoso         Dispositivo @relation("idoso", fields: [idosoId], references: [id], onDelete: Cascade)
+  apelido       String
+  criadoEm      DateTime    @default(now())
+
+  @@unique([responsavelId, idosoId])
+}
+
+model Configuracao {
+  idosoId         String       @id
+  idoso           Dispositivo  @relation("idoso", fields: [idosoId], references: [id], onDelete: Cascade)
+  versao          Int
+  dados           Json
+  atualizadoEm    DateTime     @updatedAt
+  atualizadoPorId String?
+  atualizadoPor   Dispositivo? @relation("autor", fields: [atualizadoPorId], references: [id], onDelete: SetNull)
+}
+
+// O id vem do celular (UUID): reenviar o mesmo evento não duplica.
+model Evento {
+  id         String      @id
+  idosoId    String
+  idoso      Dispositivo @relation(fields: [idosoId], references: [id], onDelete: Cascade)
+  tipo       String
+  dados      Json
+  ocorridoEm DateTime
+  recebidoEm DateTime    @default(now())
+
+  @@index([idosoId, ocorridoEm])
+}

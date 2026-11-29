@@ -4,7 +4,10 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
     // Nos testes, o pacote compartilhado entra pelo código-fonte (no build, pelo dist).
-    alias: { '@sapos/regras': new URL('../../packages/regras/src/index.ts', import.meta.url).pathname },
+    alias: {
+      '@sapos/regras': new URL('../../packages/regras/src/index.ts', import.meta.url).pathname,
+      '@sapos/contratos': new URL('../../packages/contratos/src/index.ts', import.meta.url).pathname,
+    },
   },
   test: {
     globals: true,
