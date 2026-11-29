@@ -1,7 +1,7 @@
 // Responsável digita o código do celular da pessoa (mockup ParearResponsavel.dc.html).
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { ErroApi, SemInternet } from '../../src/api/cliente';
 import { aceitarPareamento } from '../../src/familia/api';
@@ -14,6 +14,17 @@ export default function ParearResponsavel() {
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const pronto = codigo.length === 6 && apelido.trim().length > 0 && !enviando;
+
+  // Sem tela anterior (veio da escolha do modo, ou do painel ainda vazio), voltar leva à escolha
+  // do modo: ir ao painel vazio traria de volta para cá, e a pessoa ficaria presa.
+  useEffect(() => {
+    const assinatura = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (router.canGoBack()) return false;
+      router.replace('/modo');
+      return true;
+    });
+    return () => assinatura.remove();
+  }, []);
 
   const ligar = async () => {
     if (!pronto) return;
@@ -46,7 +57,7 @@ export default function ParearResponsavel() {
 
   return (
     <ScrollView style={estilos.tela} contentContainerStyle={estilos.conteudo} keyboardShouldPersistTaps="handled">
-      <Voltar rotulo="Voltar" para="/familia" />
+      <Voltar rotulo="Voltar" para="/modo" />
       <Text style={[texto.titulo, estilos.ink]} accessibilityRole="header">
         Ligar ao celular de quem você vai acompanhar
       </Text>

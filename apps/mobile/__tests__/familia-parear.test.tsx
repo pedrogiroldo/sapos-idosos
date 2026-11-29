@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { BackHandler } from 'react-native';
 import { router } from 'expo-router';
 
 import ParearResponsavel from '../app/familia/parear';
@@ -19,6 +20,27 @@ async function preencher(codigo: string, apelido: string) {
 }
 
 describe('responsável digita o código', () => {
+  it('sem tela anterior, "Voltar" leva à escolha do modo (senão o painel vazio manda de volta para cá)', async () => {
+    await render(<ParearResponsavel />);
+    await fireEvent.press(screen.getByText('Voltar'));
+    expect(router.replace).toHaveBeenCalledWith('/modo');
+  });
+
+  it('o botão voltar do Android também leva à escolha do modo', async () => {
+    const assinar = jest.spyOn(BackHandler, 'addEventListener');
+    await render(<ParearResponsavel />);
+    const aoVoltar = assinar.mock.calls.at(-1)?.[1] as () => boolean;
+    expect(aoVoltar()).toBe(true);
+    expect(router.replace).toHaveBeenCalledWith('/modo');
+  });
+
+  it('vindo do painel ("Acompanhar outra pessoa"), "Voltar" volta ao painel', async () => {
+    (router.canGoBack as jest.Mock).mockReturnValueOnce(true);
+    await render(<ParearResponsavel />);
+    await fireEvent.press(screen.getByText('Voltar'));
+    expect(router.back).toHaveBeenCalled();
+  });
+
   it('com 5 números o botão fica desligado', async () => {
     await render(<ParearResponsavel />);
     await preencher('48291', 'Mãe');
