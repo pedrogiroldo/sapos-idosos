@@ -33,3 +33,46 @@ model Verificacao {
   canal          String
   criadaEm       DateTime @default(now())
 }
+
+// Aparelho do app (sem conta): guarda só o hash da chave que ele recebeu ao se registrar.
+model Dispositivo {
+  id        String   @id @default(cuid())
+  chaveHash String   @unique
+  criadoEm  DateTime @default(now())
+}
+
+// Como o assistente deve ligar para o idoso.
+model ConfigChamadas {
+  dispositivoId String  @id
+  telefone      String
+  tratamento    String
+  ativa         Boolean
+}
+
+// Uma ligação com o assistente. Não guarda áudio nem transcrição: só a decisão e a frase final.
+model ChamadaAssistida {
+  id            String    @id @default(cuid())
+  dispositivoId String
+  numeroOrigem  String?
+  sidTwilio     String?   @unique
+  estado        String
+  decisao       String?
+  frase         String?
+  resultado     String?
+  criadaEm      DateTime  @default(now())
+  encerradaEm   DateTime?
+
+  @@index([dispositivoId, criadaEm])
+}
+
+// O que o app mostra ao idoso/família sobre as ligações (interface com a issue #5).
+model EventoChamada {
+  id            String   @id @default(cuid())
+  dispositivoId String
+  tipo          String
+  numeroOrigem  String?
+  frase         String?
+  criadoEm      DateTime @default(now())
+
+  @@index([dispositivoId, criadoEm])
+}

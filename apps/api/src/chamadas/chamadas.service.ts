@@ -1,0 +1,176 @@
+import { BadGatewayException, ConflictException, HttpException, HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { EventEmitter } from 'node:events';
+
+import { PrismaService } from '../prisma/prisma.service.js';
+import { hashDaChave, novaChave } from './chaves.js';
+import {
+  type DecisaoAssistente,
+  type EstadoChamada,
+  type ResultadoChamada,
+  type Telefonia,
+  TELEFONIA,
+  type TipoEvento,
+} from './tipos.js';
+
+const LIMITE_POR_HORA = 6;
+const UMA_HORA = 60 * 60 * 1000;
+
+export type ConfigChamadasDados = { telefone: string; tratamento: string; ativa: boolean };
+export type EventoChamadaDados = { id: string; tipo: string; numeroOrigem: string | null; frase: string | null; criadoEm: Date };
+
+// Emite 'mesclada' (id) e 'resultado' (id, resultado) para a camada de voz.
+@Injectable()
+export class ChamadasService extends EventEmitter {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(TELEFONIA) private readonly telefonia: Telefonia,
+  ) {
+    super();
+  }
+
+  async registrarDispositivo(): Promise<{ id: string; chave: string }> {
+    const chave = novaChave();
+    const { id } = await this.prisma.dispositivo.create({ data: { chaveHash: hashDaChave(chave) } });
+    return { id, chave };
+  }
+
+  async salvarConfig(dispositivoId: string, config: ConfigChamadasDados): Promise<void> {
+    await this.prisma.configChamadas.upsert({
+      where: { dispositivoId },
+      create: { dispositivoId, ...config },
+      update: config,
+    });
+  }
+
+  async buscarConfig(dispositivoId: string): Promise<ConfigChamadasDados> {
+    const config = await this.prisma.configChamadas.findUnique({ where: { dispositivoId } });
+    if (!config) throw new NotFoundException();
+    return { telefone: config.telefone, tratamento: config.tratamento, ativa: config.ativa };
+  }
+
+  async pedir(dispositivoId: string, numeroOrigem?: string): Promise<{ id: string }> {
+    const config = await this.prisma.configChamadas.findUnique({ where: { dispositivoId } });
+    if (!config?.ativa) throw new ConflictException('Ligações assistidas não estão ativas.');
+
+    const recentes = await this.prisma.chamadaAssistida.count({
+      where: { dispositivoId, criadaEm: { gte: new Date(Date.now() - UMA_HORA) } },
+    });
+    if (recentes >= LIMITE_POR_HORA) {
+      throw new HttpException('Muitas ligações na última hora.', HttpStatus.TOO_MANY_REQUESTS);
+    }
+
+    const chamada = await this.prisma.chamadaAssistida.create({
+      data: { dispositivoId, numeroOrigem: numeroOrigem ?? null, estado: 'pedida' satisfies EstadoChamada },
+    });
+    try {
+      const { sid } = await this.telefonia.ligar({ para: config.telefone, chamadaId: chamada.id });
+      await this.prisma.chamadaAssistida.update({ where: { id: chamada.id }, data: { sidTwilio: sid } });
+    } catch {
+      await this.encerrar(chamada.id, 'falhou');
+      await this.criarEvento(dispositivoId, 'falhou', numeroOrigem ?? null, null);
+      throw new BadGatewayException('Não foi possível ligar agora.');
+    }
+    return { id: chamada.id };
+  }
+
+  async buscar(dispositivoId: string, id: string): Promise<{ estado: string; decisao?: string; frase?: string }> {
+    const chamada = await this.daqui(dispositivoId, id);
+    return {
+      estado: chamada.estado,
+      ...(chamada.decisao && { decisao: chamada.decisao }),
+      ...(chamada.frase && { frase: chamada.frase }),
+    };
+  }
+
+  async mesclada(dispositivoId: string, id: string): Promise<void> {
+    await this.daqui(dispositivoId, id);
+    await this.mudarEstado(id, 'conversando');
+    this.aoMesclar(id);
+  }
+
+  async resultado(dispositivoId: string, id: string, resultado: ResultadoChamada): Promise<void> {
+    const chamada = await this.daqui(dispositivoId, id);
+    await this.encerrar(id, resultado);
+    const tipo = this.tipoDoResultado(resultado, chamada.decisao);
+    // "golpe" já gerou o evento "golpe_barrado" na hora da decisão.
+    if (tipo) await this.criarEvento(dispositivoId, tipo, chamada.numeroOrigem, chamada.frase);
+    this.aoResultado(id, resultado);
+  }
+
+  async eventos(dispositivoId: string, desde?: Date): Promise<EventoChamadaDados[]> {
+    return this.prisma.eventoChamada.findMany({
+      where: { dispositivoId, ...(desde && { criadoEm: { gt: desde } }) },
+      select: { id: true, tipo: true, numeroOrigem: true, frase: true, criadoEm: true },
+      orderBy: { criadoEm: 'desc' },
+    });
+  }
+
+  // --- usados pela camada de voz ---
+
+  async marcarConectada(id: string): Promise<void> {
+    await this.mudarEstado(id, 'conectada');
+  }
+
+  async registrarDecisao(id: string, decisao: DecisaoAssistente, frase: string): Promise<void> {
+    const chamada = await this.prisma.chamadaAssistida.update({
+      where: { id },
+      data: { estado: 'decidida' satisfies EstadoChamada, decisao, frase },
+    });
+    if (decisao === 'golpe') await this.criarEvento(chamada.dispositivoId, 'golpe_barrado', chamada.numeroOrigem, frase);
+  }
+
+  async buscarParaVoz(
+    id: string,
+  ): Promise<{ id: string; dispositivoId: string; tratamento: string; estado: string } | null> {
+    const chamada = await this.prisma.chamadaAssistida.findUnique({ where: { id } });
+    if (!chamada) return null;
+    const config = await this.prisma.configChamadas.findUnique({ where: { dispositivoId: chamada.dispositivoId } });
+    if (!config) return null;
+    return { id: chamada.id, dispositivoId: chamada.dispositivoId, tratamento: config.tratamento, estado: chamada.estado };
+  }
+
+  // A Twilio avisou que a ligação acabou: fecha a chamada se ainda estiver aberta.
+  async encerrarPorTwilio(sid: string): Promise<void> {
+    await this.prisma.chamadaAssistida.updateMany({
+      where: { sidTwilio: sid, estado: { not: 'encerrada' } },
+      data: { estado: 'encerrada' satisfies EstadoChamada, encerradaEm: new Date() },
+    });
+  }
+
+  aoMesclar(id: string): void {
+    this.emit('mesclada', id);
+  }
+
+  aoResultado(id: string, resultado: ResultadoChamada): void {
+    this.emit('resultado', id, resultado);
+  }
+
+  // --- internos ---
+
+  private async daqui(dispositivoId: string, id: string) {
+    const chamada = await this.prisma.chamadaAssistida.findFirst({ where: { id, dispositivoId } });
+    if (!chamada) throw new NotFoundException();
+    return chamada;
+  }
+
+  private async mudarEstado(id: string, estado: EstadoChamada): Promise<void> {
+    await this.prisma.chamadaAssistida.update({ where: { id }, data: { estado } });
+  }
+
+  private async encerrar(id: string, resultado: ResultadoChamada): Promise<void> {
+    await this.prisma.chamadaAssistida.update({
+      where: { id },
+      data: { estado: 'encerrada' satisfies EstadoChamada, resultado, encerradaEm: new Date() },
+    });
+  }
+
+  private tipoDoResultado(resultado: ResultadoChamada, decisao: string | null): TipoEvento | null {
+    if (resultado === 'desistiu' || resultado === 'falhou') return resultado;
+    if (decisao === 'golpe') return null;
+    return decisao === 'legitimo' ? 'ligacao_aprovada' : 'sem_certeza';
+  }
+
+  private async criarEvento(dispositivoId: string, tipo: TipoEvento, numeroOrigem: string | null, frase: string | null) {
+    await this.prisma.eventoChamada.create({ data: { dispositivoId, tipo, numeroOrigem, frase } });
+  }
+}

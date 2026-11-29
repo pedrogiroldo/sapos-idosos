@@ -1,0 +1,256 @@
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { App } from 'supertest/types.js';
+
+import { ChamadasService } from '../src/chamadas/chamadas.service.js';
+import { TELEFONIA } from '../src/chamadas/tipos.js';
+import { AppModule } from '../src/app.module.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { criarDispositivo, limparChamadas } from './apoio-chamadas.js';
+
+const TELEFONE = '+5511900000001';
+const ORIGEM = '+5511900000042';
+const FRASE = 'Ana, da clínica, quer confirmar sua consulta.';
+
+async function montarApp() {
+  let n = 0;
+  const ligar = vi.fn().mockImplementation(async () => ({ sid: `CA_FALSO_${++n}` }));
+  const desligar = vi.fn().mockResolvedValue(undefined);
+  const modulo = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(TELEFONIA)
+    .useValue({ ligar, desligar })
+    .compile();
+  const app = modulo.createNestApplication<INestApplication<App>>();
+  await app.init();
+  return { app, ligar, desligar };
+}
+
+describe('chamadas (e2e)', () => {
+  let app: INestApplication<App>;
+  let ligar: ReturnType<typeof vi.fn>;
+  let servico: ChamadasService;
+  let prisma: PrismaService;
+  let a: { id: string; chave: string };
+  let b: { id: string; chave: string };
+
+  const com = (aparelho: { chave: string }) => ({ Authorization: `Bearer ${aparelho.chave}` });
+  const configurar = (aparelho: { chave: string }, corpo = { telefone: '(11) 90000-0001', tratamento: 'Dona Maria', ativa: true }) =>
+    request(app.getHttpServer()).put('/chamadas/config').set(com(aparelho)).send(corpo);
+  const pedir = (aparelho: { chave: string }, corpo: object = { numeroOrigem: ORIGEM }) =>
+    request(app.getHttpServer()).post('/chamadas').set(com(aparelho)).send(corpo);
+  const eventos = async (aparelho: { chave: string }) =>
+    (await request(app.getHttpServer()).get('/chamadas/eventos').set(com(aparelho)).expect(200)).body as {
+      tipo: string;
+      numeroOrigem: string | null;
+      frase: string | null;
+    }[];
+
+  beforeAll(async () => {
+    ({ app, ligar } = await montarApp());
+    prisma = app.get(PrismaService);
+    servico = app.get(ChamadasService);
+    await limparChamadas(prisma);
+    a = await criarDispositivo(app);
+    b = await criarDispositivo(app);
+  });
+
+  afterAll(async () => {
+    await limparChamadas(prisma);
+    await app.close();
+  });
+
+  beforeEach(async () => {
+    ligar.mockClear();
+    await prisma.eventoChamada.deleteMany();
+    await prisma.chamadaAssistida.deleteMany();
+    await prisma.configChamadas.deleteMany();
+  });
+
+  describe('chave do aparelho', () => {
+    it('sem Authorization dá 401', async () => {
+      await request(app.getHttpServer()).get('/chamadas/config').expect(401);
+      await request(app.getHttpServer()).post('/chamadas').send({}).expect(401);
+      await request(app.getHttpServer()).get('/chamadas/eventos').expect(401);
+    });
+
+    it('chave errada dá 401', async () => {
+      await request(app.getHttpServer()).get('/chamadas/config').set({ Authorization: 'Bearer errada' }).expect(401);
+    });
+
+    it('só o hash da chave fica no banco', async () => {
+      const guardado = await prisma.dispositivo.findUniqueOrThrow({ where: { id: a.id } });
+      expect(a.chave).toMatch(/^[0-9a-f]{64}$/);
+      expect(guardado.chaveHash).not.toBe(a.chave);
+    });
+  });
+
+  describe('config', () => {
+    it('PUT normaliza o telefone e GET devolve a config', async () => {
+      await configurar(a).expect(200);
+      const r = await request(app.getHttpServer()).get('/chamadas/config').set(com(a)).expect(200);
+      expect(r.body).toEqual({
+        telefone: TELEFONE,
+        tratamento: 'Dona Maria',
+        ativa: true,
+        numeroAssistente: process.env.TWILIO_NUMERO,
+        contaDeTeste: process.env.TWILIO_CONTA_DE_TESTE === 'true',
+      });
+    });
+
+    it('telefone inválido dá 400', async () => {
+      await configurar(a, { telefone: '123', tratamento: 'Dona Maria', ativa: true }).expect(400);
+    });
+
+    it('sem config dá 404', async () => {
+      await request(app.getHttpServer()).get('/chamadas/config').set(com(a)).expect(404);
+    });
+  });
+
+  describe('POST /chamadas', () => {
+    it('sem config dá 409', async () => {
+      await pedir(a).expect(409);
+      expect(ligar).not.toHaveBeenCalled();
+    });
+
+    it('config inativa dá 409', async () => {
+      await configurar(a, { telefone: '11900000001', tratamento: 'Dona Maria', ativa: false }).expect(200);
+      await pedir(a).expect(409);
+    });
+
+    it('com config liga para o telefone do idoso', async () => {
+      await configurar(a).expect(200);
+      const r = await pedir(a).expect(201);
+      expect(ligar).toHaveBeenCalledWith({ para: TELEFONE, chamadaId: r.body.id });
+      const chamada = await prisma.chamadaAssistida.findUniqueOrThrow({ where: { id: r.body.id } });
+      expect(chamada).toMatchObject({ estado: 'pedida', numeroOrigem: ORIGEM, sidTwilio: expect.stringMatching(/^CA_FALSO_/) });
+    });
+
+    it('numeroOrigem é opcional', async () => {
+      await configurar(a).expect(200);
+      await pedir(a, {}).expect(201);
+    });
+
+    it('a 7ª chamada na mesma hora dá 429', async () => {
+      await configurar(b).expect(200);
+      for (let i = 0; i < 6; i++) {
+        await pedir(b).expect(201);
+      }
+      await pedir(b).expect(429);
+      expect(ligar).toHaveBeenCalledTimes(6);
+    });
+
+    it('telefonia que falha dá 502, encerra a chamada e cria o evento "falhou"', async () => {
+      await configurar(a).expect(200);
+      ligar.mockRejectedValueOnce(new Error('Twilio fora do ar'));
+      await pedir(a).expect(502);
+      const chamada = await prisma.chamadaAssistida.findFirstOrThrow({ where: { dispositivoId: a.id } });
+      expect(chamada).toMatchObject({ estado: 'encerrada', resultado: 'falhou' });
+      expect(chamada.encerradaEm).not.toBeNull();
+      expect((await eventos(a)).map((e) => e.tipo)).toEqual(['falhou']);
+    });
+  });
+
+  describe('fluxo da chamada', () => {
+    async function nova(aparelho = a) {
+      await configurar(aparelho).expect(200);
+      const r = await pedir(aparelho).expect(201);
+      return r.body.id as string;
+    }
+    const ver = (id: string, aparelho = a) => request(app.getHttpServer()).get(`/chamadas/${id}`).set(com(aparelho));
+
+    it('chamada de outro aparelho dá 404', async () => {
+      const id = await nova();
+      await ver(id, b).expect(404);
+      await request(app.getHttpServer()).post(`/chamadas/${id}/mesclada`).set(com(b)).expect(404);
+      await request(app.getHttpServer()).post(`/chamadas/${id}/resultado`).set(com(b)).send({ resultado: 'atendeu' }).expect(404);
+    });
+
+    it('conectada, mesclada, decisão e resultado "atendeu" aprovam a ligação', async () => {
+      const id = await nova();
+      expect((await ver(id).expect(200)).body).toEqual({ estado: 'pedida' });
+
+      await servico.marcarConectada(id);
+      expect((await ver(id).expect(200)).body.estado).toBe('conectada');
+
+      const ganchos: string[] = [];
+      servico.on('mesclada', (x: string) => ganchos.push(`mesclada:${x}`));
+      servico.on('resultado', (x: string, r: string) => ganchos.push(`resultado:${x}:${r}`));
+
+      await request(app.getHttpServer()).post(`/chamadas/${id}/mesclada`).set(com(a)).expect(204);
+      expect((await ver(id).expect(200)).body.estado).toBe('conversando');
+
+      await servico.registrarDecisao(id, 'legitimo', FRASE);
+      expect((await ver(id).expect(200)).body).toEqual({ estado: 'decidida', decisao: 'legitimo', frase: FRASE });
+      expect(await eventos(a)).toEqual([]);
+
+      await request(app.getHttpServer()).post(`/chamadas/${id}/resultado`).set(com(a)).send({ resultado: 'atendeu' }).expect(204);
+      expect((await ver(id).expect(200)).body.estado).toBe('encerrada');
+      expect(await eventos(a)).toMatchObject([{ tipo: 'ligacao_aprovada', numeroOrigem: ORIGEM, frase: FRASE }]);
+      expect(ganchos).toEqual([`mesclada:${id}`, `resultado:${id}:atendeu`]);
+      servico.removeAllListeners();
+    });
+
+    it('decisão "golpe" cria já o evento "golpe_barrado" com o número de origem', async () => {
+      const id = await nova();
+      await servico.registrarDecisao(id, 'golpe', 'Parece golpe do falso banco.');
+      expect(await eventos(a)).toMatchObject([{ tipo: 'golpe_barrado', numeroOrigem: ORIGEM }]);
+      await request(app.getHttpServer()).post(`/chamadas/${id}/resultado`).set(com(a)).send({ resultado: 'recusou' }).expect(204);
+      expect((await eventos(a)).map((e) => e.tipo)).toEqual(['golpe_barrado']);
+    });
+
+    it('resultado "atendeu" sem certeza vira o evento "sem_certeza"', async () => {
+      const id = await nova();
+      await servico.registrarDecisao(id, 'sem_certeza', 'Não deu para saber.');
+      await request(app.getHttpServer()).post(`/chamadas/${id}/resultado`).set(com(a)).send({ resultado: 'atendeu' }).expect(204);
+      expect((await eventos(a)).map((e) => e.tipo)).toEqual(['sem_certeza']);
+    });
+
+    it('resultado "desistiu" cria o evento "desistiu"', async () => {
+      const id = await nova();
+      await request(app.getHttpServer()).post(`/chamadas/${id}/resultado`).set(com(a)).send({ resultado: 'desistiu' }).expect(204);
+      expect((await eventos(a)).map((e) => e.tipo)).toEqual(['desistiu']);
+    });
+
+    it('resultado inválido dá 400', async () => {
+      const id = await nova();
+      await request(app.getHttpServer()).post(`/chamadas/${id}/resultado`).set(com(a)).send({ resultado: 'xis' }).expect(400);
+    });
+
+    it('buscarParaVoz devolve o tratamento; encerrarPorTwilio encerra pelo sid', async () => {
+      const id = await nova();
+      expect(await servico.buscarParaVoz(id)).toEqual({ id, dispositivoId: a.id, tratamento: 'Dona Maria', estado: 'pedida' });
+      expect(await servico.buscarParaVoz('inexistente')).toBeNull();
+      const { sidTwilio } = await prisma.chamadaAssistida.findUniqueOrThrow({ where: { id } });
+      await servico.encerrarPorTwilio(sidTwilio!);
+      expect((await ver(id).expect(200)).body.estado).toBe('encerrada');
+    });
+
+    it('eventos: mais novos primeiro e filtro "desde"', async () => {
+      const id1 = await nova();
+      await servico.registrarDecisao(id1, 'golpe', 'golpe 1');
+      const meio = new Date().toISOString();
+      await new Promise((r) => setTimeout(r, 20));
+      const id2 = await nova();
+      await servico.registrarDecisao(id2, 'golpe', 'golpe 2');
+      expect((await eventos(a)).map((e) => e.frase)).toEqual(['golpe 2', 'golpe 1']);
+      const r = await request(app.getHttpServer()).get(`/chamadas/eventos?desde=${meio}`).set(com(a)).expect(200);
+      expect(r.body.map((e: { frase: string }) => e.frase)).toEqual(['golpe 2']);
+      await request(app.getHttpServer()).get('/chamadas/eventos?desde=ontem').set(com(a)).expect(400);
+      expect(await eventos(b)).toEqual([]);
+    });
+  });
+});
+
+describe('POST /chamadas/dispositivos (e2e)', () => {
+  it('limita a 5 registros por hora por IP', async () => {
+    const { app } = await montarApp();
+    try {
+      for (let i = 0; i < 5; i++) await criarDispositivo(app);
+      await request(app.getHttpServer()).post('/chamadas/dispositivos').expect(429);
+    } finally {
+      await limparChamadas(app.get(PrismaService));
+      await app.close();
+    }
+  });
+});
