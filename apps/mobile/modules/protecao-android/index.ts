@@ -1,4 +1,6 @@
 // O alerta de ligação abre `saposidosos://alerta-ligacao?numero=<E.164>&tipo=<TipoGolpe>`.
+import type { ResultadoVerificacao } from '@sapos/regras';
+
 import Nativo from './src/ProtecaoAndroidModule';
 import type { NumeroGolpe, Regra, TipoGolpe } from './src/ProtecaoAndroid.types';
 
@@ -22,3 +24,11 @@ export const totalNumeros = (): number => Nativo.totalNumeros();
 export const definirRegra = (regra: Regra): void => Nativo.definirRegra(regra);
 export const regra = (): Regra => Nativo.regra();
 export const encerrarChamada = (): boolean => Nativo.encerrarChamada();
+export const leitorAtivo = (): boolean => Nativo.leitorAtivo();
+export const abrirConfiguracaoAcessibilidade = (): void => Nativo.abrirConfiguracaoAcessibilidade();
+// Só os campos do veredito vão para o link da notificação: nunca o texto da mensagem.
+export const mostrarAlertaMensagem = (r: ResultadoVerificacao, conversa: string): void =>
+  Nativo.mostrarAlertaMensagem(
+    JSON.stringify({ veredito: r.veredito, tipo: r.tipo, frase: r.frase, motivos: r.motivos, origem: r.origem }),
+    conversa,
+  );

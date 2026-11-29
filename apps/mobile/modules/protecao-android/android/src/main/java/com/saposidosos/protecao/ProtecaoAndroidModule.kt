@@ -2,6 +2,7 @@ package com.saposidosos.protecao
 
 import android.Manifest
 import android.app.role.RoleManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -137,6 +138,24 @@ class ProtecaoAndroidModule : Module() {
         Regra.AVISAR -> "avisar"
         Regra.BLOQUEAR -> "bloquear"
       }
+    }
+
+    // Leitura do WhatsApp: o serviço de acessibilidade está ligado nas configurações?
+    Function("leitorAtivo") {
+      val ligados = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+      val nosso = ComponentName(context, LeitorWhatsappService::class.java)
+      ligados.split(':').any { ComponentName.unflattenFromString(it) == nosso }
+    }
+
+    Function("abrirConfiguracaoAcessibilidade") {
+      val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+      val atividade = appContext.currentActivity
+      if (atividade != null) atividade.startActivity(intent)
+      else context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    Function("mostrarAlertaMensagem") { resultadoJson: String, conversa: String ->
+      AlertaMensagem.mostrar(context, resultadoJson, conversa)
     }
 
     Function("encerrarChamada") {

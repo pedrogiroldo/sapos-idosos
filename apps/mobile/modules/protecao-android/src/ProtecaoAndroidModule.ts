@@ -19,6 +19,9 @@ declare class ProtecaoAndroidModule extends NativeModule<{}> {
   definirRegra(regra: Regra): void;
   regra(): Regra;
   encerrarChamada(): boolean;
+  leitorAtivo(): boolean;
+  abrirConfiguracaoAcessibilidade(): void;
+  mostrarAlertaMensagem(resultadoJson: string, conversa: string): void;
 }
 
 export default requireNativeModule<ProtecaoAndroidModule>('ProtecaoAndroid');
