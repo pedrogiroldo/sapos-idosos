@@ -41,7 +41,17 @@ class Juncao(
     }
   }
   private val tentarMesclar = Runnable { protegido { mesclar() } }
-  private val desistir = Runnable { protegido { terminar(false, "sem conferência em ${TEMPO_LIMITE_MS} ms") } }
+  private val desistir = Runnable {
+    protegido {
+      // Se no prazo existe uma conferência viva, a junção aconteceu de um jeito que não reconhecemos:
+      // tratar como juntada; senão a queda segura deixaria essa conferência escondida.
+      if (conferenciaViva() != null) {
+        terminar(true, "conferência viva no prazo")
+      } else {
+        terminar(false, "sem conferência em ${TEMPO_LIMITE_MS} ms")
+      }
+    }
+  }
 
   fun iniciar(primeira: Call, assistente: Call, todas: () -> List<Call>) {
     cancelar()
@@ -114,13 +124,15 @@ class Juncao(
     val ligacoes = todas()
     ligacoes.firstOrNull { it.children.size >= 2 }?.let { return "conferência com ${it.children.size} filhas" }
     if (p.parent != null && p.parent == a.parent) return "as duas com o mesmo pai"
-    val conferencia = ligacoes.firstOrNull {
-      it != p && it != a && estadoDe(it) != Call.STATE_DISCONNECTED &&
-        it.details.hasProperty(Call.Details.PROPERTY_CONFERENCE)
-    }
+    val conferencia = conferenciaViva()
     val originaisAcabaram = estadoDe(p) == Call.STATE_DISCONNECTED && estadoDe(a) == Call.STATE_DISCONNECTED
     if (conferencia != null && originaisAcabaram) return "conferência nova e pernas originais encerradas"
     return null
+  }
+
+  private fun conferenciaViva(): Call? = todas().firstOrNull {
+    it != primeira && it != assistente && estadoDe(it) != Call.STATE_DISCONNECTED &&
+      it.details.hasProperty(Call.Details.PROPERTY_CONFERENCE)
   }
 
   private fun terminar(ok: Boolean, motivo: String) {

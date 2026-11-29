@@ -38,6 +38,7 @@ class ServicoChamadas : InCallService() {
   private val ocultas = mutableSetOf<Call>() // ligações que o idoso não vê (fase da assistente, encerrando)
   private lateinit var campainha: Campainha
   private lateinit var fluxo: FluxoAssistente
+  private lateinit var telaBloqueada: TelaBloqueada
 
   private val retorno = object : Call.Callback() {
     override fun onStateChanged(call: Call, state: Int) = aoMudarEstado(call, state)
@@ -51,7 +52,10 @@ class ServicoChamadas : InCallService() {
     super.onCreate()
     campainha = Campainha(this)
     fluxo = FluxoAssistente(this, principal, rede, campainha, diario, { chamadas.toList() }, ocultas, ::mudou)
+    telaBloqueada = TelaBloqueada(application).also { it.registrar() }
     atual = this
+    // Processo novo: um volume que o anterior deixou no mínimo volta (só com ligação no fone de ouvido).
+    fluxo.restaurarPendente()
   }
 
   override fun onDestroy() {
@@ -60,6 +64,7 @@ class ServicoChamadas : InCallService() {
     fluxo.encerrar()
     campainha.parar()
     rede.shutdown() // deixa terminar os avisos já enfileirados
+    telaBloqueada.desregistrar()
     TelaChamada.cancelar(this)
     publicar(EstadoChamada.NENHUMA)
     super.onDestroy()
@@ -70,15 +75,25 @@ class ServicoChamadas : InCallService() {
     call.registerCallback(retorno, principal)
     diario.log("ligação adicionada: ${Juncao.nomeEstado(estadoDe(call))} ${Diario.mascarar(FluxoAssistente.numeroBruto(call))}")
     try {
+      val estado = estadoDe(call)
       when {
         call.details.hasProperty(Call.Details.PROPERTY_CONFERENCE) -> fluxo.aoAdicionarConferencia(call)
-        estadoDe(call) == Call.STATE_RINGING -> classificarRecebida(call)
-        else -> TelaChamada.abrirDireto(this, TelaChamada.linkChamada()) // ligação feita pelo idoso
+        estado == Call.STATE_RINGING -> classificarRecebida(call)
+        // Uma ligação que o idoso está fazendo nunca é adotada pelo fluxo.
+        estado !in DISCANDO && fluxo.aoAdicionarDuranteFluxo(call) -> Unit
+        estado in DISCANDO -> TelaChamada.abrirDireto(this, TelaChamada.linkChamada()) // ligação feita pelo idoso
+        else -> {
+          // Ativa ou em espera ao (re)ligar o serviço: o processo anterior pode ter morrido no meio do fluxo.
+          fluxo.restaurarPendente(desmutar = true)
+          TelaChamada.mostrar(this, TelaChamada.linkChamada(), "Ligação em andamento", "Toque para voltar à ligação.", false)
+        }
       }
     } catch (e: Exception) {
-      // Na dúvida, a ligação aparece e toca como qualquer outra.
+      // Na dúvida, a ligação aparece e toca como qualquer outra, mesmo silenciada pela triagem.
       diario.log("falha ao classificar: ${e.javaClass.simpleName}: ${e.message}")
-      if (estadoDe(call) == Call.STATE_RINGING && !fluxo.emFluxo) tocarComum(call, false)
+      protegido("tocar após falha") {
+        if (estadoDe(call) == Call.STATE_RINGING && call !in ocultas) tocarComum(call, outrasVivas(call), falhou = true)
+      }
     }
     mudou()
   }
@@ -88,6 +103,7 @@ class ServicoChamadas : InCallService() {
     chamadas -= call
     ocultas -= call
     fluxo.aoRemover(call)
+    FilaAssistente.esquecerSilenciada(Numero.normalizar(FluxoAssistente.numeroBruto(call)))
     if (chamadas.isEmpty()) {
       campainha.parar()
       fluxo.aoAcabarTudo()
@@ -115,19 +131,31 @@ class ServicoChamadas : InCallService() {
       FilaAssistente.consumir(numero)
       return fluxo.chegouOutra(call)
     }
-    val outrasVivas = chamadas.any { it != call && estadoDe(it) != Call.STATE_DISCONNECTED }
+    val outras = outrasVivas(call)
     // Com outra ligação em curso a assistente não entra: atender mudo poria a outra em espera.
-    if (FilaAssistente.consumir(numero) && !outrasVivas && fluxo.estado == Estado.OCIOSA) {
+    if (FilaAssistente.consumir(numero) && !outras && fluxo.estado == Estado.OCIOSA) {
       return fluxo.iniciar(call, numero, base.contaDeTeste)
     }
-    tocarComum(call, outrasVivas)
+    fluxo.restaurarPendente()
+    tocarComum(call, outras, falhou = false)
   }
 
-  private fun tocarComum(call: Call, outrasVivas: Boolean) {
-    val silenciosa = call.details.extras?.getBoolean(Call.EXTRA_SILENT_RINGING_REQUESTED) == true
-    diario.log("ligação comum (silenciosa=$silenciosa, outras=$outrasVivas)")
-    if (!silenciosa && !outrasVivas) campainha.tocar()
-    TelaChamada.mostrar(this, TelaChamada.linkChamada(), "Ligação", "Toque para ver quem é.", !silenciosa)
+  private fun outrasVivas(call: Call) = chamadas.any { it != call && estadoDe(it) != Call.STATE_DISCONNECTED }
+
+  /**
+   * C1: se fomos nós que silenciamos para a assistente e o fluxo não começou, o pedido de silêncio
+   * do Android não vale: toca com tela cheia (ver [toqueComum]).
+   */
+  private fun tocarComum(call: Call, outrasVivas: Boolean, falhou: Boolean) {
+    val silencioPedido = call.details.extras?.getBoolean(Call.EXTRA_SILENT_RINGING_REQUESTED) == true
+    val nossa = FilaAssistente.silenciadaPorNos(Numero.normalizar(FluxoAssistente.numeroBruto(call)))
+    val toque = toqueComum(silencioPedido, nossa, outrasVivas, falhou)
+    diario.log(
+      "ligação comum (silêncio pedido=$silencioPedido, silenciada por nós=$nossa, outras=$outrasVivas, " +
+        "falhou=$falhou): tocar=${toque.tocar} tela cheia=${toque.telaCheia}",
+    )
+    if (toque.tocar) campainha.tocar()
+    TelaChamada.mostrar(this, TelaChamada.linkChamada(), "Ligação", "Toque para ver quem é.", toque.telaCheia)
   }
 
   private fun aoMudarEstado(call: Call, estado: Int) {
@@ -193,14 +221,23 @@ class ServicoChamadas : InCallService() {
 
   private fun mudou() {
     fluxo.verificarJuncao()
-    val chamada = foco() ?: return publicar(EstadoChamada.NENHUMA)
+    val chamada = foco()
+    // Por cima do bloqueio só enquanto há uma ligação visível para o idoso.
+    telaBloqueada.definir(chamada != null)
+    if (chamada == null) {
+      TelaChamada.esconderSeVisivel(this)
+      return publicar(EstadoChamada.NENHUMA)
+    }
     val doFluxo = fluxo.ehDoFluxo(chamada)
     val audio = audio()
+    val recebendo = estadoDe(chamada) == Call.STATE_RINGING ||
+      (doFluxo && (fluxo.fingindoTocar || fluxo.estado == Estado.TOCANDO_RESUMO))
+    // Atendida (pela tela ou pela notificação): os botões Atender/Recusar saem da notificação.
+    if (!recebendo) TelaChamada.emAndamento(this)
     publicar(
       EstadoChamada(
         ativa = true,
-        recebendo = estadoDe(chamada) == Call.STATE_RINGING ||
-          (doFluxo && (fluxo.fingindoTocar || fluxo.estado == Estado.TOCANDO_RESUMO)),
+        recebendo = recebendo,
         numero = if (doFluxo) fluxo.numero else FluxoAssistente.numeroBruto(chamada)?.let { Numero.normalizar(it) ?: it },
         mudo = audio?.isMuted ?: false,
         vivaVoz = audio?.route == CallAudioState.ROUTE_SPEAKER,
@@ -223,11 +260,20 @@ class ServicoChamadas : InCallService() {
   @Suppress("DEPRECATION")
   private fun audio(): CallAudioState? = callAudioState
 
+  private inline fun protegido(oQue: String, bloco: () -> Unit) {
+    try {
+      bloco()
+    } catch (e: Exception) {
+      diario.log("falha ao $oQue: ${e.javaClass.simpleName}: ${e.message}")
+    }
+  }
+
   private fun rotulo(call: Call): String =
     fluxo.rotulo(call) ?: "ligação#${System.identityHashCode(call).toString(16)}"
 
   companion object {
     private const val DURACAO_TECLA_MS = 250L
+    private val DISCANDO = setOf(Call.STATE_DIALING, Call.STATE_CONNECTING, Call.STATE_SELECT_PHONE_ACCOUNT, Call.STATE_NEW)
 
     @Volatile private var atual: ServicoChamadas? = null
     @Volatile var ouvinte: ((EstadoChamada) -> Unit)? = null

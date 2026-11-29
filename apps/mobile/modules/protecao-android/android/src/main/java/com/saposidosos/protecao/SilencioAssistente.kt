@@ -10,9 +10,14 @@ import android.telecom.InCallService
 /**
  * Enquanto a assistente conversa, o idoso não pode ouvir nem ser ouvido: microfone mudo,
  * áudio no fone de ouvido (não no viva-voz nem no Bluetooth) e volume da ligação no mínimo.
- * [restaurar] devolve tudo como estava. Só na main thread.
+ * [restaurar] devolve tudo como estava. O volume de antes fica em disco ([GuardaVolume]) para
+ * voltar mesmo se o processo morrer no meio. Só na main thread.
  */
-class SilencioAssistente(private val servico: InCallService, private val log: (String) -> Unit) {
+class SilencioAssistente(
+  private val servico: InCallService,
+  private val guarda: GuardaVolume,
+  private val log: (String) -> Unit,
+) {
   var ativo = false
     private set
   private var volumeAnterior: Int? = null
@@ -21,8 +26,12 @@ class SilencioAssistente(private val servico: InCallService, private val log: (S
   fun silenciar() {
     if (!ativo) {
       ativo = true
-      rotaAnterior = servico.callAudioState?.route
-      volumeAnterior = audio()?.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
+      val rota = servico.callAudioState?.route
+      val volume = audio()?.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
+      // Com um pendente (o processo morreu abaixado), o atual é o mínimo: vale o guardado.
+      if (volume != null) guarda.guardar(volume, rota)
+      volumeAnterior = guarda.pendente() ?: volume
+      rotaAnterior = rota // a rota é desta ligação; a de uma ligação antiga não vale aqui
     }
     servico.setMuted(true)
     rotear(CallAudioState.ROUTE_EARPIECE)
@@ -38,15 +47,42 @@ class SilencioAssistente(private val servico: InCallService, private val log: (S
     volumeMinimo()
   }
 
-  fun restaurar() {
+  /**
+   * O volume primeiro, ainda com a rota no fone de ouvido em que foi abaixado (o volume é por
+   * saída); depois o microfone e a rota. Cada passo protegido: um não impede o outro.
+   * `comLigacao = false` (todas as ligações já acabaram): o Android pode gravar o volume em outra
+   * saída, então o pendente fica no disco e [restaurarPendente] confere na próxima ligação.
+   */
+  fun restaurar(comLigacao: Boolean = true) {
     if (!ativo) return
     ativo = false
-    servico.setMuted(false)
-    rotaAnterior?.let { if (it != CallAudioState.ROUTE_EARPIECE) rotear(it) }
-    volumeAnterior?.let { audio()?.setStreamVolume(AudioManager.STREAM_VOICE_CALL, it, 0) }
-    log("áudio restaurado: rota=${nomeRota(rotaAnterior)} volume=$volumeAnterior")
+    val volume = volumeAnterior
+    tentar("volume") { volume?.let { audio()?.setStreamVolume(AudioManager.STREAM_VOICE_CALL, it, 0) } }
+    if (comLigacao) guarda.limpar()
+    tentar("microfone") { servico.setMuted(false) }
+    tentar("rota") { rotaAnterior?.let { if (it != CallAudioState.ROUTE_EARPIECE) rotear(it) } }
+    log("áudio restaurado: rota=${nomeRota(rotaAnterior)} volume=$volume${if (comLigacao) "" else " (pendente até a próxima ligação)"}")
     rotaAnterior = null
     volumeAnterior = null
+  }
+
+  /**
+   * Volume que ficou abaixado (o processo morreu no meio do fluxo, ou a ligação acabou antes de
+   * devolvermos). Só com uma ligação no fone de ouvido, a saída em que foi abaixado; senão espera a
+   * próxima mudança de áudio. `desmutar`: ligação que sobreviveu a um processo que a deixou muda.
+   */
+  fun restaurarPendente(desmutar: Boolean = false) {
+    if (ativo) return
+    val pendente = guarda.pendente() ?: return
+    val estado = servico.callAudioState ?: return
+    if (desmutar && estado.isMuted) tentar("microfone") { servico.setMuted(false) }
+    if (estado.route != CallAudioState.ROUTE_EARPIECE) return
+    val audio = audio() ?: return
+    val atual = audio.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
+    val volume = guarda.aRestaurar(atual, audio.getStreamMinVolume(AudioManager.STREAM_VOICE_CALL))
+    if (volume != null) audio.setStreamVolume(AudioManager.STREAM_VOICE_CALL, volume, 0)
+    guarda.limpar()
+    log("volume pendente ($pendente): ${if (volume != null) "restaurado" else "o idoso já mudou para $atual; mantido"}")
   }
 
   /**
@@ -67,6 +103,14 @@ class SilencioAssistente(private val servico: InCallService, private val log: (S
     val minimo = audio.getStreamMinVolume(AudioManager.STREAM_VOICE_CALL)
     audio.setStreamVolume(AudioManager.STREAM_VOICE_CALL, minimo, 0)
     log("volume da ligação=${audio.getStreamVolume(AudioManager.STREAM_VOICE_CALL)} (mínimo=$minimo)")
+  }
+
+  private inline fun tentar(oQue: String, bloco: () -> Unit) {
+    try {
+      bloco()
+    } catch (e: Exception) {
+      log("falha ao restaurar $oQue: ${e.javaClass.simpleName}: ${e.message}")
+    }
   }
 
   private fun audio(): AudioManager? = servico.getSystemService(AudioManager::class.java)

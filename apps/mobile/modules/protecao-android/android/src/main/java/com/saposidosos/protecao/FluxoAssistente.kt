@@ -29,7 +29,9 @@ class Diario {
  * A ligação assistida: alimenta a [MaquinaAssistente] com eventos e executa os [Comando]s dela
  * (atender mudo, pedir a assistente, juntar na conferência, tocar, mostrar o resumo...).
  *
- * Regra de ouro: antes de o idoso entrar na conversa, qualquer falha vira "toca + tela de cuidado".
+ * Regra de ouro: antes de o idoso entrar na conversa, qualquer falha vira "toca + tela de cuidado";
+ * nunca desligar quem ligou por falha nossa; nunca deixar ligação viva escondida; nunca deixar o
+ * aparelho mudo ou no volume mínimo. As decisões puras estão em RegrasDiscador.kt.
  * Tudo na main thread; rede no executor [rede] ou na [ConsultaPeriodica].
  */
 class FluxoAssistente(
@@ -42,7 +44,7 @@ class FluxoAssistente(
   private val ocultas: MutableSet<Call>,
   private val mudou: () -> Unit,
 ) {
-  private val silencio = SilencioAssistente(servico, diario::log)
+  private val silencio = SilencioAssistente(servico, GuardaVolume.abrir(servico), diario::log)
   private val juncao = Juncao(principal, diario::log) { juntou -> aoTerminarJuncao(juntou) }
   private val consulta = ConsultaPeriodica(::cliente, principal) { enviar(it) }
   private var maquina = MaquinaAssistente(false)
@@ -52,13 +54,18 @@ class FluxoAssistente(
   private var assistentePendente: Call? = null
   private var outraPendente: Call? = null
   private var conferencia: Call? = null
+  private val surgidas = mutableSetOf<Call>() // toda conferência ou perna avulsa que surgiu durante o fluxo
+  private val encerrando = mutableSetOf<Call>() // sob DesligarTudo: nunca voltam a aparecer
   private var idChamada: String? = null
   private var pedido = 0
   private var mesclou = false
+  private var mescladoEmMs = 0L
+  private var desligouTudoEmMs = 0L
   private var teclasRestantes = 0
   private var decisaoGuardada: Evento.ChegouDecisao? = null // chegou antes de a junção terminar
   private val tempoEsgotou = Runnable { enviar(Evento.TempoEsgotou) }
   private val proximaTecla = Runnable { apertarTecla() }
+  private val limiteFingido = Runnable { desistirDoToqueFingido() }
 
   var numero: String? = null
     private set
@@ -77,16 +84,9 @@ class FluxoAssistente(
   fun iniciar(call: Call, numero: String?, contaDeTeste: Boolean) {
     maquina = MaquinaAssistente(contaDeTeste)
     diario.inicioMs = SystemClock.elapsedRealtime()
+    zerarFluxo()
     primeira = call
-    assistente = null
-    assistentePendente = null
-    conferencia = null
-    idChamada = null
-    decisaoGuardada = null
     this.numero = numero
-    mesclou = false
-    cuidado = false
-    fingindoTocar = false
     ocultas += call
     diario.log("desconhecido ${Diario.mascarar(numero)} vai para a assistente (conta de teste=$contaDeTeste)")
     enviar(Evento.ChegouDesconhecida(numero))
@@ -106,45 +106,85 @@ class FluxoAssistente(
 
   fun aoMudarEstado(call: Call, estado: Int) {
     // Ao ficar ativa o Android põe o áudio em modo ligação; o volume mínimo vale por saída, então refaz.
-    if (estado == Call.STATE_ACTIVE) protegido("refazer silêncio") { silencio.aoMudarAudio(audio()) }
-    if (estado == Call.STATE_DISCONNECTED) aoDesconectar(call)
+    if (estado == Call.STATE_ACTIVE) aoMudarAudio()
+    if (estado == Call.STATE_DISCONNECTED) aoDesconectar(call, primeiraVez = true)
   }
 
-  fun aoMudarAudio() = protegido("refazer silêncio") { silencio.aoMudarAudio(audio()) }
+  fun aoMudarAudio() {
+    protegido("refazer silêncio") { silencio.aoMudarAudio(audio()) }
+    restaurarPendente()
+  }
 
   fun aoAdicionarConferencia(call: Call) {
-    if (emFluxo) ocultas += call
+    if (emFluxo) {
+      ocultas += call
+      surgidas += call
+    } else if (SystemClock.elapsedRealtime() - desligouTudoEmMs < JANELA_JUNCAO_MS) {
+      // Junção que terminou depois de desligarmos tudo: são as pernas do fluxo que já encerramos.
+      diario.log("conferência surgiu depois do DesligarTudo; desligando")
+      ocultas += call
+      encerrando += call
+      protegido("desligar conferência tardia") { call.disconnect() }
+    }
+  }
+
+  /**
+   * Ligação que não está tocando e surgiu durante o fluxo (a perna de quem ligou voltando avulsa ao
+   * desfazer a conferência, ou recriada pelo Telecom): é do fluxo, fica escondida enquanto ele estiver
+   * silencioso e entra nas quedas seguras e no DesligarTudo. Devolve false fora do fluxo.
+   */
+  fun aoAdicionarDuranteFluxo(call: Call): Boolean {
+    if (!emFluxo) return false
+    surgidas += call
+    if (silencioso && !ehPernaAssistente(call)) ocultas += call
+    diario.log("perna ${if (ehPernaAssistente(call)) "da assistente" else "avulsa"} surgiu durante o fluxo")
+    return true
   }
 
   fun aoRemover(call: Call) {
     if (assistentePendente == call) assistentePendente = null
     if (outraPendente == call) outraPendente = null
+    surgidas -= call
+    encerrando -= call
   }
 
   fun verificarJuncao() = juncao.verificar()
 
-  /** Sem nenhuma ligação: devolve o áudio e para o toque fingido. */
+  /**
+   * Sem nenhuma ligação: devolve o áudio, para o toque fingido e esquece o fluxo. Se a máquina não
+   * percebeu o fim (p.ex. presa em COM_IDOSO), avisa que quem ligou saiu: a próxima desconhecida
+   * precisa encontrar a máquina OCIOSA.
+   */
   fun aoAcabarTudo() {
-    fingindoTocar = false
-    protegido("restaurar áudio") { silencio.restaurar() }
+    protegido("restaurar áudio") { silencio.restaurar(comLigacao = false) }
+    principal.removeCallbacks(limiteFingido)
+    if (maquina.estado != Estado.OCIOSA) {
+      diario.log("todas as ligações acabaram em ${maquina.estado}")
+      protegido("encerrar a máquina") { enviar(Evento.QuemLigouDesligou) }
+    }
+    zerarFluxo()
+  }
+
+  /** Processo novo, ou ligação sem fluxo: devolve um volume que ficou abaixado (só no fone de ouvido). */
+  fun restaurarPendente(desmutar: Boolean = false) {
+    if (!silencio.ativo && !emFluxo) protegido("restaurar volume pendente") { silencio.restaurarPendente(desmutar) }
   }
 
   fun encerrar() {
     principal.removeCallbacks(tempoEsgotou)
+    principal.removeCallbacks(limiteFingido)
     pararTeclas()
     juncao.cancelar()
     consulta.encerrar()
-    protegido("restaurar áudio") { silencio.restaurar() }
+    protegido("restaurar áudio") { silencio.restaurar(comLigacao = false) }
   }
 
-  fun ehDoFluxo(call: Call) = call == primeira || call == conferencia
+  fun ehDoFluxo(call: Call) = call == primeira || call == conferencia || call in surgidas
 
-  fun ehAssistente(call: Call) = call == assistente || call == assistentePendente
-
-  fun rotulo(call: Call): String? = when (call) {
-    primeira -> "primeira"
-    assistente, assistentePendente -> "assistente"
-    conferencia -> "conferência"
+  fun rotulo(call: Call): String? = when {
+    call == primeira -> "primeira"
+    call == assistente || call == assistentePendente -> "assistente"
+    call == conferencia || call in surgidas -> "conferência"
     else -> null
   }
 
@@ -155,18 +195,19 @@ class FluxoAssistente(
       return true
     }
     if (chamada == null || !fingindoTocar || !ehDoFluxo(chamada)) return false
-    campainha.parar()
-    fingindoTocar = false
+    pararFingido()
     silencio.restaurar()
     if (estadoDe(chamada) == Call.STATE_HOLDING) chamada.unhold()
     return true
   }
 
   fun recusar(): Boolean {
-    fingindoTocar = false
-    if (maquina.estado != Estado.TOCANDO_RESUMO) return false
-    enviar(Evento.IdosoRecusou)
-    return true
+    if (maquina.estado == Estado.TOCANDO_RESUMO) {
+      enviar(Evento.IdosoRecusou)
+      return true
+    }
+    pararFingido()
+    return false
   }
 
   // ---- Máquina ----
@@ -203,8 +244,10 @@ class FluxoAssistente(
       }
     }
     if (maquina.estado == Estado.OCIOSA) {
+      // A tela ainda pode mostrar a linha (queda segura): primeira, número e cuidado ficam até acabar tudo.
       idChamada = null
       decisaoGuardada = null
+      mesclou = false
     }
     if (maquina.estado == Estado.CONVERSANDO) {
       decisaoGuardada?.let { guardada ->
@@ -216,20 +259,17 @@ class FluxoAssistente(
   }
 
   /** Converte a falha em queda segura. Devolve true se os comandos restantes devem ser descartados. */
-  private fun falhaNoComando(estado: Estado): Boolean {
-    val evento = when (estado) {
-      Estado.PEDINDO -> Evento.ApiFalhou
-      Estado.AGUARDANDO_ASSISTENTE -> Evento.NaoMesclou
-      Estado.CONVERSANDO -> Evento.ConsultaFalhou
-      Estado.TOCANDO_RESUMO -> {
-        protegido("tocar após falha") { campainha.tocar() }
-        protegido("tela após falha") { mostrarCuidado() }
-        return false
-      }
-      Estado.OCIOSA, Estado.COM_IDOSO -> return false
+  private fun falhaNoComando(estado: Estado): Boolean = when (val reacao = reagirAFalha(estado)) {
+    is ReacaoFalha.Enviar -> {
+      principal.post { if (maquina.estado == estado) enviar(reacao.evento) }
+      true
     }
-    principal.post { if (maquina.estado == estado) enviar(evento) }
-    return true
+    ReacaoFalha.TocarComCuidado -> {
+      protegido("tela após falha") { mostrarCuidado() }
+      protegido("tocar após falha") { campainha.tocar() }
+      false
+    }
+    ReacaoFalha.Seguir -> false
   }
 
   private fun executar(comando: Comando, id: String?) {
@@ -244,22 +284,20 @@ class FluxoAssistente(
         teclasRestantes = MAX_TECLAS
         principal.postDelayed(proximaTecla, ESPERA_TECLA_MS)
       }
-      Comando.Juntar -> juncao.iniciar(linha()!!, assistente!!, chamadas)
+      Comando.Juntar -> {
+        // A junção tem prazo próprio (≤ 3 s + 5 s); o tempo-limite de AGUARDANDO não a corta no meio.
+        principal.removeCallbacks(tempoEsgotou)
+        diario.log("tempo-limite pausado durante a junção")
+        juncao.iniciar(linha()!!, assistente!!, chamadas)
+      }
       Comando.AvisarMesclada -> id?.let { rede.execute { cliente()?.avisarMesclada(it) } }
-      Comando.Tocar -> {
-        expor()
-        if (linha()?.let { estadoDe(it) } != Call.STATE_RINGING) fingindoTocar = true
-        campainha.tocar()
-      }
-      Comando.PararToque -> {
-        campainha.parar()
-        fingindoTocar = false
-      }
+      Comando.Tocar -> tocar()
+      Comando.PararToque -> pararFingido()
       is Comando.MostrarResumo -> {
         cuidado = comando.cuidado
         expor()
         val link = TelaChamada.linkResumo(comando.frase, comando.cuidado, numero)
-        TelaChamada.mostrar(servico, link, "A assistente atendeu", comando.frase, true)
+        TelaChamada.mostrar(servico, link, "A assistente atendeu", comando.frase, true, "A assistente atendeu uma ligação.")
       }
       Comando.MostrarCuidado -> mostrarCuidado()
       Comando.AbrirMicrofone -> silencio.restaurar()
@@ -279,6 +317,36 @@ class FluxoAssistente(
         rede.execute { RegistroLocal.abrir(servico).adicionar(comando.tipo, comando.numero, comando.frase, agora) }
       }
     }
+  }
+
+  private fun tocar() {
+    expor()
+    val linha = linha()
+    if (linha == null) {
+      diario.log("Tocar sem linha viva de quem ligou; não toca")
+      return
+    }
+    if (estadoDe(linha) != Call.STATE_RINGING) {
+      fingindoTocar = true
+      principal.removeCallbacks(limiteFingido)
+      principal.postDelayed(limiteFingido, LIMITE_FINGIDO_MS)
+    }
+    campainha.tocar()
+  }
+
+  private fun pararFingido() {
+    campainha.parar()
+    fingindoTocar = false
+    principal.removeCallbacks(limiteFingido)
+  }
+
+  /** Queda segura sem ninguém atender: depois de 30 s vira ligação perdida, como num discador comum. */
+  private fun desistirDoToqueFingido() = protegido("desistir do toque") {
+    if (!fingindoTocar || maquina.estado != Estado.OCIOSA) return@protegido
+    diario.log("ninguém atendeu em $LIMITE_FINGIDO_MS ms; ligação perdida")
+    pararFingido()
+    silencio.restaurar()
+    linha()?.disconnect()
   }
 
   private fun pedir(numero: String?) {
@@ -360,37 +428,72 @@ class FluxoAssistente(
   private fun aoTerminarJuncao(juntou: Boolean) {
     if (juntou) {
       mesclou = true
+      mescladoEmMs = SystemClock.elapsedRealtime()
       conferencia = chamadas().firstOrNull {
         estadoDe(it) != Call.STATE_DISCONNECTED && it.details.hasProperty(Call.Details.PROPERTY_CONFERENCE)
       } ?: primeira?.parent
-      conferencia?.let { ocultas += it }
+      conferencia?.let {
+        ocultas += it
+        surgidas += it
+      }
     }
     enviar(if (juntou) Evento.Mesclou else Evento.NaoMesclou)
   }
 
-  private fun aoDesconectar(call: Call) {
-    val causa = call.details.disconnectCause
-    val doFluxo = ehDoFluxo(call) ||
-      (mesclou && call != assistente && Numero.mesmoNumero(numero, numeroBruto(call)))
-    if (!doFluxo) return
-    fingindoTocar = false
-    // IMS: ao juntar, as pernas originais "desconectam" (motivo IMS_MERGED_SUCCESSFULLY) e surge a
-    // conferência. Não é quem ligou saindo; tratar como tal desligaria a ligação por engano nosso.
-    val fusao = causa?.reason?.contains("MERGED", ignoreCase = true) == true ||
-      ((juncao.ativa || mesclou) && causa?.code != DisconnectCause.REMOTE)
-    if (call == primeira && fusao) {
-      diario.log("primeira saiu da lista na junção (${causa?.code}/${causa?.reason}); quem ligou segue na conferência")
-      return
+  private fun aoDesconectar(call: Call, primeiraVez: Boolean) {
+    val causaAndroid = call.details.disconnectCause
+    val papel = papel(call)
+    val emJuncao = juncao.ativa || (mesclou && SystemClock.elapsedRealtime() - mescladoEmMs < JANELA_JUNCAO_MS)
+    val decisao = classificarDesconexao(
+      estado = maquina.estado,
+      papel = papel,
+      causa = when (causaAndroid?.code) {
+        DisconnectCause.REMOTE -> Causa.REMOTA
+        DisconnectCause.LOCAL -> Causa.LOCAL
+        else -> Causa.OUTRA
+      },
+      motivo = if (primeiraVez) causaAndroid?.reason else null,
+      // Na reavaliação o motivo já não vale; só segura enquanto a junção ainda corre.
+      emJuncao = if (primeiraVez) emJuncao else juncao.ativa,
+      haPernaViva = linha(ignorar = call) != null,
+    )
+    if (papel != Papel.OUTRA) diario.log("desconexão de ${papel.name.lowercase()} em ${maquina.estado}: ${decisao.javaClass.simpleName}")
+    when (decisao) {
+      Desconexao.Ignorar -> Unit
+      Desconexao.Esperar -> principal.postDelayed({
+        protegido("reavaliar desconexão") { aoDesconectar(call, primeiraVez = false) }
+        mudou()
+      }, ESPERA_JUNCAO_MS)
+      Desconexao.QuemLigouSaiu -> {
+        if (linha() == null) pararFingido()
+        enviar(Evento.QuemLigouDesligou)
+      }
+      is Desconexao.MudarLinha -> {
+        val nova = linha()
+        if (nova != null && nova != primeira && nova.details.hasProperty(Call.Details.PROPERTY_CONFERENCE)) {
+          conferencia = nova
+          surgidas += nova
+        }
+        diario.log("quem ligou segue em ${nova?.let { rotulo(it) }}")
+        if (!silencioso) expor()
+        if (decisao.avisarFalha) enviar(Evento.ConsultaFalhou)
+      }
     }
-    enviar(Evento.QuemLigouDesligou)
+  }
+
+  private fun papel(call: Call): Papel = when {
+    call == primeira -> Papel.PRIMEIRA
+    call == conferencia || call in surgidas -> Papel.CONFERENCIA
+    ehPernaAssistente(call) -> Papel.ASSISTENTE
+    call == outraPendente -> Papel.OUTRA
+    numero != null && Numero.mesmoNumero(numero, numeroBruto(call)) -> Papel.FILHA_QUEM_LIGOU
+    else -> Papel.OUTRA
   }
 
   private fun desligarAssistente() {
-    val numeroAssistente = TriagemService.base(servico).numeroAssistente
     val alvo = assistente?.takeIf { estadoDe(it) != Call.STATE_DISCONNECTED }
       ?: chamadas().firstOrNull {
-        it != primeira && it != conferencia && estadoDe(it) != Call.STATE_DISCONNECTED &&
-          Numero.mesmoNumero(numeroAssistente, numeroBruto(it))
+        it != primeira && it !in surgidas && estadoDe(it) != Call.STATE_DISCONNECTED && ehPernaAssistente(it)
       }
     if (alvo == null) {
       diario.log("perna da assistente não encontrada; a API encerra ao receber o resultado")
@@ -411,12 +514,18 @@ class FluxoAssistente(
   }
 
   private fun desligarTudo(aposMs: Long) {
-    val alvos = listOfNotNull(primeira, assistente, conferencia, assistentePendente).toSet()
+    val alvos = (listOfNotNull(primeira, assistente, conferencia, assistentePendente) + surgidas).toSet()
     ocultas += alvos
+    encerrando += alvos
+    desligouTudoEmMs = SystemClock.elapsedRealtime()
     principal.postDelayed({
-      for (chamada in alvos) {
+      // O volume volta antes de a ligação acabar, ainda na saída em que foi abaixado.
+      protegido("restaurar áudio") { silencio.restaurar() }
+      val vivas = alvos + surgidas // inclui conferência surgida durante a despedida
+      for (chamada in vivas) {
         if (estadoDe(chamada) != Call.STATE_DISCONNECTED) protegido("desligar") { chamada.disconnect() }
       }
+      desligouTudoEmMs = SystemClock.elapsedRealtime()
     }, aposMs)
   }
 
@@ -430,13 +539,55 @@ class FluxoAssistente(
     if (estadoDe(chamada) == Call.STATE_RINGING) chamada.reject(false, null) else chamada.disconnect()
   }
 
-  /** A linha de quem ligou: a própria ligação ou a conferência que a contém. */
-  private fun linha(): Call? = primeira?.takeIf { estadoDe(it) != Call.STATE_DISCONNECTED }
-    ?: conferencia?.takeIf { estadoDe(it) != Call.STATE_DISCONNECTED }
+  private fun ehPernaAssistente(call: Call): Boolean =
+    call == assistente || call == assistentePendente ||
+      Numero.mesmoNumero(TriagemService.base(servico).numeroAssistente, numeroBruto(call))
 
+  /**
+   * A linha de quem ligou: a primeira, a conferência reconhecida, qualquer ligação que surgiu no
+   * fluxo, qualquer conferência viva ou qualquer ligação com o número de quem ligou — nessa ordem —,
+   * sem a perna da assistente nem as que estão sendo encerradas.
+   */
+  private fun linha(ignorar: Call? = null): Call? {
+    if (primeira == null) return null // sem fluxo: nenhuma ligação é "de quem ligou"
+    val quem = numero
+    val candidatas = (listOfNotNull(primeira, conferencia) + surgidas +
+      chamadas().filter {
+        it.details.hasProperty(Call.Details.PROPERTY_CONFERENCE) ||
+          (quem != null && Numero.mesmoNumero(quem, numeroBruto(it)))
+      }).distinct()
+    val pernas = candidatas.map { chamada ->
+      val pai = chamada.parent
+      Perna(
+        chave = chamada,
+        viva = estadoDe(chamada) != Call.STATE_DISCONNECTED,
+        excluida = ehPernaAssistente(chamada) || chamada == outraPendente || chamada in encerrando,
+        temPai = pai != null && pai != ignorar && estadoDe(pai) != Call.STATE_DISCONNECTED,
+      )
+    }
+    return linhaDeQuemLigou(pernas, ignorar)
+  }
+
+  /** Queda segura: toda ligação viva do fluxo volta a aparecer, menos a perna da assistente. */
   private fun expor() {
-    primeira?.let { ocultas -= it }
-    conferencia?.let { ocultas -= it }
+    ocultas.removeAll {
+      estadoDe(it) != Call.STATE_DISCONNECTED && !ehPernaAssistente(it) && it !in encerrando && it != outraPendente
+    }
+  }
+
+  private fun zerarFluxo() {
+    primeira = null
+    assistente = null
+    assistentePendente = null
+    conferencia = null
+    surgidas.clear()
+    encerrando.clear()
+    idChamada = null
+    decisaoGuardada = null
+    numero = null
+    mesclou = false
+    cuidado = false
+    fingindoTocar = false
   }
 
   private fun cliente(): ClienteChamadas? {
@@ -465,6 +616,9 @@ class FluxoAssistente(
     private const val DURACAO_TECLA_MS = 300L
     private const val ESPERA_UNHOLD_MS = 1_000L
     private const val ESPERA_PRIMEIRA_MS = 2_000L
+    private const val ESPERA_JUNCAO_MS = 1_500L
+    private const val JANELA_JUNCAO_MS = 5_000L
+    private const val LIMITE_FINGIDO_MS = 30_000L
     private const val PASSO_MS = 100L
     private val FLUXO = setOf(Estado.PEDINDO, Estado.AGUARDANDO_ASSISTENTE, Estado.CONVERSANDO, Estado.TOCANDO_RESUMO)
     private val SILENCIOSOS = setOf(Estado.PEDINDO, Estado.AGUARDANDO_ASSISTENTE, Estado.CONVERSANDO)
