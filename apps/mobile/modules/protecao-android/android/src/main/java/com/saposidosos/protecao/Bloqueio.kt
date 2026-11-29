@@ -68,3 +68,18 @@ class Bloqueio(
     private const val ULTIMO_PERIODO = "ultimo_periodo"
   }
 }
+
+/** Apps pausados durante o bloqueio. O telefone, a câmera e o próprio app ficam sempre livres. */
+object PacotesBloqueados {
+  private val FIXOS = listOf(
+    "com.whatsapp",
+    "com.facebook.katana",
+    "com.facebook.orca",
+    "com.google.android.apps.messaging",
+    "com.samsung.android.messaging",
+  )
+
+  fun lista(smsPadrao: String?): List<String> = (FIXOS + listOfNotNull(smsPadrao)).distinct()
+
+  fun pausa(pacote: String, smsPadrao: String?): Boolean = pacote in lista(smsPadrao)
+}

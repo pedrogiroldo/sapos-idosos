@@ -2,9 +2,9 @@
 import type { ResultadoVerificacao } from '@sapos/regras';
 
 import Nativo from './src/ProtecaoAndroidModule';
-import type { NumeroGolpe, Regra, TipoGolpe } from './src/ProtecaoAndroid.types';
+import type { EstadoBloqueio, NumeroGolpe, Regra, ResultadoLiberar, TipoGolpe } from './src/ProtecaoAndroid.types';
 
-export type { NumeroGolpe, Regra, TipoGolpe } from './src/ProtecaoAndroid.types';
+export type { EstadoBloqueio, NumeroGolpe, Regra, ResultadoLiberar, TipoGolpe } from './src/ProtecaoAndroid.types';
 
 export const temPapelTriagem = (): boolean => Nativo.temPapelTriagem();
 export const pedirPapelTriagem = (): Promise<boolean> => Nativo.pedirPapelTriagem();
@@ -32,3 +32,8 @@ export const mostrarAlertaMensagem = (r: ResultadoVerificacao, conversa: string)
     JSON.stringify({ veredito: r.veredito, tipo: r.tipo, frase: r.frase, motivos: r.motivos, origem: r.origem }),
     conversa,
   );
+// Golpe das regras: pausa WhatsApp, Facebook e SMS. Sem chave do responsável, não bloqueia (devolve false).
+export const bloquear = (r: ResultadoVerificacao): boolean => Nativo.bloquear(r.motivos[0] ?? '', r.frase);
+export const estadoBloqueio = (): EstadoBloqueio => Nativo.estadoBloqueio();
+export const liberar = (codigo: string): ResultadoLiberar => Nativo.liberar(codigo);
+export const temTotp = (): boolean => Nativo.temTotp();

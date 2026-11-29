@@ -158,6 +158,37 @@ class ProtecaoAndroidModule : Module() {
       AlertaMensagem.mostrar(context, resultadoJson, conversa)
     }
 
+    // Golpe das regras: pausa os apps. Sem chave do responsável não bloqueia (false).
+    Function("bloquear") { motivo: String, frase: String ->
+      if (!bloqueioDoAparelho(context).bloquear(motivo, frase)) return@Function false
+      val leitor = LeitorWhatsappService.instancia
+      if (leitor != null) {
+        leitor.aplicarPacotes(true)
+        leitor.desviar()
+      } else {
+        LeitorWhatsappService.abrirTelaBloqueio(context)
+      }
+      true
+    }
+
+    Function("estadoBloqueio") {
+      val b = bloqueioDoAparelho(context)
+      mapOf("bloqueado" to b.bloqueado(), "motivo" to b.motivo(), "frase" to b.frase())
+    }
+
+    Function("liberar") { codigo: String ->
+      when (bloqueioDoAparelho(context).liberar(codigo)) {
+        Bloqueio.Resultado.LIBERADO -> {
+          LeitorWhatsappService.instancia?.aplicarPacotes(false)
+          "liberado"
+        }
+        Bloqueio.Resultado.CODIGO_ERRADO -> "codigo_errado"
+        Bloqueio.Resultado.TRAVADO -> "travado"
+      }
+    }
+
+    Function("temTotp") { Segredo.existe(context) }
+
     Function("encerrarChamada") {
       val permitido = ContextCompat.checkSelfPermission(context, Manifest.permission.ANSWER_PHONE_CALLS) ==
         PackageManager.PERMISSION_GRANTED

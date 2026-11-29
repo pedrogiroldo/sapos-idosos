@@ -3,7 +3,9 @@ import { Camera, Image as Foto, MessageCircle, Phone, ShieldCheck } from 'lucide
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { estadoBloqueio } from '../modules/protecao-android';
 import { atalhos, type AtalhoId } from '../src/atalhos';
+import { CONTATO_AJUDA } from '../src/contatos';
 import { consumirPrimeiraVisita, proximaPendente, usePermissoes } from '../src/estadoPermissoes';
 import { radius, size, space, type } from '../src/theme';
 import { useTema } from '../src/useTema';
@@ -42,11 +44,27 @@ function useAgora() {
   return agora;
 }
 
+// Relê o bloqueio sempre que /inicio volta ao foco (ele pode ter começado com o app fechado).
+function useBloqueado() {
+  const [bloqueado, setBloqueado] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      try {
+        setBloqueado(estadoBloqueio().bloqueado);
+      } catch {
+        setBloqueado(false);
+      }
+    }, []),
+  );
+  return bloqueado;
+}
+
 export default function Inicio() {
   const tema = useTema();
   const { estado } = usePermissoes();
   const agora = useAgora();
   const redirecionar = useRef<boolean | null>(null);
+  const bloqueado = useBloqueado();
 
   // Tela inicial do celular: "voltar" não sai do app. Só vale com /inicio em foco,
   // para o "voltar" das outras telas continuar funcionando.
@@ -90,8 +108,19 @@ export default function Inicio() {
         </Pressable>
       ) : null}
 
+      {bloqueado ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/bloqueio')}
+          style={[styles.aviso, { backgroundColor: tema.dangerSoft }]}
+        >
+          <Text style={[type.pLabel, { color: tema.dangerInk }]}>{`Pausado: fale com o ${CONTATO_AJUDA.nome}`}</Text>
+        </Pressable>
+      ) : null}
+
       <View style={styles.grade}>
-        {atalhos.map((atalho) => {
+        {/* Durante o bloqueio o WhatsApp some da tela inicial. */}
+        {atalhos.filter((a) => !(bloqueado && a.id === 'whatsapp')).map((atalho) => {
           const Icone = ICONES[atalho.id];
           return (
             <Pressable

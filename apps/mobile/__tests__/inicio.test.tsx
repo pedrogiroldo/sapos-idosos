@@ -29,6 +29,7 @@ jest.mock('../modules/protecao-android', () => ({
   abrirEscolhaTelaInicial: jest.fn(),
   pedirPapelTriagem: jest.fn(),
   abrirApp: jest.fn(),
+  estadoBloqueio: jest.fn(() => ({ bloqueado: false, motivo: null, frase: null })),
 }));
 
 const mock = (f: unknown) => f as jest.Mock;
@@ -46,6 +47,7 @@ beforeEach(() => {
   mockEmFoco = true;
   jest.useFakeTimers({ now: new Date(2026, 10, 19, 14, 30), advanceTimers: true });
   tudoConcedido(true);
+  mock(nativo.estadoBloqueio).mockReturnValue({ bloqueado: false, motivo: null, frase: null });
 });
 afterEach(() => jest.useRealTimers());
 
@@ -192,5 +194,21 @@ describe('atalhos', () => {
     expect(startActivityAsync).toHaveBeenCalledWith('android.intent.action.MAIN', {
       category: 'android.intent.category.APP_GALLERY',
     });
+  });
+
+  it('bloqueado: sem atalho do WhatsApp e com o selo que leva ao bloqueio', async () => {
+    mock(nativo.estadoBloqueio).mockReturnValue({ bloqueado: true, motivo: 'm', frase: 'f' });
+    await render(<Inicio />);
+    const selo = await screen.findByRole('button', { name: 'Pausado: fale com o Pedro' });
+    expect(screen.queryByText('WhatsApp')).toBeNull();
+    expect(screen.getByText('Ligar')).toBeTruthy();
+    await fireEvent.press(selo);
+    expect(router.push).toHaveBeenCalledWith('/bloqueio');
+  });
+
+  it('livre: com o WhatsApp e sem o selo', async () => {
+    await render(<Inicio />);
+    expect(await screen.findByText('WhatsApp')).toBeTruthy();
+    expect(screen.queryByText('Pausado: fale com o Pedro')).toBeNull();
   });
 });

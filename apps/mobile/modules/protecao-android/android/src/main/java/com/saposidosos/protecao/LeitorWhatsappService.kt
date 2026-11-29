@@ -2,6 +2,8 @@ package com.saposidosos.protecao
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.net.Uri
+import android.provider.Telephony
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -15,8 +17,42 @@ class LeitorWhatsappService : AccessibilityService() {
   private val repetidas = Repetidas()
   private var ultimaLeitura = 0L
 
+  override fun onServiceConnected() {
+    super.onServiceConnected()
+    instancia = this
+    aplicarPacotes(bloqueioDoAparelho(this).bloqueado())
+  }
+
+  override fun onDestroy() {
+    if (instancia === this) instancia = null
+    super.onDestroy()
+  }
+
+  /** Fora do bloqueio, só o WhatsApp. Durante o bloqueio, também os apps pausados (só o pacote, sem ler nada). */
+  fun aplicarPacotes(bloqueado: Boolean) {
+    val info = serviceInfo ?: return
+    info.packageNames = if (bloqueado) PacotesBloqueados.lista(smsPadrao()).toTypedArray() else arrayOf(WHATSAPP)
+    serviceInfo = info
+  }
+
+  /** Tira o idoso do app pausado: tela inicial e, por cima, a tela de bloqueio. */
+  fun desviar() {
+    performGlobalAction(GLOBAL_ACTION_HOME)
+    abrirTelaBloqueio(this)
+  }
+
+  private fun smsPadrao(): String? = Telephony.Sms.getDefaultSmsPackage(this)
+
   override fun onAccessibilityEvent(evento: AccessibilityEvent?) {
-    if (evento?.packageName?.toString() != WHATSAPP) return
+    val pacote = evento?.packageName?.toString() ?: return
+    if (bloqueioDoAparelho(this).bloqueado()) {
+      // Durante o bloqueio não lê conteúdo de nenhum app: só confere qual app abriu.
+      if (evento.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && PacotesBloqueados.pausa(pacote, smsPadrao())) {
+        desviar()
+      }
+      return
+    }
+    if (pacote != WHATSAPP) return
     val agora = System.currentTimeMillis()
     if (agora - ultimaLeitura < INTERVALO_MS) return
     ultimaLeitura = agora
@@ -53,6 +89,20 @@ class LeitorWhatsappService : AccessibilityService() {
   override fun onInterrupt() = Unit
 
   companion object {
+    /** O serviço ligado agora (o módulo pede a ele para trocar os pacotes e desviar). */
+    @Volatile var instancia: LeitorWhatsappService? = null
+
+    fun abrirTelaBloqueio(context: android.content.Context) {
+      val intent = Intent(Intent.ACTION_VIEW, Uri.parse("saposidosos://bloqueio"))
+        .setPackage(context.packageName)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+      try {
+        context.startActivity(intent)
+      } catch (e: Exception) {
+        Log.w(TAG, "Não abriu a tela de bloqueio: ${e.javaClass.simpleName}")
+      }
+    }
+
     const val WHATSAPP = "com.whatsapp"
     private const val TAG = "LeitorWhatsapp"
     private const val INTERVALO_MS = 700L
