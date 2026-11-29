@@ -34,7 +34,7 @@
 2. **Código de pareamento vencido, já usado, inexistente ou substituído por um novo** → erro em texto simples, nenhum acompanhamento criado. Teste: Task 3 (quatro casos).
 3. **Responsável pede um `idosoId` que não acompanha** (ou um idoso pede rota de responsável) → 404 / 403, sem vazar dados. Teste: Task 5 "outro responsável recebe 404"; Task 2 "papel errado recebe 403".
 4. **Fila de eventos corrompida ou cheia no Kotlin** → JSON inválido vira fila vazia; acima de 200 descarta os mais antigos; a ligação nunca é afetada. Teste: Task 6 `FilaEventosTest`.
-5. **"Hoje" na virada do dia** (evento às 23:30 de Brasília = 02:30 UTC do dia seguinte) → conta como hoje em Brasília. Teste: Task 5 "golpesHoje usa o fuso de São Paulo"; Task 9 `agruparPorDia`.
+5. **"Hoje" na virada do dia** (evento às 23:30 de Brasília = 02:30 UTC do dia seguinte) → conta no dia de Brasília (29/11), não no dia UTC (30/11). Teste: Task 5 "golpesHoje usa o fuso de São Paulo"; Task 9 `agruparPorDia`.
 
 ---
 
