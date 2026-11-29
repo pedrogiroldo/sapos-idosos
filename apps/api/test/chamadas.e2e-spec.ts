@@ -44,6 +44,7 @@ describe('chamadas (e2e)', () => {
       tipo: string;
       numeroOrigem: string | null;
       frase: string | null;
+      criadoEm: string;
     }[];
 
   beforeAll(async () => {
@@ -212,6 +213,20 @@ describe('chamadas (e2e)', () => {
       expect((await eventos(a)).map((e) => e.tipo)).toEqual(['desistiu']);
     });
 
+    it('o aviso da Twilio antes do resultado do app não perde o evento', async () => {
+      const id = await nova();
+      await servico.registrarDecisao(id, 'legitimo', FRASE);
+      const { sidTwilio } = await prisma.chamadaAssistida.findUniqueOrThrow({ where: { id } });
+      await servico.encerrarPorTwilio(sidTwilio!);
+      const { encerradaEm } = await prisma.chamadaAssistida.findUniqueOrThrow({ where: { id } });
+      await request(app.getHttpServer()).post(`/chamadas/${id}/resultado`).set(com(a)).send({ resultado: 'atendeu' }).expect(204);
+      await request(app.getHttpServer()).post(`/chamadas/${id}/resultado`).set(com(a)).send({ resultado: 'atendeu' }).expect(204);
+      expect((await eventos(a)).map((e) => e.tipo)).toEqual(['ligacao_aprovada']);
+      const chamada = await prisma.chamadaAssistida.findUniqueOrThrow({ where: { id } });
+      expect(chamada).toMatchObject({ estado: 'encerrada', resultado: 'atendeu' });
+      expect(chamada.encerradaEm).toEqual(encerradaEm);
+    });
+
     it('resultado repetido não duplica o evento nem o gancho', async () => {
       const id = await nova();
       const aoResultado = vi.fn();
@@ -252,8 +267,9 @@ describe('chamadas (e2e)', () => {
     it('eventos: mais novos primeiro e filtro "desde"', async () => {
       const id1 = await nova();
       await servico.registrarDecisao(id1, 'golpe', 'golpe 1');
-      const meio = new Date().toISOString();
-      await new Promise((r) => setTimeout(r, 20));
+      // O "desde" vem do que a API devolveu, não do relógio do Node (que difere do do banco).
+      const [primeiro] = await eventos(a);
+      const meio = primeiro.criadoEm;
       const id2 = await nova();
       await servico.registrarDecisao(id2, 'golpe', 'golpe 2');
       expect((await eventos(a)).map((e) => e.frase)).toEqual(['golpe 2', 'golpe 1']);

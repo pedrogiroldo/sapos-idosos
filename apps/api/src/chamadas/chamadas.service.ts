@@ -112,10 +112,11 @@ export class ChamadasService extends EventEmitter {
 
   async resultado(dispositivoId: string, id: string, resultado: ResultadoChamada): Promise<void> {
     const chamada = await this.daqui(dispositivoId, id);
-    // Reenvio do app: o resultado vale uma vez só.
+    // O primeiro resultado vale; reenvios não fazem nada. O aviso da Twilio pode ter
+    // encerrado a chamada antes (sem resultado): o resultado do app ainda conta.
     const { count } = await this.prisma.chamadaAssistida.updateMany({
-      where: { id, estado: { not: 'encerrada' } },
-      data: { estado: 'encerrada' satisfies EstadoChamada, resultado, encerradaEm: new Date() },
+      where: { id, resultado: null },
+      data: { estado: 'encerrada' satisfies EstadoChamada, resultado, encerradaEm: chamada.encerradaEm ?? new Date() },
     });
     if (count === 0) return;
     const tipo = this.tipoDoResultado(resultado, chamada.decisao);
