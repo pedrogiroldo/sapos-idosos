@@ -6,6 +6,7 @@ name: sapos-idosos-waha
 services:
   waha:
     image: devlikeapro/waha:gows-2026.10.1
+    restart: unless-stopped
     ports:
       - '127.0.0.1:3100:3000'
     extra_hosts:
