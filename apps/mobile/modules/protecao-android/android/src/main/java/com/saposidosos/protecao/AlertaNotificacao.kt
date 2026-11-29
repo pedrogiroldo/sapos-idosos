@@ -39,18 +39,21 @@ object AlertaNotificacao {
     NotificationManagerCompat.from(context).cancel(ID_NOTIFICACAO)
   }
 
-  fun linkAlerta(numero: String, tipo: String): Uri =
-    Uri.parse("saposidosos://alerta-ligacao?numero=${Uri.encode(numero)}&tipo=${Uri.encode(tipo)}")
+  fun linkAlerta(numero: String, tipo: String, eventoId: String): Uri =
+    Uri.parse(
+      "saposidosos://alerta-ligacao?numero=${Uri.encode(numero)}&tipo=${Uri.encode(tipo)}" +
+        "&evento=${Uri.encode(eventoId)}",
+    )
 
-  fun intentAlerta(context: Context, numero: String, tipo: String): Intent =
-    Intent(Intent.ACTION_VIEW, linkAlerta(numero, tipo))
+  fun intentAlerta(context: Context, numero: String, tipo: String, eventoId: String): Intent =
+    Intent(Intent.ACTION_VIEW, linkAlerta(numero, tipo, eventoId))
       .setPackage(context.packageName)
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
   @SuppressLint("MissingPermission") // podeAvisar() confere antes de a triagem chamar mostrar()
-  fun mostrar(context: Context, numero: String, tipo: String) {
+  fun mostrar(context: Context, numero: String, tipo: String, eventoId: String) {
     criarCanal(context)
-    val intent = intentAlerta(context, numero, tipo)
+    val intent = intentAlerta(context, numero, tipo, eventoId)
     val abrirAlerta = PendingIntent.getActivity(
       context,
       0,

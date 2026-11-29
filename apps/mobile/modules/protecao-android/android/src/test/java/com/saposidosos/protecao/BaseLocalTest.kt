@@ -63,4 +63,30 @@ class BaseLocalTest {
       base.numeros(),
     )
   }
+
+  @Test fun gravarExtrasNormalizaEDescartaInvalidos() {
+    val base = BaseLocal(FakePrefs(), embutida)
+    base.gravarExtras(listOf("11900000020", "123"))
+    val numeros = base.numeros()
+    assertEquals("outro", numeros["+5511900000020"])
+    assertFalse(numeros.containsKey("123"))
+    assertEquals(2, numeros.size)
+  }
+
+  @Test fun gravarExtrasSubstituiOsAnteriores() {
+    val base = BaseLocal(FakePrefs(), embutida)
+    base.gravarExtras(listOf("11900000020"))
+    base.gravarExtras(listOf("11900000021"))
+    val numeros = base.numeros()
+    assertFalse(numeros.containsKey("+5511900000020"))
+    assertEquals("outro", numeros["+5511900000021"])
+  }
+
+  @Test fun extrasNaoMexemNaBaseGravadaNemNaVersao() {
+    val base = BaseLocal(FakePrefs(), embutida)
+    base.gravar(mapOf("+5511900000002" to "pix_urgente"), 4)
+    base.gravarExtras(listOf("11900000020"))
+    assertEquals(4, base.versao())
+    assertEquals("pix_urgente", base.numeros()["+5511900000002"])
+  }
 }

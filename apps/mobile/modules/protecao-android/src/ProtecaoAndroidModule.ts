@@ -14,6 +14,10 @@ declare class ProtecaoAndroidModule extends NativeModule<{}> {
   mostrarTelaChamada(): void;
   gravarBase(numeros: NumeroGolpe[], versao: number): void;
   adicionarNumeroTeste(numero: string, tipo: TipoGolpe): void;
+  gravarExtras(numeros: string[]): void;
+  eventosPendentes(): string;
+  confirmarEventos(ids: string[]): void;
+  enfileirarEvento(eventoJson: string): void;
   versaoBase(): number;
   totalNumeros(): number;
   definirRegra(regra: Regra): void;

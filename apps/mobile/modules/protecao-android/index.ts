@@ -1,4 +1,6 @@
-// O alerta de ligação abre `saposidosos://alerta-ligacao?numero=<E.164>&tipo=<TipoGolpe>`.
+// O alerta de ligação abre `saposidosos://alerta-ligacao?numero=<E.164>&tipo=<TipoGolpe>&evento=<id>`.
+import type { Evento } from '@sapos/contratos';
+
 import Nativo from './src/ProtecaoAndroidModule';
 import type { NumeroGolpe, Regra, TipoGolpe } from './src/ProtecaoAndroid.types';
 
@@ -17,6 +19,18 @@ export const gravarBase = (numeros: NumeroGolpe[], versao: number): void =>
   Nativo.gravarBase(numeros, versao);
 export const adicionarNumeroTeste = (numero: string, tipo: TipoGolpe): void =>
   Nativo.adicionarNumeroTeste(numero, tipo);
+export const gravarExtras = (numeros: string[]): void => Nativo.gravarExtras(numeros);
+// O Kotlin guarda e devolve os eventos como texto JSON.
+export const eventosPendentes = (): Evento[] => {
+  try {
+    const lista: unknown = JSON.parse(Nativo.eventosPendentes());
+    return Array.isArray(lista) ? (lista as Evento[]) : [];
+  } catch {
+    return [];
+  }
+};
+export const confirmarEventos = (ids: string[]): void => Nativo.confirmarEventos(ids);
+export const enfileirarEvento = (evento: Evento): void => Nativo.enfileirarEvento(JSON.stringify(evento));
 export const versaoBase = (): number => Nativo.versaoBase();
 export const totalNumeros = (): number => Nativo.totalNumeros();
 export const definirRegra = (regra: Regra): void => Nativo.definirRegra(regra);

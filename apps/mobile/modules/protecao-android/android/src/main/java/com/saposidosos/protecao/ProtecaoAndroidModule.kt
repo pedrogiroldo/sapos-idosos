@@ -16,6 +16,8 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
+import org.json.JSONArray
+import org.json.JSONObject
 
 class NumeroGolpe : Record {
   @Field val numero: String = ""
@@ -118,6 +120,17 @@ class ProtecaoAndroidModule : Module() {
 
     Function("adicionarNumeroTeste") { numero: String, tipo: String ->
       base().adicionarTeste(numero, tipo)
+    }
+
+    Function("gravarExtras") { numeros: List<String> -> base().gravarExtras(numeros) }
+
+    // Fila de eventos: o JS lê como texto JSON, envia ao servidor e confirma os recebidos.
+    Function("eventosPendentes") { JSONArray(FilaEventos.abrir(context).pendentes()).toString() }
+
+    Function("confirmarEventos") { ids: List<String> -> FilaEventos.abrir(context).confirmar(ids.toSet()) }
+
+    Function("enfileirarEvento") { eventoJson: String ->
+      FilaEventos.abrir(context).acrescentar(JSONObject(eventoJson))
     }
 
     Function("versaoBase") { base().versao() }
