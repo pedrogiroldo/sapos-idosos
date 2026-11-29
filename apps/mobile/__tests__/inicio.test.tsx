@@ -245,4 +245,14 @@ describe('atalhos', () => {
     expect(await screen.findByText('WhatsApp')).toBeTruthy();
     expect(screen.queryByText('WhatsApp, Facebook e SMS estão pausados.')).toBeNull();
   });
+
+  it('a tela inicial rola: o conteúdo não fica preso à altura da tela (sem flex: 1)', async () => {
+    mock(nativo.estadoBloqueio).mockReturnValue({ bloqueado: true, motivo: 'm', frase: 'f' });
+    await render(<Inicio />);
+    await screen.findByText('WhatsApp, Facebook e SMS estão pausados.');
+    const rolagem = screen.getByTestId('tela-inicial');
+    const conteudo = StyleSheet.flatten(rolagem.props.contentContainerStyle);
+    expect(conteudo.flex).toBeUndefined();
+    expect(conteudo.flexGrow).toBe(1);
+  });
 });

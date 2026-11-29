@@ -100,7 +100,8 @@ export default function Inicio() {
   return (
     <ScrollView
       style={{ backgroundColor: tema.surfacePage }}
-      contentContainerStyle={[styles.tela, styles.conteudo]}
+      testID="tela-inicial"
+      contentContainerStyle={styles.conteudo}
     >
       <View style={styles.cabecalho}>
         <Pressable onLongPress={() => router.push('/demo')} delayLongPress={1000}>
@@ -152,7 +153,9 @@ export default function Inicio() {
 
 const styles = StyleSheet.create({
   tela: { flex: 1, padding: space[5], paddingTop: space[12], paddingBottom: space[8], gap: space[5] },
-  conteudo: { flexGrow: 1 },
+  // Na ScrollView o conteúdo cresce (flexGrow) em vez de ficar preso à altura da tela (flex: 1),
+  // senão nada rola e o que não cabe fica cortado.
+  conteudo: { flexGrow: 1, padding: space[5], paddingTop: space[12], paddingBottom: space[8], gap: space[5] },
   cabecalho: { gap: space[1] },
   selo: {
     alignSelf: 'flex-start',
