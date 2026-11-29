@@ -6,7 +6,7 @@ import { ligar } from '../src/ligar';
 import * as nativo from '../modules/protecao-android';
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+  router: { push: jest.fn(), dismissTo: jest.fn(), back: jest.fn() },
   useLocalSearchParams: jest.fn(),
   useFocusEffect: (efeito: () => void | (() => void)) => {
     const { useEffect } = jest.requireActual('react');
@@ -79,7 +79,7 @@ describe('confirmação antes de ligar', () => {
     await abrir('+5511987654321');
     await fireEvent.press(screen.getByText('Sim, ligar'));
     await fireEvent.press(screen.getByText('Voltar aos contatos'));
-    expect(router.replace).toHaveBeenCalledWith('/contatos');
+    expect(router.dismissTo).toHaveBeenCalledWith('/contatos');
   });
 
   it('se ligar falhar, a tela não quebra e volta à confirmação para tentar de novo', async () => {
@@ -87,8 +87,28 @@ describe('confirmação antes de ligar', () => {
     await abrir('+5511987654321');
     await fireEvent.press(screen.getByText('Sim, ligar'));
     expect(screen.getByText('Ligar para Ana?')).toBeTruthy();
+    expect(screen.getByText('Não deu para ligar. Tente de novo.')).toBeTruthy();
     await fireEvent.press(screen.getByText('Sim, ligar'));
     expect(ligar).toHaveBeenCalledTimes(2);
     expect(screen.getByText('Chamando a Ana…')).toBeTruthy();
+  });
+
+  it('0800 não vira celular: mostra e liga como veio', async () => {
+    await abrir('08001234567');
+    expect(screen.getByText('Ligar para 08001234567?')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Sim, ligar'));
+    expect(ligar).toHaveBeenCalledWith('08001234567');
+  });
+
+  it('código com * e # liga como veio', async () => {
+    await abrir('*1234567890#');
+    await fireEvent.press(screen.getByText('Sim, ligar'));
+    expect(ligar).toHaveBeenCalledWith('*1234567890#');
+  });
+
+  it('sem número na rota volta sem oferecer ligar', async () => {
+    await abrir('');
+    expect(screen.queryByText('Sim, ligar')).toBeNull();
+    expect(router.back).toHaveBeenCalled();
   });
 });

@@ -11,7 +11,9 @@ const pedir = jest.spyOn(PermissionsAndroid, 'request');
 const abrirUrl = jest.spyOn(Linking, 'openURL');
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  jest.resetAllMocks();
+  verificar.mockResolvedValue(false);
+  pedir.mockResolvedValue('denied');
   iniciar.mockResolvedValue(undefined);
   abrirUrl.mockResolvedValue(undefined as never);
 });

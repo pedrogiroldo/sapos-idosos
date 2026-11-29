@@ -1,13 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Phone, User } from 'lucide-react-native';
-import { useContext, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { acharContato, corDoContato, inicial, useContatos } from '../src/contatos';
 import { ligar } from '../src/ligar';
 import { senior } from '../src/temaSenior';
-import { formatarDigitando, normalizarNumero } from '../src/textos';
+import { formatarDigitando } from '../src/textos';
 
 const { cor, texto, espaco, raio, tamanho } = senior;
 
@@ -19,19 +19,25 @@ export default function Ligar() {
   const topo = (useContext(SafeAreaInsetsContext)?.top ?? 0) + 8;
 
   const [chamando, setChamando] = useState(false);
+  const [falhou, setFalhou] = useState(false);
   // Trava síncrona: dois toques rápidos chegam antes de o estado atualizar.
   const jaToquei = useRef(false);
 
   const contato = acharContato(lista, bruto);
-  const normalizado = normalizarNumero(bruto);
-  // Número normalizado quando existe; senão, os dígitos como vieram (emergência, *144#...).
-  const aLigar = normalizado ?? bruto;
-  const digitos = bruto.replace(/[^\d*#+]/g, '');
-  const bonito = normalizado ? formatarDigitando(normalizado.replace(/^\+55/, '')) : formatarDigitando(digitos);
+  // A normalização só serve para achar o contato; 0800/0300 etc. não podem virar "celular".
+  const aLigar = contato ? contato.numero : bruto;
+  const digitos = aLigar.replace(/[^\d*#+]/g, '');
+  const bonito = formatarDigitando(contato ? digitos.replace(/^\+55/, '') : digitos.startsWith('0') ? '' : digitos) || digitos;
+  const semNumero = bruto.replace(/[^\d*#+]/g, '') === '';
+
+  useEffect(() => {
+    if (semNumero) router.back();
+  }, [semNumero]);
 
   async function confirmar() {
     if (jaToquei.current) return;
     jaToquei.current = true;
+    setFalhou(false);
     setChamando(true);
     try {
       await ligar(aLigar);
@@ -40,6 +46,7 @@ export default function Ligar() {
       // em vez de fingir que está chamando.
       jaToquei.current = false;
       setChamando(false);
+      setFalhou(true);
     }
   }
 
@@ -49,6 +56,8 @@ export default function Ligar() {
       ? `${contato.relacao} · ${bonito}`
       : bonito
     : 'Não está nos seus contatos';
+
+  if (semNumero) return <View style={styles.tela} />;
 
   return (
     <View style={[styles.tela, { paddingTop: topo }]}>
@@ -71,12 +80,15 @@ export default function Ligar() {
         {chamando ? null : (
           <Text style={[texto.body, styles.centrado, { color: cor.inkMuted }]}>{linha}</Text>
         )}
+        {falhou && !chamando ? (
+          <Text style={[texto.body, styles.centrado, { color: cor.ink }]}>Não deu para ligar. Tente de novo.</Text>
+        ) : null}
       </View>
 
       {chamando ? (
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.replace('/contatos')}
+          onPress={() => router.dismissTo('/contatos')}
           style={[styles.botao, styles.contorno, { height: tamanho.alvoPrincipal }]}
         >
           <Text style={[texto.action, { color: cor.ink }]}>Voltar aos contatos</Text>
