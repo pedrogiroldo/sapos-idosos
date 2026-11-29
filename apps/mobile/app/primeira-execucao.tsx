@@ -1,4 +1,4 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -113,12 +113,24 @@ function PassoAssistente({ aoTerminar }: { aoTerminar: (falhou: boolean) => Prom
 export default function PrimeiraExecucao() {
   const tema = useTema();
   const { estado, reler } = usePermissoes();
+  const { passo: passoPedido } = useLocalSearchParams<{ passo?: string }>();
   // Depois do primeiro toque o passo fica na tela até dar certo, mesmo se o papel já foi concedido.
   const [naAssistente, setNaAssistente] = useState(false);
 
-  if (!estado) return <View style={[styles.tela, { backgroundColor: tema.surfacePage }]} />;
-  const passo = proximoPasso(estado);
+  // Vindo do painel de demo, o passo da assistente aparece direto, com ou sem o papel de discador.
+  const soAssistente = passoPedido === 'assistente';
+  if (!estado && !soAssistente) return <View style={[styles.tela, { backgroundColor: tema.surfacePage }]} />;
+  const passo = estado ? proximoPasso(estado) : null;
 
+  if (soAssistente) {
+    return (
+      <PassoAssistente
+        aoTerminar={async (falhou) => {
+          if (!falhou) router.replace('/inicio');
+        }}
+      />
+    );
+  }
   if (passo === 'assistente' || naAssistente) {
     return (
       <PassoAssistente

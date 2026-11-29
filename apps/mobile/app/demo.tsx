@@ -131,6 +131,13 @@ export default function Demo() {
       </Pressable>
       <Pressable
         accessibilityRole="button"
+        onPress={() => router.push('/primeira-execucao?passo=assistente')}
+        style={[styles.botao, { backgroundColor: tema.brandSoft }]}
+      >
+        <Text style={[type.pAction, { color: tema.brandInk }]}>Configurar a assistente</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
         onPress={() => devolverPapelDiscador()}
         style={[styles.botao, { backgroundColor: tema.brandSoft }]}
       >

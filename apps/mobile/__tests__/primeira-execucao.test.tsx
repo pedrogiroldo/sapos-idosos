@@ -9,8 +9,10 @@ import { configurarAssistente } from '../src/configurarAssistente';
 import { proximaPendente, proximoPasso, reiniciarEstadoDaExecucao } from '../src/estadoPermissoes';
 
 const mockRedirect = jest.fn();
+let mockParams: { passo?: string } = {};
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn() },
+  useLocalSearchParams: () => mockParams,
   Redirect: ({ href }: { href: string }) => {
     mockRedirect(href);
     return null;
@@ -45,6 +47,7 @@ const abrirIntent = IntentLauncher.startActivityAsync as jest.Mock;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockParams = {};
   reiniciarEstadoDaExecucao();
   definir(todos);
   mock(nativo.podeUsarTelaCheia).mockReturnValue(true);
@@ -304,6 +307,24 @@ describe('primeira execução', () => {
         await screen.findByText('Não deu para ligar a assistente agora. As outras proteções continuam.'),
       ).toBeTruthy();
       expect(mockRedirect).not.toHaveBeenCalled();
+    });
+
+    it('com passo=assistente mostra o passo mesmo com tudo concedido, inclusive com o papel já em mãos', async () => {
+      mockParams = { passo: 'assistente' };
+      definir(todos);
+      await render(<PrimeiraExecucao />);
+      expect(await screen.findByText('Deixar a assistente atender desconhecidos')).toBeTruthy();
+      expect(mockRedirect).not.toHaveBeenCalled();
+    });
+
+    it('com passo=assistente mostra o passo antes dos outros pendentes e, ao dar certo, vai para /inicio', async () => {
+      mockParams = { passo: 'assistente' };
+      definir({ ...todos, telaInicial: false });
+      await render(<PrimeiraExecucao />);
+      await fireEvent.changeText(await screen.findByLabelText('Seu número de celular'), '+5511900000001');
+      await fireEvent.press(screen.getByText('Ligar a assistente'));
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/inicio'));
+      expect(screen.queryByText('Usar como tela inicial')).toBeNull();
     });
 
     it('"Fazer isso depois" vai para /inicio sem chamar configurarAssistente', async () => {

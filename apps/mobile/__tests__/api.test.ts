@@ -3,7 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import { definirConexao } from '../modules/protecao-android';
 import { dispositivo, pedir, reiniciarApi } from '../src/api';
 
-jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn(), setItemAsync: jest.fn() }));
+jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn(), setItemAsync: jest.fn(), deleteItemAsync: jest.fn() }));
 jest.mock('../modules/protecao-android', () => ({ definirConexao: jest.fn() }));
 
 const mock = (f: unknown) => f as jest.Mock;
@@ -95,6 +95,45 @@ describe('pedir', () => {
     fetchMock.mockRejectedValue(new Error('sem internet'));
     expect(await pedir('GET', '/chamadas/config')).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('401 em /chamadas: apaga a chave, registra de novo uma vez e repete o pedido', async () => {
+    mock(SecureStore.getItemAsync).mockResolvedValueOnce('chave-velha').mockResolvedValue(null);
+    fetchMock
+      .mockReturnValueOnce(resposta({}, 401))
+      .mockReturnValueOnce(resposta({ id: 'a2', chave: 'chave-nova' }, 201))
+      .mockReturnValueOnce(resposta({ ok: 1 }));
+    expect(await pedir('GET', '/chamadas/config')).toEqual({ ok: 1 });
+    expect(SecureStore.deleteItemAsync).toHaveBeenCalled();
+    expect(SecureStore.setItemAsync).toHaveBeenCalledWith(expect.any(String), 'chave-nova');
+    expect(definirConexao).toHaveBeenLastCalledWith('https://api.teste', 'chave-nova');
+    expect(fetchMock.mock.calls[2][1].headers.authorization).toBe('Bearer chave-nova');
+  });
+
+  it('dois 401 seguidos: null e um único novo registro', async () => {
+    mock(SecureStore.getItemAsync).mockResolvedValueOnce('chave-velha').mockResolvedValue(null);
+    fetchMock
+      .mockReturnValueOnce(resposta({}, 401))
+      .mockReturnValueOnce(resposta({ id: 'a2', chave: 'chave-nova' }, 201))
+      .mockReturnValueOnce(resposta({}, 401));
+    expect(await pedir('GET', '/chamadas/config')).toBeNull();
+    const registros = fetchMock.mock.calls.filter(([u]) => u.endsWith('/chamadas/dispositivos'));
+    expect(registros).toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('corpo da resposta que nunca chega: null depois de 5 s', async () => {
+    jest.useFakeTimers();
+    try {
+      fetchMock.mockReturnValue(
+        Promise.resolve({ ok: true, status: 200, json: () => new Promise(() => undefined) } as Response),
+      );
+      const p = pedir('GET', '/numeros-denunciados?desde=0');
+      await jest.advanceTimersByTimeAsync(5001);
+      expect(await p).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('estoura o tempo em 5 s', async () => {

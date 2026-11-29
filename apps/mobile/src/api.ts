@@ -12,14 +12,18 @@ const registroSchema = z.object({ chave: z.string().min(1) });
 type Dispositivo = { url: string; chave: string };
 
 let emAndamento: Promise<Dispositivo | null> | null = null;
+let chaveAtual: string | null = null;
 
 // Só para os testes: esquece o registro em andamento.
 export const reiniciarApi = (): void => {
   emAndamento = null;
+  chaveAtual = null;
 };
 
-// O tempo vale também para o corpo da resposta e para um fetch que ignora o cancelamento.
-async function buscar(url: string, init: RequestInit): Promise<Response> {
+type Retorno = { ok: boolean; status: number; corpo: unknown };
+
+// O tempo vale para a resposta inteira (cabeçalho e corpo) e também para um fetch que ignora o cancelamento.
+async function buscar(url: string, init: RequestInit): Promise<Retorno> {
   const controle = new AbortController();
   let relogio: ReturnType<typeof setTimeout> | undefined;
   const esgotou = new Promise<never>((_, rejeitar) => {
@@ -29,7 +33,14 @@ async function buscar(url: string, init: RequestInit): Promise<Response> {
     }, TEMPO_MAXIMO_MS);
   });
   try {
-    return await Promise.race([fetch(url, { ...init, signal: controle.signal }), esgotou]);
+    return await Promise.race([
+      (async () => {
+        const resposta = await fetch(url, { ...init, signal: controle.signal });
+        const corpo: unknown = resposta.ok ? await resposta.json().catch(() => ({})) : null;
+        return { ok: resposta.ok, status: resposta.status, corpo };
+      })(),
+      esgotou,
+    ]);
   } finally {
     clearTimeout(relogio);
   }
@@ -41,11 +52,12 @@ async function registrar(url: string): Promise<Dispositivo | null> {
     if (!chave) {
       const resposta = await buscar(`${url}/chamadas/dispositivos`, { method: 'POST' });
       if (!resposta.ok) return null;
-      const corpo = registroSchema.safeParse(await resposta.json());
+      const corpo = registroSchema.safeParse(resposta.corpo);
       if (!corpo.success) return null;
       chave = corpo.data.chave;
       await SecureStore.setItemAsync(CHAVE_NO_COFRE, chave);
     }
+    chaveAtual = chave;
     definirConexao(url, chave);
     return { url, chave };
   } catch {
@@ -68,7 +80,16 @@ export function dispositivo(): Promise<Dispositivo | null> {
   return emAndamento;
 }
 
+// A API não reconhece mais a chave (ex.: base zerada): esquece a chave, se ninguém já trocou por outra.
+async function esquecerChave(chaveRejeitada: string): Promise<void> {
+  if (chaveAtual !== chaveRejeitada) return;
+  chaveAtual = null;
+  emAndamento = null;
+  await SecureStore.deleteItemAsync(CHAVE_NO_COFRE);
+}
+
 // null em qualquer erro: a API nunca atrapalha as proteções que funcionam sem internet.
+// Um 401 em /chamadas registra o aparelho de novo e repete o pedido, uma vez só.
 export async function pedir<T>(
   metodo: 'GET' | 'PUT' | 'POST',
   caminho: string,
@@ -77,20 +98,29 @@ export async function pedir<T>(
   try {
     const url = urlDaApi();
     if (!url) return null;
-    const headers: Record<string, string> = {};
-    if (corpo !== undefined) headers['content-type'] = 'application/json';
-    if (caminho.startsWith('/chamadas')) {
-      const aparelho = await dispositivo();
-      if (!aparelho) return null;
-      headers.authorization = `Bearer ${aparelho.chave}`;
+    const comChave = caminho.startsWith('/chamadas') && caminho !== '/chamadas/dispositivos';
+    for (let tentativa = 0; tentativa < 2; tentativa++) {
+      const headers: Record<string, string> = {};
+      if (corpo !== undefined) headers['content-type'] = 'application/json';
+      let chave: string | null = null;
+      if (comChave) {
+        const aparelho = await dispositivo();
+        if (!aparelho) return null;
+        chave = aparelho.chave;
+        headers.authorization = `Bearer ${chave}`;
+      }
+      const resposta = await buscar(`${url}${caminho}`, {
+        method: metodo,
+        headers,
+        body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      });
+      if (resposta.status === 401 && chave) {
+        await esquecerChave(chave);
+        continue;
+      }
+      return resposta.ok ? (resposta.corpo as T) : null;
     }
-    const resposta = await buscar(`${url}${caminho}`, {
-      method: metodo,
-      headers,
-      body: corpo === undefined ? undefined : JSON.stringify(corpo),
-    });
-    if (!resposta.ok) return null;
-    return (await resposta.json().catch(() => ({}))) as T;
+    return null;
   } catch {
     return null;
   }

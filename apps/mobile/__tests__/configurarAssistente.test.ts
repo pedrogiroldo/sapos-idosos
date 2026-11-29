@@ -55,3 +55,20 @@ it('config fora do formato: "falhou"', async () => {
   mock(pedir).mockImplementation(async (metodo: string) => (metodo === 'GET' ? { numeroAssistente: 5 } : {}));
   expect(await configurarAssistente({ telefone: '+5511900000001', tratamento: 'dona Maria' })).toBe('falhou');
 });
+
+it('API sem número da assistente: "falhou" e desligada', async () => {
+  mock(pedir).mockImplementation(async (metodo: string) => (metodo === 'GET' ? { ...CONFIG, numeroAssistente: null } : {}));
+  expect(await configurarAssistente({ telefone: '+5511900000001', tratamento: 'dona Maria' })).toBe('falhou');
+  expect(definirAssistente).toHaveBeenCalledWith(expect.objectContaining({ ligada: false }));
+  expect(definirAssistente).not.toHaveBeenCalledWith(expect.objectContaining({ ligada: true }));
+});
+
+it('número da assistente vazio: "falhou"', async () => {
+  mock(pedir).mockImplementation(async (metodo: string) => (metodo === 'GET' ? { ...CONFIG, numeroAssistente: '' } : {}));
+  expect(await configurarAssistente({ telefone: '+5511900000001', tratamento: 'dona Maria' })).toBe('falhou');
+});
+
+it('telefone vazio: "falhou" sem chamar a API', async () => {
+  expect(await configurarAssistente({ telefone: '  ', tratamento: 'dona Maria' })).toBe('falhou');
+  expect(pedir).not.toHaveBeenCalled();
+});

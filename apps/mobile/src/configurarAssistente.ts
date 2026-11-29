@@ -5,7 +5,7 @@ import { pedir } from './api';
 import { lembrarConfig } from './assistente';
 
 const configSchema = z.object({
-  numeroAssistente: z.string().nullable(),
+  numeroAssistente: z.string().min(1),
   contaDeTeste: z.boolean(),
 });
 
@@ -24,6 +24,7 @@ export async function configurarAssistente(c: {
   tratamento: string;
 }): Promise<'ligada' | 'falta_discador' | 'falhou'> {
   if (!temPapelDiscador()) return 'falta_discador';
+  if (!c.telefone.trim()) return 'falhou';
   try {
     const enviada = await pedir('PUT', '/chamadas/config', {
       telefone: normalizarTelefone(c.telefone),

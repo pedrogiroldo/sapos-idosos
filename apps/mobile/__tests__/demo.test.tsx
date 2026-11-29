@@ -108,6 +108,12 @@ describe('painel de demo', () => {
     expect(router.push).toHaveBeenCalledWith('/ligacoes-atendidas');
   });
 
+  it('"Configurar a assistente" abre o passo da assistente', async () => {
+    await render(<Demo />);
+    await fireEvent.press(await screen.findByText('Configurar a assistente'));
+    expect(router.push).toHaveBeenCalledWith('/primeira-execucao?passo=assistente');
+  });
+
   it('"Devolver o telefone ao aparelho" chama devolverPapelDiscador', async () => {
     await render(<Demo />);
     await fireEvent.press(await screen.findByText('Devolver o telefone ao aparelho'));
