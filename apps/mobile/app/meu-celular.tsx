@@ -1,0 +1,126 @@
+import { Battery, BatteryLow, Flashlight, Signal, SignalLow, SignalZero, Wifi, WifiOff } from 'lucide-react-native';
+import { useContext, type ComponentType } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+
+import { Voltar } from '../src/componentes/Voltar';
+import { BATERIA_FRACA, useEstadoCelular } from '../src/estadoCelular';
+import { useLanterna } from '../src/lanterna';
+import { senior } from '../src/temaSenior';
+
+const { cor, texto, espaco, raio, tamanho } = senior;
+
+type Icone = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+
+const NAO_VIU = 'Não deu para ver agora';
+
+function Cartao({ Icone, titulo, frase }: { Icone: Icone; titulo: string; frase: string }) {
+  return (
+    <View style={styles.cartao}>
+      <Icone size={52} color={cor.ink} strokeWidth={2.2} />
+      <View style={styles.cartaoTexto}>
+        <Text style={[texto.title, { color: cor.ink }]}>{titulo}</Text>
+        <Text style={[texto.caption, styles.frase, { color: cor.inkMuted }]}>{frase}</Text>
+      </View>
+    </View>
+  );
+}
+
+export default function MeuCelular() {
+  const { bateria, internet, sinal } = useEstadoCelular();
+  const lanterna = useLanterna();
+  // Sem provider (testes) não há recuo; no app o expo-router fornece.
+  const topo = (useContext(SafeAreaInsetsContext)?.top ?? 0) + 8;
+
+  const fraca = bateria !== null && bateria <= BATERIA_FRACA;
+  const cartaoBateria =
+    bateria === null
+      ? { titulo: 'Bateria', frase: NAO_VIU }
+      : {
+          titulo: `Bateria ${bateria}%`,
+          frase: fraca ? 'Coloque o celular para carregar' : 'Não precisa carregar agora',
+        };
+
+  const cartaoSinal =
+    sinal === null
+      ? { Icone: Signal, titulo: 'Sinal', frase: NAO_VIU }
+      : sinal >= 3
+        ? { Icone: Signal, titulo: 'Sinal bom', frase: 'Dá para ligar e receber ligações' }
+        : sinal >= 1
+          ? { Icone: SignalLow, titulo: 'Sinal fraco', frase: 'A ligação pode falhar' }
+          : { Icone: SignalZero, titulo: 'Sem sinal', frase: 'Não dá para ligar agora' };
+
+  const cartaoInternet =
+    internet === 'nenhuma'
+      ? { Icone: WifiOff, titulo: 'Sem internet', frase: 'Mensagens e vídeos não vão chegar' }
+      : internet === null
+        ? { Icone: Wifi, titulo: 'Internet', frase: NAO_VIU }
+        : {
+            Icone: Wifi,
+            titulo: 'Internet ligada',
+            frase: internet === 'wifi' ? 'Pelo Wi-Fi' : 'Pelos dados do celular',
+          };
+
+  return (
+    <View style={[styles.tela, { paddingTop: topo }]}>
+      <View style={styles.cartoes}>
+        <Cartao Icone={fraca ? BatteryLow : Battery} {...cartaoBateria} />
+        <Cartao {...cartaoSinal} />
+        <Cartao {...cartaoInternet} />
+      </View>
+
+      {lanterna.disponivel ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={lanterna.alternar}
+          style={[
+            styles.lanterna,
+            { backgroundColor: lanterna.acesa ? cor.lanternaAcesa : cor.ink },
+          ]}
+        >
+          <Flashlight
+            size={40}
+            color={lanterna.acesa ? cor.ink : cor.inkInverse}
+            strokeWidth={2.2}
+          />
+          <Text style={[texto.action, { color: lanterna.acesa ? cor.ink : cor.inkInverse }]}>
+            {lanterna.acesa ? 'Apagar lanterna' : 'Acender lanterna'}
+          </Text>
+        </Pressable>
+      ) : null}
+
+      <Voltar />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  tela: {
+    flex: 1,
+    backgroundColor: cor.surface,
+    paddingHorizontal: espaco[5],
+    paddingBottom: espaco[5],
+    gap: espaco[4],
+  },
+  cartoes: { flex: 1, gap: espaco[3] },
+  cartao: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espaco[4],
+    backgroundColor: cor.surfaceRaised,
+    borderWidth: 2,
+    borderColor: cor.border,
+    borderRadius: raio.lg,
+    padding: 20,
+  },
+  cartaoTexto: { flex: 1, gap: espaco[2] },
+  frase: { fontSize: 20 },
+  lanterna: {
+    height: tamanho.alvoPrincipal,
+    borderRadius: raio.full,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: espaco[3],
+  },
+});
