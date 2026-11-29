@@ -57,7 +57,8 @@ export function pendencias(estado: EstadoProtecao): { chave: keyof EstadoProteca
 
 export function golpesHojeTexto(n: number): string | null {
   if (n <= 0) return null;
-  return n === 1 ? '1 golpe barrado hoje' : `${n} golpes barrados hoje`;
+  // Avisadas e barradas juntas: "barrado" seria falso com a regra "Avisar".
+  return n === 1 ? '1 tentativa de golpe hoje' : `${n} tentativas de golpe hoje`;
 }
 
 export type Tom = 'atencao' | 'protegido' | 'neutro' | 'ajuda';

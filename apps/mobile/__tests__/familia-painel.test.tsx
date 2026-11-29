@@ -66,7 +66,7 @@ describe('painel do responsável', () => {
     expect(screen.getByText('Pai')).toBeTruthy();
     expect(screen.getByText('Protegido')).toBeTruthy();
     expect(screen.getByText('Aviso de golpe desligado')).toBeTruthy();
-    expect(screen.getByText('1 golpe barrado hoje')).toBeTruthy();
+    expect(screen.getByText('1 tentativa de golpe hoje')).toBeTruthy();
     expect(screen.getAllByText('Visto há 5 min')).toHaveLength(2);
   });
 

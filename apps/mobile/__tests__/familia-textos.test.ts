@@ -64,11 +64,12 @@ describe('pendencias', () => {
   });
 });
 
+// Conta ligações avisadas e barradas: com a regra "Avisar", nada foi barrado.
 describe('golpesHojeTexto', () => {
   it.each([
     [0, null],
-    [1, '1 golpe barrado hoje'],
-    [3, '3 golpes barrados hoje'],
+    [1, '1 tentativa de golpe hoje'],
+    [3, '3 tentativas de golpe hoje'],
   ])('%s', (n, esperado) => {
     expect(golpesHojeTexto(n)).toBe(esperado);
   });
