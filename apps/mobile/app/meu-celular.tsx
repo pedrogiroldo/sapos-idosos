@@ -16,11 +16,27 @@ const NAO_VIU = 'Não deu para ver agora';
 
 function Cartao({ Icone, titulo, frase }: { Icone: Icone; titulo: string; frase: string }) {
   return (
-    <View style={styles.cartao}>
+    <View testID="cartao" style={styles.cartao}>
       <Icone size={52} color={cor.ink} strokeWidth={2.2} />
       <View style={styles.cartaoTexto}>
-        <Text style={[texto.title, { color: cor.ink }]}>{titulo}</Text>
-        <Text style={[texto.caption, styles.frase, { color: cor.inkMuted }]}>{frase}</Text>
+        <Text
+          testID="cartao-titulo"
+          numberOfLines={2}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+          style={[texto.title, { color: cor.ink }]}
+        >
+          {titulo}
+        </Text>
+        <Text
+          testID="cartao-frase"
+          numberOfLines={2}
+          adjustsFontSizeToFit
+          minimumFontScale={0.9}
+          style={[texto.caption, styles.frase, { color: cor.inkMuted }]}
+        >
+          {frase}
+        </Text>
       </View>
     </View>
   );
@@ -72,6 +88,7 @@ export default function MeuCelular() {
       {lanterna.disponivel ? (
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ checked: lanterna.acesa }}
           onPress={lanterna.alternar}
           style={[
             styles.lanterna,
@@ -111,7 +128,8 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: cor.border,
     borderRadius: raio.lg,
-    padding: 20,
+    padding: 16,
+    flex: 1,
   },
   cartaoTexto: { flex: 1, gap: espaco[2] },
   frase: { fontSize: 20 },

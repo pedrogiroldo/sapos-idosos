@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
@@ -77,5 +78,31 @@ describe('Meu celular', () => {
     await montar();
     fireEvent.press(screen.getByText('Voltar'));
     expect(router.back).toHaveBeenCalled();
+  });
+
+  it('bateria na borda de BATERIA_FRACA', async () => {
+    await montar({ bateria: 15 });
+    expect(screen.getByText('Coloque o celular para carregar')).toBeTruthy();
+  });
+
+  it('bateria acima da borda', async () => {
+    await montar({ bateria: 16 });
+    expect(screen.getByText('Não precisa carregar agora')).toBeTruthy();
+  });
+
+  it('cartões dividem o espaço e textos limitam a 2 linhas', async () => {
+    await montar();
+    const cartoes = screen.getAllByTestId('cartao');
+    expect(cartoes).toHaveLength(3);
+    cartoes.forEach((c) => expect(StyleSheet.flatten(c.props.style).flex).toBe(1));
+    [...screen.getAllByTestId('cartao-titulo'), ...screen.getAllByTestId('cartao-frase')].forEach(
+      (t) => expect(t.props.numberOfLines).toBe(2),
+    );
+  });
+
+  it('lanterna expõe o estado', async () => {
+    await montar({}, { acesa: true });
+    const botao = screen.getByRole('button', { name: /lanterna/i });
+    expect(botao.props.accessibilityState).toEqual({ checked: true });
   });
 });
