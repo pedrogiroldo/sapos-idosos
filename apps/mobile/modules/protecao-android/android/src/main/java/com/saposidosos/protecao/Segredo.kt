@@ -19,7 +19,8 @@ object Segredo {
   private const val PREFS = "protecao_segredo"
   private const val CAMPO = "totp"
 
-  fun existe(context: Context): Boolean = prefs(context).contains(CAMPO)
+  /** Só conta a chave que ainda dá para decifrar (o Keystore não vai junto num backup restaurado). */
+  fun existe(context: Context): Boolean = ler(context) != null
 
   fun ler(context: Context): ByteArray? {
     val guardado = prefs(context).getString(CAMPO, null) ?: return null

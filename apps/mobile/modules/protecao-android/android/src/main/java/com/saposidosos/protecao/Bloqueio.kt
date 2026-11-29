@@ -14,7 +14,9 @@ class Bloqueio(
 ) {
   enum class Resultado { LIBERADO, CODIGO_ERRADO, TRAVADO }
 
-  fun bloqueado(): Boolean = prefs.getBoolean(BLOQUEADO, false)
+  // Sem chave legível (backup restaurado em outro aparelho, chave do Keystore perdida) ninguém
+  // conseguiria liberar: o aparelho volta a ficar livre e o app pede o cadastro do responsável de novo.
+  fun bloqueado(): Boolean = prefs.getBoolean(BLOQUEADO, false) && segredo() != null
   fun motivo(): String? = prefs.getString(MOTIVO, null)
   fun frase(): String? = prefs.getString(FRASE, null)
 

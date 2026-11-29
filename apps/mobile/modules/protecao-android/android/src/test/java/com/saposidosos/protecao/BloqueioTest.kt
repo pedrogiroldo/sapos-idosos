@@ -72,4 +72,12 @@ class BloqueioTest {
     val textos = prefs.dados.values.filterIsInstance<String>()
     assertEquals(setOf("Número novo pedindo dinheiro", "Não faça o Pix."), textos.toSet())
   }
+
+  // Backup restaurado em outro aparelho, ou chave do Keystore perdida: ninguém conseguiria liberar.
+  @Test
+  fun semChaveLegivelNaoFicaBloqueado() {
+    novo().bloquear("m", "f")
+    segredo = null
+    assertFalse(novo().bloqueado())
+  }
 }
