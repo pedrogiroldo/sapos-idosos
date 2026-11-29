@@ -1,0 +1,94 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+
+import Ligar from '../app/ligar';
+import { ligar } from '../src/ligar';
+import * as nativo from '../modules/protecao-android';
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+  useLocalSearchParams: jest.fn(),
+  useFocusEffect: (efeito: () => void | (() => void)) => {
+    const { useEffect } = jest.requireActual('react');
+    useEffect(() => efeito(), [efeito]);
+  },
+}));
+jest.mock('../modules/protecao-android', () => ({ contatos: jest.fn() }));
+jest.mock('../src/ligar', () => ({ ligar: jest.fn() }));
+
+const mock = (f: unknown) => f as jest.Mock;
+const ana = { id: '1', nome: 'Ana', numero: '+5511987654321', relacao: 'Filha' };
+
+function abrir(numero: string) {
+  mock(useLocalSearchParams).mockReturnValue({ numero });
+  return render(<Ligar />);
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mock(nativo.contatos).mockReturnValue([ana]);
+  mock(ligar).mockResolvedValue(undefined);
+});
+
+describe('confirmação antes de ligar', () => {
+  it('número de contato mostra nome, relação e botões', async () => {
+    await abrir('+5511987654321');
+    expect(screen.getByText('Ligar para Ana?')).toBeTruthy();
+    expect(screen.getByText('Filha · (11) 98765-4321')).toBeTruthy();
+    expect(screen.getByText('Sim, ligar')).toBeTruthy();
+    expect(screen.getByText('Não, voltar')).toBeTruthy();
+  });
+
+  it('número fora da lista mostra o número formatado', async () => {
+    await abrir('11955554444');
+    expect(screen.getByText('Ligar para (11) 95555-4444?')).toBeTruthy();
+    expect(screen.getByText('Não está nos seus contatos')).toBeTruthy();
+  });
+
+  it('Sim, ligar chama ligar uma vez e mostra Chamando', async () => {
+    await abrir('+5511987654321');
+    await fireEvent.press(screen.getByText('Sim, ligar'));
+    expect(ligar).toHaveBeenCalledTimes(1);
+    expect(ligar).toHaveBeenCalledWith('+5511987654321');
+    expect(screen.getByText('Chamando a Ana…')).toBeTruthy();
+    expect(screen.getByText('Voltar aos contatos')).toBeTruthy();
+  });
+
+  it('emergência liga com os dígitos como vieram', async () => {
+    await abrir('190');
+    expect(screen.getByText('Ligar para 190?')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Sim, ligar'));
+    expect(ligar).toHaveBeenCalledWith('190');
+  });
+
+  it('Não, voltar volta', async () => {
+    await abrir('+5511987654321');
+    await fireEvent.press(screen.getByText('Não, voltar'));
+    expect(router.back).toHaveBeenCalled();
+  });
+
+  it('dois toques rápidos ligam só uma vez', async () => {
+    await abrir('+5511987654321');
+    const sim = screen.getByText('Sim, ligar');
+    await fireEvent.press(sim);
+    await fireEvent.press(sim);
+    expect(ligar).toHaveBeenCalledTimes(1);
+  });
+
+  it('Voltar aos contatos leva à lista', async () => {
+    await abrir('+5511987654321');
+    await fireEvent.press(screen.getByText('Sim, ligar'));
+    await fireEvent.press(screen.getByText('Voltar aos contatos'));
+    expect(router.replace).toHaveBeenCalledWith('/contatos');
+  });
+
+  it('se ligar falhar, a tela não quebra e volta à confirmação para tentar de novo', async () => {
+    mock(ligar).mockRejectedValueOnce(new Error('discador falhou'));
+    await abrir('+5511987654321');
+    await fireEvent.press(screen.getByText('Sim, ligar'));
+    expect(screen.getByText('Ligar para Ana?')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Sim, ligar'));
+    expect(ligar).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('Chamando a Ana…')).toBeTruthy();
+  });
+});

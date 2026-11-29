@@ -52,4 +52,57 @@ describe('ligar', () => {
     await ligar('11987654321');
     expect(abrirUrl).toHaveBeenCalledWith('tel:11987654321');
   });
+
+  it('emergência não consulta nem pede permissão', async () => {
+    await ligar('190');
+    expect(verificar).not.toHaveBeenCalled();
+    expect(pedir).not.toHaveBeenCalled();
+  });
+
+  it.each(['100', '188'])('%s vai para o discador', async (numero) => {
+    await ligar(numero);
+    expect(abrirUrl).toHaveBeenCalledWith(`tel:${numero}`);
+    expect(iniciar).not.toHaveBeenCalled();
+  });
+
+  it.each(['(190)', ' 190 ', '1-9-0'])('emergência escrita como "%s" ainda vai para o discador', async (numero) => {
+    await ligar(numero);
+    expect(abrirUrl).toHaveBeenCalledWith('tel:190');
+    expect(iniciar).not.toHaveBeenCalled();
+    expect(verificar).not.toHaveBeenCalled();
+  });
+
+  it('limpa o número antes de ligar', async () => {
+    verificar.mockResolvedValue(true);
+    await ligar('(11) 98765-4321');
+    expect(iniciar).toHaveBeenCalledWith('android.intent.action.CALL', { data: 'tel:11987654321' });
+  });
+
+  it('codifica # como %23 para não truncar o código', async () => {
+    verificar.mockResolvedValue(true);
+    await ligar('*144#');
+    expect(iniciar).toHaveBeenCalledWith('android.intent.action.CALL', { data: 'tel:*144%23' });
+  });
+
+  it('codifica # também no discador de reserva', async () => {
+    verificar.mockResolvedValue(false);
+    pedir.mockResolvedValue('denied');
+    await ligar('*144#');
+    expect(abrirUrl).toHaveBeenCalledWith('tel:*144%23');
+  });
+
+  it('check lançando erro cai no discador', async () => {
+    verificar.mockRejectedValue(new Error('falhou'));
+    await ligar('11987654321');
+    expect(iniciar).not.toHaveBeenCalled();
+    expect(abrirUrl).toHaveBeenCalledWith('tel:11987654321');
+  });
+
+  it('request lançando erro cai no discador', async () => {
+    verificar.mockResolvedValue(false);
+    pedir.mockRejectedValue(new Error('falhou'));
+    await ligar('11987654321');
+    expect(iniciar).not.toHaveBeenCalled();
+    expect(abrirUrl).toHaveBeenCalledWith('tel:11987654321');
+  });
 });
