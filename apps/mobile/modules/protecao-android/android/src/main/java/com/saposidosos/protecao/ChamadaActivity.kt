@@ -70,6 +70,13 @@ class ChamadaActivity : Activity() {
 
   override fun onStart() {
     super.onStart()
+    seguro("rebaixar a notificação de toque") {
+      if (!visivel) visiveis++
+      EstadoLigacao.telaVisivel = visiveis > 0
+      // A tela está à vista: a notificação de toque sai do canal de pop-up (fica a silenciosa, com os botões).
+      val tela = EstadoLigacao.tela
+      if (tela is Tela.Tocando || tela is Tela.Golpe) NotificacaoLigacao.mostrar(this, tela, telaVisivel = true)
+    }
     seguro("começar a observar") {
       visivel = true
       pararDeObservar?.invoke()
@@ -82,6 +89,16 @@ class ChamadaActivity : Activity() {
   }
 
   override fun onStop() {
+    seguro("devolver a notificação de toque") {
+      if (visivel) visiveis = (visiveis - 1).coerceAtLeast(0)
+      EstadoLigacao.telaVisivel = visiveis > 0
+      // Saiu da frente ainda tocando (ex.: Home): volta a de alta importância, para achar a ligação.
+      val tela = EstadoLigacao.tela
+      val acordado = getSystemService(PowerManager::class.java)?.isInteractive ?: true
+      if (!EstadoLigacao.telaVisivel && realertarAoSair(tela, acordado)) {
+        NotificacaoLigacao.mostrar(this, tela, telaVisivel = false)
+      }
+    }
     seguro("parar de observar") {
       visivel = false
       pararDeObservar?.invoke()
@@ -763,6 +780,8 @@ class ChamadaActivity : Activity() {
   }
 
   private companion object {
+    // Instâncias entre onStart e onStop: a que fecha pode parar depois de a nova já ter aparecido.
+    var visiveis = 0
     const val TAG = "SaposLigacao"
     const val ESCALA_MAXIMA = 1.3f
     const val OPACIDADE_DESABILITADO = 0.6f

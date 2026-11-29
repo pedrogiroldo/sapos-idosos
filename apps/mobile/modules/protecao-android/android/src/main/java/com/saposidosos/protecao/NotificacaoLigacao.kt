@@ -14,41 +14,83 @@ enum class AcaoLigacao { ATENDER, RECUSAR }
 
 data class AcaoNotificacao(val acao: AcaoLigacao, val rotulo: String)
 
+/**
+ * Qual notificação a ligação mostra:
+ * - `TOQUE_ALERTA`: tocando/golpe sem a nossa tela à vista — alta importância, tela cheia (reserva e tela bloqueada);
+ * - `TOQUE_SILENCIOSO`: tocando/golpe com a `ChamadaActivity` visível — mesmos botões, sem pop-up por cima dela;
+ * - `EM_CURSO`: chamando/em ligação, contínua e silenciosa;
+ * - `NENHUMA`: ligação fechada.
+ */
+enum class TipoNotificacao { TOQUE_ALERTA, TOQUE_SILENCIOSO, EM_CURSO, NENHUMA }
+
+/** Com a tela da ligação à vista o Android ainda mostraria a de alta importância como pop-up: ela desce de canal. */
+fun qualNotificacao(tela: Tela, telaVisivel: Boolean): TipoNotificacao = when (tela) {
+  is Tela.Tocando, is Tela.Golpe -> if (telaVisivel) TipoNotificacao.TOQUE_SILENCIOSO else TipoNotificacao.TOQUE_ALERTA
+  is Tela.Chamando, is Tela.EmLigacao -> TipoNotificacao.EM_CURSO
+  Tela.Fechar -> TipoNotificacao.NENHUMA
+}
+
+/** IDs que saem ao postar cada tipo. Uma segunda ligação tocando não tira a contínua. */
+fun idsACancelar(tipo: TipoNotificacao): Set<Int> = when (tipo) {
+  TipoNotificacao.TOQUE_ALERTA -> setOf(NotificacaoLigacao.ID_TOQUE_SILENCIOSO)
+  TipoNotificacao.TOQUE_SILENCIOSO -> setOf(NotificacaoLigacao.ID_TOQUE)
+  TipoNotificacao.EM_CURSO -> setOf(NotificacaoLigacao.ID_TOQUE, NotificacaoLigacao.ID_TOQUE_SILENCIOSO)
+  TipoNotificacao.NENHUMA ->
+    setOf(NotificacaoLigacao.ID_TOQUE, NotificacaoLigacao.ID_TOQUE_SILENCIOSO, NotificacaoLigacao.ID_EM_CURSO)
+}
+
+/**
+ * A tela de toque deixou de ser visível: volta a de alta importância (ex.: o idoso apertou Home), para ele achar a
+ * ligação. Com o aparelho apagado (botão liga/desliga) não: a tela cheia reacenderia o aparelho, e a activity
+ * continua por cima da tela de bloqueio quando ele acender.
+ */
+fun realertarAoSair(tela: Tela, aparelhoAcordado: Boolean): Boolean =
+  aparelhoAcordado && qualNotificacao(tela, telaVisivel = false) == TipoNotificacao.TOQUE_ALERTA
+
 data class ConteudoNotificacao(
   val titulo: String,
   val texto: String,
-  val telaCheia: Boolean,
   val acoes: List<AcaoNotificacao>,
-  val canal: String = if (telaCheia) NotificacaoLigacao.CANAL else NotificacaoLigacao.CANAL_EM_CURSO,
-  val id: Int = if (telaCheia) NotificacaoLigacao.ID_TOQUE else NotificacaoLigacao.ID_EM_CURSO,
-  // Só a contínua alerta uma vez: a de toque precisa alertar (e abrir em tela cheia) a cada ligação.
-  val alertaUmaVez: Boolean = !telaCheia,
-)
+  val tipo: TipoNotificacao,
+) {
+  val telaCheia: Boolean get() = tipo == TipoNotificacao.TOQUE_ALERTA
+  val canal: String get() = if (telaCheia) NotificacaoLigacao.CANAL else NotificacaoLigacao.CANAL_EM_CURSO
+  val id: Int get() = when (tipo) {
+    TipoNotificacao.TOQUE_ALERTA -> NotificacaoLigacao.ID_TOQUE
+    TipoNotificacao.TOQUE_SILENCIOSO -> NotificacaoLigacao.ID_TOQUE_SILENCIOSO
+    else -> NotificacaoLigacao.ID_EM_CURSO
+  }
+  // Só a de alta importância alerta a cada vez: ela precisa alertar (e abrir em tela cheia) a cada ligação.
+  val alertaUmaVez: Boolean get() = !telaCheia
+}
 
 /** Dados da notificação de cada tela (puro, testável na JVM); `null` em `Fechar`. */
-fun conteudoNotificacao(tela: Tela): ConteudoNotificacao? = when (tela) {
-  is Tela.Tocando -> ConteudoNotificacao(
-    "Estão ligando para você",
-    quem(tela.nome, tela.numero),
-    telaCheia = true,
-    acoes = listOf(
-      AcaoNotificacao(AcaoLigacao.ATENDER, "Atender"),
-      AcaoNotificacao(AcaoLigacao.RECUSAR, "Recusar"),
-    ),
-  )
-  // No golpe, a ação segura vem primeiro.
-  is Tela.Golpe -> ConteudoNotificacao(
-    "Cuidado!",
-    textoGolpe(tela.tipo),
-    telaCheia = true,
-    acoes = listOf(
-      AcaoNotificacao(AcaoLigacao.RECUSAR, "Não atender"),
-      AcaoNotificacao(AcaoLigacao.ATENDER, "Atender mesmo assim"),
-    ),
-  )
-  is Tela.Chamando -> ConteudoNotificacao("Chamando…", quem(tela.nome, tela.numero), false, emptyList())
-  is Tela.EmLigacao -> ConteudoNotificacao("Em ligação com", quem(tela.nome, tela.numero), false, emptyList())
-  Tela.Fechar -> null
+fun conteudoNotificacao(tela: Tela, telaVisivel: Boolean = false): ConteudoNotificacao? {
+  val tipo = qualNotificacao(tela, telaVisivel)
+  return when (tela) {
+    is Tela.Tocando -> ConteudoNotificacao(
+      "Estão ligando para você",
+      quem(tela.nome, tela.numero),
+      listOf(
+        AcaoNotificacao(AcaoLigacao.ATENDER, "Atender"),
+        AcaoNotificacao(AcaoLigacao.RECUSAR, "Recusar"),
+      ),
+      tipo,
+    )
+    // No golpe, a ação segura vem primeiro.
+    is Tela.Golpe -> ConteudoNotificacao(
+      "Cuidado!",
+      textoGolpe(tela.tipo),
+      listOf(
+        AcaoNotificacao(AcaoLigacao.RECUSAR, "Não atender"),
+        AcaoNotificacao(AcaoLigacao.ATENDER, "Atender mesmo assim"),
+      ),
+      tipo,
+    )
+    is Tela.Chamando -> ConteudoNotificacao("Chamando…", quem(tela.nome, tela.numero), emptyList(), tipo)
+    is Tela.EmLigacao -> ConteudoNotificacao("Em ligação com", quem(tela.nome, tela.numero), emptyList(), tipo)
+    Tela.Fechar -> null
+  }
 }
 
 /** Rótulos dos botões da notificação. */
@@ -57,9 +99,10 @@ fun acoesPara(tela: Tela): List<String> = conteudoNotificacao(tela)?.acoes?.map 
 private fun quem(nome: String?, numero: String?): String = nome ?: numero ?: ""
 
 /**
- * Notificações da ligação, em dois canais e dois IDs:
- * - `ligacao` (alta): "tocando" e "golpe", tela cheia com Atender/Recusar (reserva se a activity não abrir);
- * - `ligacao_em_curso` (baixa, silenciosa): "chamando" e "em ligação", contínua, levando de volta à tela.
+ * Notificações da ligação, em dois canais e três IDs:
+ * - `ligacao` (alta), ID_TOQUE: "tocando" e "golpe", tela cheia com Atender/Recusar (reserva se a activity não abrir);
+ * - `ligacao_em_curso` (baixa, silenciosa), ID_TOQUE_SILENCIOSO: o mesmo toque enquanto a activity está visível;
+ * - `ligacao_em_curso`, ID_EM_CURSO: "chamando" e "em ligação", contínua, levando de volta à tela.
  * Assim a segunda ligação nunca vira só uma atualização silenciosa da contínua.
  */
 object NotificacaoLigacao {
@@ -67,12 +110,15 @@ object NotificacaoLigacao {
   const val CANAL_EM_CURSO = "ligacao_em_curso"
   const val ID_TOQUE = 4101
   const val ID_EM_CURSO = 4102
+  // ID próprio (e não 4101 no outro canal): cancelar o 4101 tira o pop-up na hora; reaproveitá-lo seria uma
+  // atualização da notificação já em pop-up, e o Android pode mantê-la no topo até o tempo dela acabar.
+  const val ID_TOQUE_SILENCIOSO = 4103
   private const val TAG = "SaposLigacao"
 
   @SuppressLint("MissingPermission") // sem permissão o Android só não mostra; a activity abre direto
-  fun mostrar(context: Context, tela: Tela) {
+  fun mostrar(context: Context, tela: Tela, telaVisivel: Boolean = EstadoLigacao.telaVisivel) {
     try {
-      val conteudo = conteudoNotificacao(tela) ?: return cancelar(context)
+      val conteudo = conteudoNotificacao(tela, telaVisivel) ?: return cancelar(context)
       criarCanais(context)
       val abrirTela = PendingIntent.getActivity(
         context,
@@ -101,8 +147,8 @@ object NotificacaoLigacao {
         builder.addAction(0, a.rotulo, AcoesLigacaoReceiver.pendente(context, a.acao))
       }
       val gerenciador = NotificationManagerCompat.from(context)
-      // Passou a tocar → em curso: a de toque sai. (Uma segunda ligação tocando não tira a contínua.)
-      if (!conteudo.telaCheia) gerenciador.cancel(ID_TOQUE)
+      // Primeiro sai a outra (ex.: a de alta importância antes da silenciosa, levando o pop-up junto).
+      idsACancelar(conteudo.tipo).forEach { gerenciador.cancel(it) }
       gerenciador.notify(conteudo.id, builder.build())
     } catch (e: Exception) {
       Log.w(TAG, "Não foi possível mostrar a notificação da ligação", e)
@@ -112,8 +158,7 @@ object NotificacaoLigacao {
   fun cancelar(context: Context) {
     try {
       val gerenciador = NotificationManagerCompat.from(context)
-      gerenciador.cancel(ID_TOQUE)
-      gerenciador.cancel(ID_EM_CURSO)
+      idsACancelar(TipoNotificacao.NENHUMA).forEach { gerenciador.cancel(it) }
     } catch (e: Exception) {
       Log.w(TAG, "Não foi possível cancelar a notificação da ligação", e)
     }

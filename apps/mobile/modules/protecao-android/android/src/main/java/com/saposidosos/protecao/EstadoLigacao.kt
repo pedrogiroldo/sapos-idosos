@@ -40,6 +40,12 @@ object EstadoLigacao {
       avisar()
     }
 
+  /**
+   * A `ChamadaActivity` está à vista (entre onStart e onStop). Com ela visível, a notificação de toque vai para o
+   * canal silencioso: senão o Android a mostraria como pop-up por cima da própria tela.
+   */
+  var telaVisivel: Boolean = false
+
   /** Relógio monotônico em ms (injetável nos testes). */
   var agora: () -> Long = { System.nanoTime() / 1_000_000 }
 
@@ -71,6 +77,7 @@ object EstadoLigacao {
     ouvintes.clear()
     ultimaVez.clear()
     controle = null
+    telaVisivel = false
     aoErro = { _, _ -> }
     agora = { System.nanoTime() / 1_000_000 }
     tela = Tela.Fechar
