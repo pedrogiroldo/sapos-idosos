@@ -35,7 +35,8 @@
           }
         }
       ],
-      "./modules/protecao-android/plugin"
+      "./modules/protecao-android/plugin",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true

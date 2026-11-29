@@ -1,0 +1,114 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
+
+import { api, ErroApi, SemInternet } from '../src/api/cliente';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('expo-secure-store', () => {
+  const dados = new Map<string, string>();
+  return {
+    getItemAsync: jest.fn(async (k: string) => dados.get(k) ?? null),
+    setItemAsync: jest.fn(async (k: string, v: string) => void dados.set(k, v)),
+    deleteItemAsync: jest.fn(async (k: string) => void dados.delete(k)),
+    __dados: dados,
+  };
+});
+
+type Resposta = { status: number; corpo?: unknown; token?: string };
+const resposta = ({ status, corpo, token }: Resposta) => ({
+  ok: status >= 200 && status < 300,
+  status,
+  headers: { get: (n: string) => (n.toLowerCase() === 'set-auth-token' ? (token ?? null) : null) },
+  json: async () => corpo,
+  text: async () => (corpo === undefined ? '' : JSON.stringify(corpo)),
+});
+
+const fetchMock = jest.fn();
+const chamada = (i: number) => {
+  const [url, init] = fetchMock.mock.calls[i];
+  return { url: String(url), init: init as RequestInit & { headers: Record<string, string> } };
+};
+const dadosSeguros = (SecureStore as unknown as { __dados: Map<string, string> }).__dados;
+
+beforeEach(async () => {
+  process.env.EXPO_PUBLIC_API_URL = 'http://api.teste';
+  fetchMock.mockReset();
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  dadosSeguros.clear();
+  await AsyncStorage.clear();
+});
+
+describe('cliente da API', () => {
+  it('sem sessão, entra anonimamente antes da chamada', async () => {
+    fetchMock
+      .mockResolvedValueOnce(resposta({ status: 200, corpo: {}, token: 'tok1' }))
+      .mockResolvedValueOnce(resposta({ status: 200, corpo: { ok: true } }));
+    await expect(api('/acompanhados')).resolves.toEqual({ ok: true });
+    expect(chamada(0).url).toBe('http://api.teste/api/auth/sign-in/anonymous');
+    expect(chamada(1).url).toBe('http://api.teste/acompanhados');
+    expect(chamada(1).init.headers.Authorization).toBe('Bearer tok1');
+  });
+
+  it('manda o corpo como JSON', async () => {
+    dadosSeguros.set('sessao_token', 'tok');
+    fetchMock.mockResolvedValueOnce(resposta({ status: 201, corpo: { id: 'd1' } }));
+    await api('/dispositivos', { metodo: 'POST', corpo: { papel: 'idoso' } });
+    expect(chamada(0).init.method).toBe('POST');
+    expect(JSON.parse(String(chamada(0).init.body))).toEqual({ papel: 'idoso' });
+  });
+
+  it('com 401, renova a sessão e repete uma vez', async () => {
+    dadosSeguros.set('sessao_token', 'velho');
+    fetchMock
+      .mockResolvedValueOnce(resposta({ status: 401 }))
+      .mockResolvedValueOnce(resposta({ status: 200, corpo: {}, token: 'novo' }))
+      .mockResolvedValueOnce(resposta({ status: 200, corpo: [] }));
+    await expect(api('/acompanhados')).resolves.toEqual([]);
+    expect(chamada(2).init.headers.Authorization).toBe('Bearer novo');
+  });
+
+  it('401 de novo vira ErroApi 401', async () => {
+    dadosSeguros.set('sessao_token', 'velho');
+    fetchMock
+      .mockResolvedValueOnce(resposta({ status: 401 }))
+      .mockResolvedValueOnce(resposta({ status: 200, corpo: {}, token: 'novo' }))
+      .mockResolvedValueOnce(resposta({ status: 401 }));
+    await expect(api('/acompanhados')).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('com 409 e modo idoso guardado, registra o dispositivo e repete', async () => {
+    dadosSeguros.set('sessao_token', 'tok');
+    await AsyncStorage.setItem('modo', 'idoso');
+    fetchMock
+      .mockResolvedValueOnce(resposta({ status: 409, corpo: { mensagem: 'Escolha o modo primeiro' } }))
+      .mockResolvedValueOnce(resposta({ status: 201, corpo: { id: 'd1', papel: 'idoso' } }))
+      .mockResolvedValueOnce(resposta({ status: 200, corpo: { codigo: '482915' } }));
+    await expect(api('/pareamentos', { metodo: 'POST', corpo: { regra: 'avisar' } })).resolves.toEqual({
+      codigo: '482915',
+    });
+    expect(chamada(1).url).toBe('http://api.teste/dispositivos');
+    expect(JSON.parse(String(chamada(1).init.body))).toEqual({ papel: 'idoso' });
+  });
+
+  it('erro do servidor traz a mensagem dele', async () => {
+    dadosSeguros.set('sessao_token', 'tok');
+    fetchMock.mockResolvedValueOnce(resposta({ status: 400, corpo: { mensagem: 'Código errado. Confira os 6 números.' } }));
+    const erro: unknown = await api("/pareamentos/1/aceitar", { metodo: "POST", corpo: {} }).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(ErroApi);
+    expect((erro as ErroApi).message).toBe('Código errado. Confira os 6 números.');
+  });
+
+  it('falha de rede vira SemInternet', async () => {
+    dadosSeguros.set('sessao_token', 'tok');
+    fetchMock.mockRejectedValueOnce(new TypeError('Network request failed'));
+    await expect(api('/acompanhados')).rejects.toBeInstanceOf(SemInternet);
+  });
+
+  it('204 devolve undefined', async () => {
+    dadosSeguros.set('sessao_token', 'tok');
+    fetchMock.mockResolvedValueOnce(resposta({ status: 204 }));
+    await expect(api('/acompanhados/x', { metodo: 'DELETE' })).resolves.toBeUndefined();
+  });
+});
