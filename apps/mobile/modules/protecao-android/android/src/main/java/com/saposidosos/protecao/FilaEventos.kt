@@ -12,14 +12,20 @@ import java.util.UUID
  * O serviço de triagem grava aqui sem rede; o JS lê, envia e confirma.
  */
 class FilaEventos(private val prefs: SharedPreferences) {
-  @Synchronized
-  fun acrescentar(evento: JSONObject) {
-    val lista = pendentes() + evento
+  // A trava é do processo, não da instância: o serviço de triagem e cada chamada do JS
+  // abrem a sua FilaEventos sobre o mesmo arquivo.
+  fun acrescentar(evento: JSONObject) = synchronized(TRAVA) {
+    val lista = lerPendentes() + evento
     gravar(lista.takeLast(MAXIMO))
   }
 
-  @Synchronized
-  fun pendentes(): List<JSONObject> {
+  fun pendentes(): List<JSONObject> = synchronized(TRAVA) { lerPendentes() }
+
+  fun confirmar(ids: Set<String>) = synchronized(TRAVA) {
+    gravar(lerPendentes().filterNot { it.optString("id") in ids })
+  }
+
+  private fun lerPendentes(): List<JSONObject> {
     val texto = prefs.getString(CHAVE, null) ?: return emptyList()
     return try {
       val json = JSONArray(texto)
@@ -29,16 +35,12 @@ class FilaEventos(private val prefs: SharedPreferences) {
     }
   }
 
-  @Synchronized
-  fun confirmar(ids: Set<String>) {
-    gravar(pendentes().filterNot { it.optString("id") in ids })
-  }
-
   private fun gravar(lista: List<JSONObject>) {
     prefs.edit().putString(CHAVE, JSONArray(lista).toString()).commit()
   }
 
   companion object {
+    private val TRAVA = Any()
     const val ARQUIVO = "protecao_eventos"
     private const val CHAVE = "fila"
     private const val MAXIMO = 200

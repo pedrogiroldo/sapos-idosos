@@ -9,6 +9,27 @@ import java.util.UUID
 class FilaEventosTest {
   private fun evento(id: String) = JSONObject().put("id", id).put("tipo", "ligacao_avisada")
 
+  // O serviço de triagem e o JS abrem cada um a sua FilaEventos sobre o mesmo arquivo:
+  // a trava tem de valer entre instâncias, senão um "confirmar" apaga um evento recém-chegado.
+  @Test fun duasInstanciasAoMesmoTempoNaoPerdemEventos() {
+    val prefs = FakePrefs()
+    val doServico = FilaEventos(prefs)
+    val doJs = FilaEventos(prefs)
+    val erros = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+    val confirmando = Thread {
+      try {
+        repeat(3000) { doJs.confirmar(setOf("nao-existe")) }
+      } catch (e: Throwable) {
+        erros.set(e)
+      }
+    }
+    confirmando.start()
+    (1..150).forEach { doServico.acrescentar(evento("e$it")) }
+    confirmando.join()
+    assertEquals(null, erros.get())
+    assertEquals(150, doServico.pendentes().size)
+  }
+
   @Test fun acrescentaELeNaOrdem() {
     val fila = FilaEventos(FakePrefs())
     fila.acrescentar(evento("a"))
