@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
-function apiResponde(atual: { pareado: boolean; responsaveis: { apelido: string }[] }) {
+function apiResponde(atual: { pareado: boolean; totalResponsaveis: number }) {
   m(api).mockImplementation(async (caminho: string) => {
     if (caminho === '/pareamentos') return { codigo: '482915', expiraEm: daqui(10) };
     if (caminho === '/pareamentos/atual') return atual;
@@ -34,21 +34,22 @@ function apiResponde(atual: { pareado: boolean; responsaveis: { apelido: string 
 
 describe('código no celular do idoso', () => {
   it('pede o código com a regra do celular e mostra em dois grupos', async () => {
-    apiResponde({ pareado: false, responsaveis: [] });
+    apiResponde({ pareado: false, totalResponsaveis: 0 });
     await render(<Parear />);
     expect(await screen.findByText('482 915')).toBeTruthy();
     expect(api).toHaveBeenCalledWith('/pareamentos', { metodo: 'POST', corpo: { regra: 'bloquear' } });
     expect(regra).toHaveBeenCalled();
   });
 
-  it('quando a família digita, mostra o apelido e volta ao início', async () => {
-    apiResponde({ pareado: true, responsaveis: [{ apelido: 'Mãe' }] });
+  it('quando a família digita, avisa sem mostrar o apelido e volta ao início', async () => {
+    apiResponde({ pareado: true, totalResponsaveis: 1 });
     await render(<Parear />);
     await screen.findByText('482 915');
     await act(async () => {
       await jest.advanceTimersByTimeAsync(3_000);
     });
-    expect(await screen.findByText('Pronto! Mãe acompanha você.')).toBeTruthy();
+    expect(await screen.findByText('Pronto! Sua família já acompanha você.')).toBeTruthy();
+    expect(screen.queryByText(/Mãe/)).toBeNull();
     expect(marcarPareado).toHaveBeenCalled();
     await act(async () => {
       await jest.advanceTimersByTimeAsync(3_000);
@@ -63,7 +64,7 @@ describe('código no celular do idoso', () => {
         pedidos += 1;
         return { codigo: pedidos === 1 ? '111111' : '222222', expiraEm: daqui(pedidos === 1 ? 0.04 : 10) };
       }
-      return { pareado: false, responsaveis: [] };
+      return { pareado: false, totalResponsaveis: 0 };
     });
     await render(<Parear />);
     await screen.findByText('111 111');

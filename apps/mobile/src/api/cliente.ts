@@ -24,7 +24,8 @@ export class SemInternet extends Error {
 type Metodo = 'GET' | 'POST' | 'PUT' | 'DELETE';
 type Opcoes = { metodo?: Metodo; corpo?: unknown };
 
-const base = () => process.env.EXPO_PUBLIC_API_URL ?? '';
+// Barra no fim da URL viraria "//rota" (mesma correção do verificador da #2).
+const base = () => (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
 
 async function chamar(caminho: string, opcoes: Opcoes, token?: string) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };

@@ -111,4 +111,12 @@ describe('cliente da API', () => {
     fetchMock.mockResolvedValueOnce(resposta({ status: 204 }));
     await expect(api('/acompanhados/x', { metodo: 'DELETE' })).resolves.toBeUndefined();
   });
+
+  it('barra no fim da URL da API não duplica', async () => {
+    process.env.EXPO_PUBLIC_API_URL = 'http://api.teste/';
+    dadosSeguros.set('sessao_token', 'tok');
+    fetchMock.mockResolvedValueOnce(resposta({ status: 200, corpo: [] }));
+    await api('/acompanhados');
+    expect(chamada(0).url).toBe('http://api.teste/acompanhados');
+  });
 });

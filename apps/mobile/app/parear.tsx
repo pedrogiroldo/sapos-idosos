@@ -12,11 +12,12 @@ const CONSULTA_MS = 3_000;
 const PRONTO_MS = 3_000;
 
 type Codigo = { codigo: string; expiraEm: string };
-type Atual = { pareado: boolean; responsaveis: { apelido: string }[] };
+// O apelido é do responsável ("Só você vê esse nome"): a API não o manda ao idoso.
+type Atual = { pareado: boolean; totalResponsaveis: number };
 type Estado =
   | { tipo: 'carregando' }
   | { tipo: 'codigo'; codigo: Codigo }
-  | { tipo: 'pronto'; apelido: string }
+  | { tipo: 'pronto' }
   | { tipo: 'falhou'; semInternet: boolean };
 
 const emGrupos = (codigo: string) => `${codigo.slice(0, 3)} ${codigo.slice(3)}`;
@@ -56,8 +57,7 @@ export default function Parear() {
         if (!atual.pareado || !montado.current) return;
         clearInterval(consulta);
         await marcarPareado();
-        const apelido = atual.responsaveis.at(-1)?.apelido ?? 'Sua família';
-        setEstado({ tipo: 'pronto', apelido });
+        setEstado({ tipo: 'pronto' });
       } catch {
         // tenta de novo na próxima consulta
       }
@@ -74,7 +74,7 @@ export default function Parear() {
   if (estado.tipo === 'pronto') {
     return (
       <View style={styles.tela}>
-        <Text style={[textoIdoso.titulo, styles.ink]}>{`Pronto! ${estado.apelido} acompanha você.`}</Text>
+        <Text style={[textoIdoso.titulo, styles.ink]}>Pronto! Sua família já acompanha você.</Text>
       </View>
     );
   }
