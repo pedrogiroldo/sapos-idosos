@@ -188,8 +188,9 @@ class ServicoChamadas : InCallService() {
     val chamada = foco()
     if (fluxo.recusar(chamada)) return
     chamada ?: return
-    campainha.parar()
-    if (estadoDe(chamada) == Call.STATE_RINGING) chamada.reject(false, null) else chamada.disconnect()
+    val tocando = estadoDe(chamada) == Call.STATE_RINGING
+    if (pararCampainhaAoRecusar(tocando, fluxo.fingindoTocar)) campainha.parar()
+    if (tocando) chamada.reject(false, null) else chamada.disconnect()
   }
 
   fun desligar() = recusar()

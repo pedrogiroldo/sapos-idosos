@@ -159,4 +159,22 @@ class RegrasDiscadorTest {
     assertTrue(ehLinhaDoFluxo(ehDoFluxo = false, ehLinha = true))
     assertFalse(ehLinhaDoFluxo(ehDoFluxo = false, ehLinha = false))
   }
+
+  // Rodada 3: em OCIOSA, a linha some durante a campainha fingida.
+  @Test fun linhaSomeNaCampainhaSemCaraDeJuncaoParaELembra() {
+    assertEquals(AoSumirALinha.PARAR_E_LEMBRAR, aoSumirALinhaNaCampainha(motivo = null))
+    assertEquals(AoSumirALinha.PARAR_E_LEMBRAR, aoSumirALinhaNaCampainha(motivo = "REMOTE"))
+  }
+
+  // A operadora terminou a junção tarde: a conferência vem logo depois; continua tocando.
+  @Test fun linhaSomeNaCampainhaPorJuncaoContinuaTocando() {
+    assertEquals(AoSumirALinha.CONTINUAR, aoSumirALinhaNaCampainha(motivo = "IMS_MERGED_SUCCESSFULLY"))
+  }
+
+  // Recusar outra ligação durante a campainha fingida não cala a campainha do fluxo.
+  @Test fun recusarSoParaACampainhaDaLigacaoQueToca() {
+    assertTrue(pararCampainhaAoRecusar(recusadaTocando = true, fingindoTocar = false))
+    assertFalse(pararCampainhaAoRecusar(recusadaTocando = true, fingindoTocar = true))
+    assertFalse(pararCampainhaAoRecusar(recusadaTocando = false, fingindoTocar = false))
+  }
 }

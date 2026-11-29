@@ -34,7 +34,7 @@ fun classificarDesconexao(
   haPernaViva: Boolean,
 ): Desconexao {
   if (papel == Papel.ASSISTENTE || papel == Papel.OUTRA || estado == Estado.OCIOSA) return Desconexao.Ignorar
-  val motivoJuncao = motivo?.contains("MERGED", ignoreCase = true) == true
+  val motivoJuncao = motivoDeJuncao(motivo)
   if (papel == Papel.FILHA_QUEM_LIGOU) {
     return if (motivoJuncao && estado != Estado.COM_IDOSO) Desconexao.Ignorar else Desconexao.QuemLigouSaiu
   }
@@ -44,6 +44,23 @@ fun classificarDesconexao(
   val pareceJuncao = estado != Estado.COM_IDOSO && (motivoJuncao || (emJuncao && causa != Causa.REMOTA))
   return if (pareceJuncao) Desconexao.Esperar else Desconexao.QuemLigouSaiu
 }
+
+/** Motivo de desconexão com cara de junção (IMS: "IMS_MERGED_SUCCESSFULLY"). */
+fun motivoDeJuncao(motivo: String?): Boolean = motivo?.contains("MERGED", ignoreCase = true) == true
+
+enum class AoSumirALinha { PARAR_E_LEMBRAR, CONTINUAR }
+
+/**
+ * Em OCIOSA, durante a campainha fingida da queda segura, a linha de quem ligou sumiu. Por junção
+ * tardia (a conferência chega logo depois): continua tocando, com o limite de 30 s. Senão: para e
+ * lembra que a queda quis tocar, para tocar de novo se uma conferência ainda surgir.
+ */
+fun aoSumirALinhaNaCampainha(motivo: String?): AoSumirALinha =
+  if (motivoDeJuncao(motivo)) AoSumirALinha.CONTINUAR else AoSumirALinha.PARAR_E_LEMBRAR
+
+/** Recusar só cala a campainha se a recusada é a que está tocando, não durante a campainha fingida do fluxo. */
+fun pararCampainhaAoRecusar(recusadaTocando: Boolean, fingindoTocar: Boolean): Boolean =
+  recusadaTocando && !fingindoTocar
 
 sealed class ReacaoFalha {
   /** Manda o evento de queda segura e descarta os comandos restantes. */

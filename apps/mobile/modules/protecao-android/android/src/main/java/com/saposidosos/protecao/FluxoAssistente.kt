@@ -471,9 +471,15 @@ class FluxoAssistente(
     if (papel != Papel.OUTRA) diario.log("desconexão de ${papel.name.lowercase()} em ${maquina.estado}: ${decisao.javaClass.simpleName}")
     when (decisao) {
       Desconexao.Ignorar -> if (maquina.estado == Estado.OCIOSA && fingindoTocar && linha() == null) {
-        // Quem ligou desistiu durante a campainha da queda segura: para de tocar.
-        diario.log("quem ligou saiu durante a campainha; parando")
-        pararFingido()
+        when (aoSumirALinhaNaCampainha(causaAndroid?.reason)) {
+          AoSumirALinha.CONTINUAR -> diario.log("linha sumiu por junção durante a campainha; continua tocando")
+          AoSumirALinha.PARAR_E_LEMBRAR -> {
+            // Quem ligou desistiu durante a campainha; se uma conferência ainda surgir, toca nela.
+            diario.log("quem ligou saiu durante a campainha; parando")
+            pararFingido()
+            tocouSemLinha = true
+          }
+        }
       }
       Desconexao.Esperar -> principal.postDelayed({
         protegido("reavaliar desconexão") { aoDesconectar(call, primeiraVez = false) }
