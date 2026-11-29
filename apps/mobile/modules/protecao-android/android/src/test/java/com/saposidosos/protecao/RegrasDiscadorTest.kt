@@ -230,4 +230,33 @@ class RegrasDiscadorTest {
     assertFalse(saidaDaAssistenteCaiu(Estado.CONVERSANDO, emJuncao = false, motivo = "REMOTE"))
     assertFalse(saidaDaAssistenteCaiu(Estado.OCIOSA, emJuncao = false, motivo = "REMOTE"))
   }
+
+  @Test fun ligaParaAssistenteAssimQueAPrimeiraPodeFicarEmEspera() {
+    assertEquals(AcaoDiscagem.LIGAR, deveLigarParaAssistente(temCapacidadeDeEspera = true, esperouMs = 0))
+    assertEquals(AcaoDiscagem.LIGAR, deveLigarParaAssistente(temCapacidadeDeEspera = true, esperouMs = 300))
+  }
+
+  @Test fun esperaACapacidadeDeEsperaChegarAte2s() {
+    // IMS (A55/Claro): as capacidades chegam centenas de ms depois de a ligação ficar ACTIVE.
+    assertEquals(AcaoDiscagem.ESPERAR, deveLigarParaAssistente(temCapacidadeDeEspera = false, esperouMs = 0))
+    assertEquals(AcaoDiscagem.ESPERAR, deveLigarParaAssistente(temCapacidadeDeEspera = false, esperouMs = 312))
+    assertEquals(AcaoDiscagem.ESPERAR, deveLigarParaAssistente(temCapacidadeDeEspera = false, esperouMs = 1_999))
+  }
+
+  @Test fun semCapacidadeDepoisDe2sLigaMesmoAssim() {
+    // O Telecom põe a ativa em espera sozinho ao fazer outra ligação; recusar deixaria a primeira viva sem assistente.
+    assertEquals(AcaoDiscagem.LIGAR, deveLigarParaAssistente(temCapacidadeDeEspera = false, esperouMs = 2_000))
+    assertEquals(AcaoDiscagem.LIGAR, deveLigarParaAssistente(temCapacidadeDeEspera = false, esperouMs = 5_000))
+  }
+
+  @Test fun toqueFingidoNumaLinhaJaAtendidaSegueMudo() {
+    // A linha já atendida tocando de mentira: quem ligou não pode ouvir o idoso antes de ele tocar "Atender".
+    assertFalse(abrirMicrofoneAgora(linhaJaAtendida = true, vaiTocarFingido = true))
+  }
+
+  @Test fun semToqueFingidoOMicrofoneAbreNaHora() {
+    assertTrue(abrirMicrofoneAgora(linhaJaAtendida = true, vaiTocarFingido = false))
+    assertTrue(abrirMicrofoneAgora(linhaJaAtendida = false, vaiTocarFingido = true))
+    assertTrue(abrirMicrofoneAgora(linhaJaAtendida = false, vaiTocarFingido = false))
+  }
 }

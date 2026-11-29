@@ -128,6 +128,26 @@ fun ehSaidaDaAssistente(estado: Estado, numero: String?, numeroAssistente: Strin
 fun saidaDaAssistenteCaiu(estado: Estado, emJuncao: Boolean, motivo: String?): Boolean =
   estado == Estado.AGUARDANDO_ASSISTENTE && !emJuncao && !motivoDeJuncao(motivo)
 
+enum class AcaoDiscagem { ESPERAR, LIGAR }
+
+/** Quanto esperar, com a primeira ACTIVE, que o Android declare que ela pode ficar em espera. */
+const val ESPERA_CAPACIDADE_HOLD_MS = 2_000L
+
+/**
+ * Modo "ligar", com a primeira já ACTIVE: liga assim que ela puder ficar em espera. No IMS (A55/Claro)
+ * a capacidade chega centenas de ms depois do ACTIVE; sem ela em [ESPERA_CAPACIDADE_HOLD_MS], liga
+ * mesmo assim (o Telecom põe a ativa em espera ao fazer a nova ligação). `esperouMs` conta do ACTIVE.
+ */
+fun deveLigarParaAssistente(temCapacidadeDeEspera: Boolean, esperouMs: Long): AcaoDiscagem =
+  if (temCapacidadeDeEspera || esperouMs >= ESPERA_CAPACIDADE_HOLD_MS) AcaoDiscagem.LIGAR else AcaoDiscagem.ESPERAR
+
+/**
+ * Queda segura com toque fingido numa linha que já atendemos: o microfone (e a rota e o volume)
+ * só voltam quando o idoso tocar "Atender"; antes disso quem ligou não pode ouvi-lo nem ele a quem ligou.
+ */
+fun abrirMicrofoneAgora(linhaJaAtendida: Boolean, vaiTocarFingido: Boolean): Boolean =
+  !(linhaJaAtendida && vaiTocarFingido)
+
 /** Como uma ligação comum aparece: com campainha e/ou com tela cheia. */
 data class ToqueComum(val tocar: Boolean, val telaCheia: Boolean)
 

@@ -2,6 +2,7 @@ package com.saposidosos.protecao
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -71,6 +72,7 @@ class FluxoAssistente(
   private var desligouTudoEmMs = 0L
   private var teclasRestantes = 0
   private var geracao = 0 // muda a cada fluxo zerado: o DesligarTudo atrasado de um fluxo antigo não age
+  private var tocarAposMicrofone = false // os comandos em curso tocam depois de AbrirMicrofone
   private var tocouSemLinha = false // a queda segura quis tocar, mas a linha de quem ligou ainda não existia
   private var decisaoGuardada: Evento.ChegouDecisao? = null // chegou antes de a junção terminar
   private val tempoEsgotou = Runnable { enviar(Evento.TempoEsgotou) }
@@ -267,7 +269,12 @@ class FluxoAssistente(
       return true
     }
     // Recusar outra ligação em espera não mexe na campainha fingida nem no limite de 30 s dela.
-    if (chamada != null && ehLinhaDoFluxo(ehDoFluxo(chamada), chamada == linha())) pararFingido()
+    if (chamada != null && ehLinhaDoFluxo(ehDoFluxo(chamada), chamada == linha())) {
+      val fingia = fingindoTocar
+      pararFingido()
+      // "Não atender" no toque fingido: o áudio volta antes de a ligação acabar (o serviço desliga).
+      if (fingia && maquina.estado == Estado.OCIOSA) protegido("restaurar áudio ao recusar") { silencio.restaurar(haViva()) }
+    }
     return false
   }
 
@@ -296,6 +303,8 @@ class FluxoAssistente(
     }
     if (evento == Evento.AssistenteConectou) pararTeclas()
     val id = idChamada
+    val indiceMicrofone = comandos.indexOf(Comando.AbrirMicrofone)
+    tocarAposMicrofone = indiceMicrofone >= 0 && comandos.indexOf(Comando.Tocar) > indiceMicrofone
     for (comando in comandos) {
       try {
         executar(comando, id)
@@ -303,6 +312,11 @@ class FluxoAssistente(
         diario.log("falha em ${nome(comando)} (${e.javaClass.simpleName}: ${e.message})")
         if (falhaNoComando(depois)) break
       }
+    }
+    if (maquina.estado == Estado.OCIOSA && silencio.ativo && !fingindoTocar) {
+      // O microfone ficou mudo para um toque fingido que não aconteceu: nunca deixar o aparelho mudo.
+      diario.log("silêncio adiado sem toque fingido; restaurando")
+      protegido("restaurar áudio") { silencio.restaurar(haViva()) }
     }
     if (maquina.estado == Estado.OCIOSA) {
       // A tela ainda pode mostrar a linha (queda segura): primeira, número e cuidado ficam até acabar tudo.
@@ -362,7 +376,15 @@ class FluxoAssistente(
         TelaChamada.mostrar(servico, link, "A assistente atendeu", comando.frase, true, "A assistente atendeu uma ligação.")
       }
       Comando.MostrarCuidado -> mostrarCuidado()
-      Comando.AbrirMicrofone -> silencio.restaurar(haViva())
+      Comando.AbrirMicrofone -> {
+        val linha = linha()
+        val atendida = linha != null && estadoDe(linha) != Call.STATE_RINGING
+        if (abrirMicrofoneAgora(atendida, tocarAposMicrofone)) {
+          silencio.restaurar(haViva())
+        } else {
+          diario.log("toque fingido numa linha já atendida: o áudio segue mudo até o idoso atender")
+        }
+      }
       Comando.DesligarAssistente -> desligarAssistente()
       Comando.RecusarAssistente -> {
         assistentePendente?.let { recusarOuDesligar(it) }
@@ -390,12 +412,20 @@ class FluxoAssistente(
       return
     }
     tocouSemLinha = false
-    if (estadoDe(linha) != Call.STATE_RINGING) {
+    val fingido = estadoDe(linha) != Call.STATE_RINGING
+    if (fingido) {
+      // Linha já atendida: quem ligou não ouve o idoso nem o idoso a quem ligou até ele tocar "Atender".
+      protegido("silenciar o toque fingido") { silencio.silenciar() }
       fingindoTocar = true
       principal.removeCallbacks(limiteFingido)
       principal.postDelayed(limiteFingido, LIMITE_FINGIDO_MS)
     }
     campainha.tocar()
+    val audio = servico.getSystemService(AudioManager::class.java)
+    diario.log(
+      "tocando ${rotulo(linha)}=${Juncao.nomeEstado(estadoDe(linha))} (fingido=$fingido, silêncio=${silencio.ativo}, " +
+        "campainha=${campainha.tocando}, modo de toque=${audio?.ringerMode}, modo de áudio=${audio?.mode})",
+    )
   }
 
   private fun pararFingido() {
@@ -443,8 +473,9 @@ class FluxoAssistente(
 
   /**
    * Modo "ligar": depois de atender a primeira (mudo), o celular liga para a assistente. Espera a
-   * primeira ficar ativa (até 2 s); sem poder pôr a primeira em espera não liga (o Telecom poderia
-   * derrubá-la): falha = queda segura. A ligação de saída chega por [aoAdicionarSaida].
+   * primeira ficar ativa (até 2 s) e então a capacidade de espera (até 2 s, ver
+   * [deveLigarParaAssistente]); sem ela liga mesmo assim. Falha = queda segura. A ligação de saída
+   * chega por [aoAdicionarSaida].
    */
   private fun discarAssistente() {
     val base = TriagemService.base(servico)
@@ -452,34 +483,45 @@ class FluxoAssistente(
       ?: throw IllegalStateException("sem número da assistente para discar")
     val minha = geracao
     val inicio = SystemClock.elapsedRealtime()
+    var ativaDesde: Long? = null
     val passo = object : Runnable {
       override fun run() {
         if (minha != geracao || maquina.estado != Estado.AGUARDANDO_ASSISTENTE || saida != null) return
-        val linha = linha()
-        val esperou = SystemClock.elapsedRealtime() - inicio
-        if (linha != null && estadoDe(linha) != Call.STATE_ACTIVE && esperou < ESPERA_PRIMEIRA_MS) {
-          principal.postDelayed(this, PASSO_MS)
-          return
-        }
         try {
-          ligarParaAssistente(numero, linha, esperou)
+          val linha = linha() ?: throw IllegalStateException("sem a linha de quem ligou")
+          val agora = SystemClock.elapsedRealtime()
+          val esperou = agora - inicio
+          if (estadoDe(linha) != Call.STATE_ACTIVE) {
+            if (esperou < ESPERA_PRIMEIRA_MS) return reagendar()
+            throw IllegalStateException("a primeira não ficou ativa em $esperou ms (${Juncao.nomeEstado(estadoDe(linha))})")
+          }
+          val desde = ativaDesde ?: agora.also { ativaDesde = it }
+          val podeEspera = podeFicarEmEspera(linha)
+          if (deveLigarParaAssistente(podeEspera, agora - desde) == AcaoDiscagem.ESPERAR) return reagendar()
+          if (!podeEspera) diario.log("sem capacidade de espera declarada; ligando mesmo assim")
+          ligarParaAssistente(numero, linha, esperou, agora - desde)
         } catch (e: Exception) {
           diario.log("falha ao ligar para a assistente: ${e.javaClass.simpleName}: ${e.message}")
           falhaNoComando(maquina.estado)
         }
       }
+
+      private fun reagendar() {
+        principal.postDelayed(this, PASSO_MS)
+      }
     }
     passo.run()
   }
 
-  private fun ligarParaAssistente(numero: String, linha: Call?, esperou: Long) {
-    val podeEspera = linha?.details?.can(Call.Details.CAPABILITY_HOLD)
+  private fun podeFicarEmEspera(linha: Call): Boolean =
+    linha.details.can(Call.Details.CAPABILITY_HOLD) || linha.details.can(Call.Details.CAPABILITY_SUPPORT_HOLD)
+
+  private fun ligarParaAssistente(numero: String, linha: Call, esperou: Long, ativaHaMs: Long) {
     diario.log(
-      "ligando para a assistente ${Diario.mascarar(numero)} após $esperou ms; " +
-        "primeira=${linha?.let { Juncao.nomeEstado(estadoDe(it)) }} pode-ficar-em-espera=$podeEspera",
+      "ligando para a assistente ${Diario.mascarar(numero)} após $esperou ms (ativa há $ativaHaMs ms); " +
+        "primeira=${Juncao.nomeEstado(estadoDe(linha))} " +
+        "capacidades=${Call.Details.capabilitiesToString(linha.details.callCapabilities)}",
     )
-    if (linha == null) throw IllegalStateException("sem a linha de quem ligou")
-    if (podeEspera != true) throw IllegalStateException("a primeira não pode ficar em espera; não ligo")
     if (ContextCompat.checkSelfPermission(servico, Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
       throw SecurityException("sem a permissão CALL_PHONE (o app é o discador padrão?)")
     }
@@ -598,6 +640,7 @@ class FluxoAssistente(
             // Quem ligou desistiu durante a campainha; se uma conferência ainda surgir, toca nela.
             diario.log("quem ligou saiu durante a campainha; parando")
             pararFingido()
+            protegido("restaurar áudio") { silencio.restaurar(haViva()) }
             tocouSemLinha = true
           }
         }
@@ -677,6 +720,7 @@ class FluxoAssistente(
   private fun mostrarCuidado() {
     cuidado = true
     expor()
+    diario.log("tela de cuidado (linha=${linha()?.let { rotulo(it) }})")
     TelaChamada.mostrar(servico, TelaChamada.linkChamada(), "Atenda com cuidado", "Não passe senha nem código.", true)
   }
 
