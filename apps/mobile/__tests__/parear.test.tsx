@@ -1,0 +1,83 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
+
+import Parear from '../app/parear';
+import { regra } from '../modules/protecao-android';
+import { api, SemInternet } from '../src/api/cliente';
+import { marcarPareado } from '../src/modo';
+
+jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
+jest.mock('../modules/protecao-android', () => ({ regra: jest.fn(() => 'bloquear') }));
+jest.mock('../src/modo', () => ({ marcarPareado: jest.fn(async () => undefined) }));
+jest.mock('../src/api/cliente', () => {
+  class SemInternet extends Error {}
+  class ErroApi extends Error {}
+  return { api: jest.fn(), SemInternet, ErroApi };
+});
+
+const m = (f: unknown) => f as jest.Mock;
+const daqui = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.useFakeTimers({ advanceTimers: true });
+});
+afterEach(() => jest.useRealTimers());
+
+function apiResponde(atual: { pareado: boolean; responsaveis: { apelido: string }[] }) {
+  m(api).mockImplementation(async (caminho: string) => {
+    if (caminho === '/pareamentos') return { codigo: '482915', expiraEm: daqui(10) };
+    if (caminho === '/pareamentos/atual') return atual;
+    throw new Error(caminho);
+  });
+}
+
+describe('código no celular do idoso', () => {
+  it('pede o código com a regra do celular e mostra em dois grupos', async () => {
+    apiResponde({ pareado: false, responsaveis: [] });
+    await render(<Parear />);
+    expect(await screen.findByText('482 915')).toBeTruthy();
+    expect(api).toHaveBeenCalledWith('/pareamentos', { metodo: 'POST', corpo: { regra: 'bloquear' } });
+    expect(regra).toHaveBeenCalled();
+  });
+
+  it('quando a família digita, mostra o apelido e volta ao início', async () => {
+    apiResponde({ pareado: true, responsaveis: [{ apelido: 'Mãe' }] });
+    await render(<Parear />);
+    await screen.findByText('482 915');
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(3_000);
+    });
+    expect(await screen.findByText('Pronto! Mãe acompanha você.')).toBeTruthy();
+    expect(marcarPareado).toHaveBeenCalled();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(3_000);
+    });
+    expect(router.replace).toHaveBeenCalledWith('/inicio');
+  });
+
+  it('pede outro código quando o primeiro vence', async () => {
+    let pedidos = 0;
+    m(api).mockImplementation(async (caminho: string) => {
+      if (caminho === '/pareamentos') {
+        pedidos += 1;
+        return { codigo: pedidos === 1 ? '111111' : '222222', expiraEm: daqui(pedidos === 1 ? 0.04 : 10) };
+      }
+      return { pareado: false, responsaveis: [] };
+    });
+    await render(<Parear />);
+    await screen.findByText('111 111');
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(3_000);
+    });
+    expect(await screen.findByText('222 222')).toBeTruthy();
+  });
+
+  it('sem internet, avisa e deixa fazer depois', async () => {
+    m(api).mockRejectedValue(new SemInternet());
+    await render(<Parear />);
+    expect(await screen.findByText('Sem internet agora. Dá para fazer isso depois.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Fazer isso depois'));
+    expect(router.replace).toHaveBeenCalledWith('/inicio');
+  });
+});

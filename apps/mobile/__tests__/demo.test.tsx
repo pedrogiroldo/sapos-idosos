@@ -4,8 +4,10 @@ import { PermissionsAndroid, StyleSheet } from 'react-native';
 
 import Demo from '../app/demo';
 import * as nativo from '../modules/protecao-android';
+import { escolherModo, lerPareado } from '../src/modo';
 
-jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { replace: jest.fn(), push: jest.fn() } }));
+jest.mock('../src/modo', () => ({ lerPareado: jest.fn(), escolherModo: jest.fn(async () => undefined) }));
 jest.mock('../modules/protecao-android', () => ({
   ehTelaInicialPadrao: jest.fn(() => true),
   temPapelTriagem: jest.fn(() => false),
@@ -23,6 +25,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mock(nativo.totalNumeros).mockReturnValue(3);
   mock(nativo.regra).mockReturnValue('avisar');
+  mock(lerPareado).mockResolvedValue(false);
   jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(false);
 });
 
@@ -79,5 +82,25 @@ describe('painel de demo', () => {
     await render(<Demo />);
     await fireEvent.press(await screen.findByText('Voltar ao início'));
     expect(router.replace).toHaveBeenCalledWith('/inicio');
+  });
+
+  it('depois de pareado, a regra não se troca aqui', async () => {
+    mock(lerPareado).mockResolvedValue(true);
+    await render(<Demo />);
+    expect(await screen.findByText('Quem muda é a família')).toBeTruthy();
+    expect(screen.queryByText('Trocar para bloquear')).toBeNull();
+  });
+
+  it('"Mostrar código para a família" abre o pareamento', async () => {
+    await render(<Demo />);
+    await fireEvent.press(await screen.findByText('Mostrar código para a família'));
+    expect(router.push).toHaveBeenCalledWith('/parear');
+  });
+
+  it('"Usar como celular da família" troca o modo e abre o painel', async () => {
+    await render(<Demo />);
+    await fireEvent.press(await screen.findByText('Usar como celular da família'));
+    expect(escolherModo).toHaveBeenCalledWith('responsavel');
+    expect(router.replace).toHaveBeenCalledWith('/familia');
   });
 });

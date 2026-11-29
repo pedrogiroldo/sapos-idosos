@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import {
@@ -11,6 +11,7 @@ import {
   type Regra,
 } from '../modules/protecao-android';
 import { usePermissoes } from '../src/estadoPermissoes';
+import { escolherModo, lerPareado } from '../src/modo';
 import { radius, size, space, type } from '../src/theme';
 import { useTema } from '../src/useTema';
 
@@ -23,6 +24,18 @@ export default function Demo() {
   const [total, setTotal] = useState(() => totalNumeros());
   const [numero, setNumero] = useState('');
   const [invalido, setInvalido] = useState(false);
+  const [pareado, setPareado] = useState(false);
+
+  useEffect(() => {
+    lerPareado()
+      .then(setPareado)
+      .catch(() => setPareado(false));
+  }, []);
+
+  const usarComoFamilia = async () => {
+    await escolherModo('responsavel');
+    router.replace('/familia');
+  };
 
   const outraRegra: Regra = regra === 'avisar' ? 'bloquear' : 'avisar';
   const trocarRegra = () => {
@@ -68,13 +81,18 @@ export default function Demo() {
       ))}
 
       <Text style={[type.fBody, { color: tema.ink }]}>{`Regra: ${regra}`}</Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={trocarRegra}
-        style={[styles.botao, { backgroundColor: tema.brandSoft }]}
-      >
-        <Text style={[type.pAction, { color: tema.brandInk }]}>{`Trocar para ${outraRegra}`}</Text>
-      </Pressable>
+      {pareado ? (
+        // Depois de pareado, a regra vem da família; trocar aqui faria os dois lados divergirem.
+        <Text style={[type.fBody, { color: tema.inkMuted }]}>Quem muda é a família</Text>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          onPress={trocarRegra}
+          style={[styles.botao, { backgroundColor: tema.brandSoft }]}
+        >
+          <Text style={[type.pAction, { color: tema.brandInk }]}>{`Trocar para ${outraRegra}`}</Text>
+        </Pressable>
+      )}
 
       <View style={styles.campo}>
         <TextInput
@@ -97,6 +115,20 @@ export default function Demo() {
         ) : null}
       </View>
 
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/parear')}
+        style={[styles.botao, { backgroundColor: tema.brandSoft }]}
+      >
+        <Text style={[type.pAction, { color: tema.brandInk }]}>Mostrar código para a família</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={usarComoFamilia}
+        style={[styles.botao, { backgroundColor: tema.fill }]}
+      >
+        <Text style={[type.pAction, { color: tema.ink }]}>Usar como celular da família</Text>
+      </Pressable>
       <Pressable
         accessibilityRole="button"
         onPress={() => router.replace('/inicio')}

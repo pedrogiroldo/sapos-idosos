@@ -1,0 +1,49 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
+
+import Index from '../app/index';
+import EscolhaModo from '../app/modo';
+import { escolherModo, lerModo } from '../src/modo';
+
+const mockRedirect = jest.fn();
+jest.mock('expo-router', () => ({
+  router: { replace: jest.fn() },
+  Redirect: ({ href }: { href: string }) => {
+    mockRedirect(href);
+    return null;
+  },
+}));
+jest.mock('../src/modo', () => ({ escolherModo: jest.fn(async () => undefined), lerModo: jest.fn() }));
+
+const m = (f: unknown) => f as jest.Mock;
+
+beforeEach(() => jest.clearAllMocks());
+
+describe('escolha do modo', () => {
+  it('"quem vou proteger" grava o modo idoso e mostra o código', async () => {
+    await render(<EscolhaModo />);
+    await fireEvent.press(screen.getByText('Este celular é de quem vou proteger'));
+    expect(escolherModo).toHaveBeenCalledWith('idoso');
+    expect(router.replace).toHaveBeenCalledWith({ pathname: '/parear', params: { primeira: '1' } });
+  });
+
+  it('"acompanhar alguém" grava o modo responsável e vai parear', async () => {
+    await render(<EscolhaModo />);
+    await fireEvent.press(screen.getByText('Vou acompanhar alguém'));
+    expect(escolherModo).toHaveBeenCalledWith('responsavel');
+    expect(router.replace).toHaveBeenCalledWith('/familia/parear');
+  });
+});
+
+describe('rota inicial', () => {
+  it.each([
+    [null, '/modo'],
+    ['idoso', '/inicio'],
+    ['responsavel', '/familia'],
+  ])('modo %s vai para %s', async (modo, destino) => {
+    m(lerModo).mockResolvedValue(modo);
+    await render(<Index />);
+    await screen.findByTestId('rota-inicial-pronta');
+    expect(mockRedirect).toHaveBeenCalledWith(destino);
+  });
+});
