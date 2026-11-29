@@ -75,4 +75,19 @@ describe('teclado de discar', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Ligar' }));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/ligar', params: { numero: '190' } });
   });
+
+  it('mostra o texto Ligar e tocar nele navega com 3 ou mais caracteres', async () => {
+    await render(<Discar />);
+    await digitar('190');
+    await fireEvent.press(screen.getByText('Ligar'));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/ligar', params: { numero: '190' } });
+  });
+
+  it('código com * e # liga como veio e não mostra contato', async () => {
+    await render(<Discar />);
+    await digitar('*144#');
+    expect(screen.queryByText(/^É a /)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Ligar' }));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/ligar', params: { numero: '*144#' } });
+  });
 });

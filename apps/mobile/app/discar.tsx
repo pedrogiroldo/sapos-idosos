@@ -12,7 +12,7 @@ import { senior } from '../src/temaSenior';
 const { cor, texto, espaco, raio } = senior;
 
 const MAX = 15;
-const TECLA = 88;
+const TECLA = 72;
 const BOLD = texto.title.fontFamily;
 
 const LINHAS: { t: string; letras?: string }[][] = [
@@ -37,6 +37,8 @@ export default function Discar() {
 
   return (
     <View style={[styles.tela, { paddingTop: topo }]}>
+      <Voltar />
+
       <View style={styles.linhaNumero}>
         <Text
           numberOfLines={1}
@@ -89,21 +91,19 @@ export default function Discar() {
         ))}
       </View>
 
-      <View style={styles.rodape}>
-        <View style={styles.voltar}>
-          <Voltar />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Ligar"
+        accessibilityState={{ disabled: !pode }}
+        disabled={!pode}
+        onPress={() => router.push({ pathname: '/ligar', params: { numero: digitos } })}
+        style={styles.ligar}
+      >
+        <View style={[styles.ligarCirculo, { backgroundColor: pode ? cor.fnLigar : cor.border }]}>
+          <Phone size={40} color={pode ? cor.inkInverse : cor.desabilitado} strokeWidth={2.4} />
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Ligar"
-          accessibilityState={{ disabled: !pode }}
-          disabled={!pode}
-          onPress={() => router.push({ pathname: '/ligar', params: { numero: digitos } })}
-          style={[styles.ligar, { backgroundColor: pode ? cor.fnLigar : cor.border }]}
-        >
-          <Phone size={44} color={pode ? cor.inkInverse : cor.desabilitado} strokeWidth={2.4} />
-        </Pressable>
-      </View>
+        <Text style={[styles.ligarTexto, { color: pode ? cor.ink : cor.desabilitado }]}>Ligar</Text>
+      </Pressable>
     </View>
   );
 }
@@ -113,23 +113,23 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: cor.surface,
     paddingHorizontal: espaco[5],
-    paddingBottom: espaco[5],
-    gap: espaco[2],
+    paddingBottom: 16,
+    gap: 6,
   },
   linhaNumero: { flexDirection: 'row', alignItems: 'center', gap: espaco[3] },
   numero: { flex: 1, textAlign: 'center', fontFamily: BOLD },
   apagar: {
-    width: 80,
-    height: 80,
+    width: 76,
+    height: 76,
     borderRadius: raio.lg,
     borderWidth: 3,
     alignItems: 'center',
     justifyContent: 'center',
   },
   apagarTexto: { fontFamily: BOLD },
-  contato: { fontFamily: BOLD, fontSize: 22, lineHeight: 28, textAlign: 'center' },
-  grade: { alignItems: 'center', gap: espaco[3] },
-  linha: { flexDirection: 'row', gap: 28 },
+  contato: { fontFamily: BOLD, fontSize: 22, lineHeight: 26, textAlign: 'center' },
+  grade: { alignItems: 'center', gap: espaco[2] },
+  linha: { flexDirection: 'row', gap: 24 },
   tecla: {
     width: TECLA,
     height: TECLA,
@@ -140,15 +140,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  digito: { fontFamily: BOLD, fontSize: 38, lineHeight: 42, color: cor.ink },
+  digito: { fontFamily: BOLD, fontSize: 38, lineHeight: 40, color: cor.ink },
   letras: { fontFamily: texto.caption.fontFamily, fontSize: 18, lineHeight: 18, color: cor.inkMuted },
-  rodape: { flexDirection: 'row', alignItems: 'center', gap: espaco[3], marginTop: 'auto' },
-  voltar: { flex: 1 },
-  ligar: {
-    width: TECLA,
-    height: TECLA,
+  ligar: { alignItems: 'center', gap: 2 },
+  ligarCirculo: {
+    width: 80,
+    height: 80,
     borderRadius: raio.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  ligarTexto: { fontFamily: BOLD, fontSize: 18, lineHeight: 22 },
 });
