@@ -57,7 +57,7 @@ pnpm --filter api test && pnpm --filter api test:e2e   # e2e precisa do Postgres
 
 O [WAHA](https://waha.devlike.pro) liga um número de WhatsApp de verdade à API, lendo um QR code. Ele **não é oficial** e o WhatsApp pode bloquear o número: use um **chip de teste**, nunca o número pessoal de alguém.
 
-1. Suba o WAHA. Nesta máquina, com a API rodando na porta 3000 e `WAHA_URL=http://localhost:3100` no `apps/api/.env`: `docker compose --env-file apps/api/.env up -d waha`. Na VPS ele já sobe com o Compose de produção.
+1. Suba o WAHA. Nesta máquina, com a API rodando na porta 3000 e `WAHA_URL=http://localhost:3100` no `apps/api/.env`: `docker compose -f docker-compose.waha.yml --env-file apps/api/.env up -d`. Na VPS ele já sobe com o Compose de produção.
 2. Abra o painel em `http://localhost:3100/dashboard` (usuário e senha de `WAHA_PAINEL_USUARIO` e `WAHA_PAINEL_SENHA`). Na VPS, antes, abra o túnel: `ssh -L 3100:127.0.0.1:3100 <vps>`.
 3. Na sessão `default`, leia o QR code com o WhatsApp do chip de teste (*Aparelhos conectados → Conectar um aparelho*).
 4. De outro celular, encaminhe para esse número uma mensagem suspeita, por exemplo: *"Oi mãe, troquei de número. Salva esse. Consegue fazer um Pix de R$ 1.800 pra mim? É urgente, te devolvo amanhã."*
