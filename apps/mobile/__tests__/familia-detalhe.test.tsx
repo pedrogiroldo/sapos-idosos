@@ -1,0 +1,86 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import type { DetalheAcompanhado } from '@sapos/contratos';
+import { router } from 'expo-router';
+
+import Detalhe from '../app/familia/[idosoId]/index';
+import Atividade from '../app/familia/[idosoId]/atividade';
+import { detalhe, eventos } from '../src/familia/api';
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true), replace: jest.fn() },
+  useLocalSearchParams: () => ({ idosoId: 'idoso-1' }),
+}));
+jest.mock('../src/api/cliente', () => require('./familia-mocks').mockCliente());
+jest.mock('../src/familia/api', () => ({ detalhe: jest.fn(), eventos: jest.fn() }));
+
+const m = (f: unknown) => f as jest.Mock;
+const agora = new Date('2026-11-29T13:30:00Z');
+const avisada = {
+  id: 'e1',
+  tipo: 'ligacao_avisada' as const,
+  ocorridoEm: '2026-11-29T13:12:00.000Z',
+  dados: { tipoGolpe: 'falso_banco' as const },
+};
+const dados: DetalheAcompanhado = {
+  idosoId: 'idoso-1',
+  apelido: 'Mãe',
+  vistoEm: '2026-11-29T13:25:00.000Z',
+  estado: { telaInicial: true, triagem: true, avisar: true, encerrar: false },
+  regraAtual: 'avisar',
+  golpesHoje: 1,
+  versaoBase: 0,
+  eventosHoje: [avisada],
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.useFakeTimers({ now: agora, advanceTimers: true });
+  m(detalhe).mockResolvedValue(dados);
+});
+afterEach(() => jest.useRealTimers());
+
+describe('celular da pessoa acompanhada', () => {
+  it('mostra o apelido, a pendência e nenhuma bateria', async () => {
+    await render(<Detalhe />);
+    expect(await screen.findByText('Mãe')).toBeTruthy();
+    expect(screen.getByText('Desligar golpista com um toque')).toBeTruthy();
+    expect(screen.getByText(/leva direto ao pedido/)).toBeTruthy();
+    expect(screen.queryByText(/bateria/i)).toBeNull();
+  });
+
+  it('mostra o que aconteceu hoje e "Ver tudo" abre a lista', async () => {
+    await render(<Detalhe />);
+    expect(await screen.findByText('Ligação de golpe avisada')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Ver tudo'));
+    expect(router.push).toHaveBeenCalledWith('/familia/idoso-1/atividade');
+  });
+
+  it('"Ligações suspeitas" abre o ajuste', async () => {
+    await render(<Detalhe />);
+    await fireEvent.press(await screen.findByText('Ligações suspeitas'));
+    expect(router.push).toHaveBeenCalledWith('/familia/idoso-1/ligacoes');
+  });
+});
+
+describe('o que aconteceu', () => {
+  it('agrupa por dia e não mostra o conteúdo', async () => {
+    m(eventos).mockResolvedValue([
+      avisada,
+      { id: 'b1', tipo: 'ligacao_bloqueada', ocorridoEm: '2026-11-28T17:30:00.000Z', dados: { tipoGolpe: 'falso_inss' } },
+    ]);
+    await render(<Atividade />);
+    expect(await screen.findByText('Hoje')).toBeTruthy();
+    expect(screen.getByText('Ontem')).toBeTruthy();
+    expect(screen.getByText('Finge ser do INSS · nem tocou')).toBeTruthy();
+    expect(screen.getByText(/O que foi dito ou escrito fica só com a pessoa/)).toBeTruthy();
+  });
+
+  it('carrega os mais antigos a partir do último', async () => {
+    m(eventos)
+      .mockResolvedValueOnce(Array.from({ length: 50 }, (_, i) => ({ ...avisada, id: `e${i}` })))
+      .mockResolvedValueOnce([]);
+    await render(<Atividade />);
+    await fireEvent.press(await screen.findByText('Ver mais antigos'));
+    expect(eventos).toHaveBeenLastCalledWith('idoso-1', avisada.ocorridoEm);
+  });
+});

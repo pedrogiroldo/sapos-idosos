@@ -1,0 +1,85 @@
+// Peças visuais compartilhadas pelas telas do modo responsável.
+import { router } from 'expo-router';
+import { ChevronLeft } from 'lucide-react-native';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { alvo, canto, cores, espaco, texto } from '../temaFamilia';
+import { hora } from './textos';
+
+export function FaixaSemInternet({ desde }: { desde: Date | null }) {
+  if (!desde) return null;
+  return (
+    <View style={estilos.faixa}>
+      <Text style={[texto.legenda, { color: cores.ink }]}>
+        {`Sem internet. Mostrando o que veio às ${hora(desde.toISOString())}.`}
+      </Text>
+    </View>
+  );
+}
+
+export function Voltar({ rotulo, para }: { rotulo: string; para: string }) {
+  const voltar = () => (router.canGoBack() ? router.back() : router.replace(para as never));
+  return (
+    <Pressable accessibilityRole="button" onPress={voltar} style={estilos.voltar}>
+      <ChevronLeft size={22} color={cores.ink} strokeWidth={2.4} />
+      <Text style={[texto.corpoForte, { color: cores.ink }]}>{rotulo}</Text>
+    </Pressable>
+  );
+}
+
+export function Selo({ tom, children }: { tom: 'protegido' | 'atencao' | 'neutro'; children: ReactNode }) {
+  const [fundo, tinta] =
+    tom === 'protegido'
+      ? [cores.protegidoFundo, cores.protegido]
+      : tom === 'atencao'
+        ? [cores.atencaoFundo, cores.atencao]
+        : [cores.surfaceMuted, cores.ink];
+  return (
+    <View style={[estilos.selo, { backgroundColor: fundo }]}>
+      <Text style={[texto.legenda, { color: tinta, fontWeight: '700' }]}>{children}</Text>
+    </View>
+  );
+}
+
+export function Inicial({ apelido, cor }: { apelido: string; cor: string }) {
+  return (
+    <View style={[estilos.inicial, { backgroundColor: cor }]}>
+      <Text style={[texto.destaque, { color: cores.inkInverse, fontSize: 24 }]}>
+        {apelido.trim().charAt(0).toUpperCase()}
+      </Text>
+    </View>
+  );
+}
+
+const CORES_PESSOA = [cores.fnMensagens, cores.fnVideo, cores.fnFotos, cores.fnLigar];
+export const corDaPessoa = (i: number) => CORES_PESSOA[i % CORES_PESSOA.length];
+
+export const estilos = StyleSheet.create({
+  tela: { flex: 1, backgroundColor: cores.surface },
+  conteudo: { paddingHorizontal: espaco[4], paddingTop: 40, paddingBottom: 32, gap: espaco[4] },
+  cartao: {
+    backgroundColor: cores.surfaceRaised,
+    borderColor: cores.border,
+    borderWidth: 2,
+    borderRadius: canto.lg,
+    padding: 16,
+    gap: 12,
+  },
+  faixa: { backgroundColor: cores.atencaoFundo, borderRadius: canto.md, padding: espaco[3] },
+  voltar: { minHeight: alvo.minimo, flexDirection: 'row', alignItems: 'center', gap: espaco[1], alignSelf: 'flex-start' },
+  selo: { borderRadius: canto.total, paddingVertical: 6, paddingHorizontal: 12 },
+  inicial: { width: 56, height: 56, borderRadius: canto.total, alignItems: 'center', justifyContent: 'center' },
+  botaoContorno: {
+    minHeight: alvo.secundario,
+    borderWidth: 2,
+    borderColor: cores.ink,
+    borderRadius: canto.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: espaco[2],
+  },
+  ink: { color: cores.ink },
+  muted: { color: cores.inkMuted },
+});

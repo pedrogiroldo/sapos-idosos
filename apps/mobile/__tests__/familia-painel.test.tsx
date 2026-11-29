@@ -1,0 +1,80 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type { Acompanhado } from '@sapos/contratos';
+import { router } from 'expo-router';
+
+import Painel from '../app/familia/index';
+import { SemInternet } from '../src/api/cliente';
+import { listarAcompanhados } from '../src/familia/api';
+import { escolherModo } from '../src/modo';
+
+jest.mock('expo-router', () => ({ router: { replace: jest.fn(), push: jest.fn() } }));
+jest.mock('../src/api/cliente', () => require('./familia-mocks').mockCliente());
+jest.mock('../src/familia/api', () => ({ listarAcompanhados: jest.fn() }));
+jest.mock('../src/modo', () => ({ escolherModo: jest.fn(async () => undefined) }));
+
+const m = (f: unknown) => f as jest.Mock;
+const agora = new Date('2026-11-29T13:30:00Z');
+const tudo = { telaInicial: true, triagem: true, avisar: true, encerrar: true };
+const mae: Acompanhado = {
+  idosoId: 'i1',
+  apelido: 'Mãe',
+  vistoEm: new Date(agora.getTime() - 5 * 60_000).toISOString(),
+  estado: tudo,
+  regraAtual: 'avisar',
+  golpesHoje: 1,
+};
+const pai: Acompanhado = { ...mae, idosoId: 'i2', apelido: 'Pai', estado: { ...tudo, avisar: false }, golpesHoje: 0 };
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.useFakeTimers({ now: agora, advanceTimers: true });
+});
+afterEach(() => jest.useRealTimers());
+
+describe('painel do responsável', () => {
+  it('sem ninguém acompanhado, vai parear', async () => {
+    m(listarAcompanhados).mockResolvedValue([]);
+    await render(<Painel />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    expect(router.replace).toHaveBeenCalledWith('/familia/parear');
+  });
+
+  it('mostra cada pessoa com apelido, estado e golpes do dia', async () => {
+    m(listarAcompanhados).mockResolvedValue([mae, pai]);
+    await render(<Painel />);
+    expect(await screen.findByText('Mãe')).toBeTruthy();
+    expect(screen.getByText('Pai')).toBeTruthy();
+    expect(screen.getByText('Protegido')).toBeTruthy();
+    expect(screen.getByText('Aviso de golpe desligado')).toBeTruthy();
+    expect(screen.getByText('1 golpe barrado hoje')).toBeTruthy();
+    expect(screen.getAllByText('Visto há 5 min')).toHaveLength(2);
+  });
+
+  it('tocar numa pessoa abre o celular dela', async () => {
+    m(listarAcompanhados).mockResolvedValue([mae]);
+    await render(<Painel />);
+    await fireEvent.press(await screen.findByText('Mãe'));
+    expect(router.push).toHaveBeenCalledWith('/familia/i1');
+  });
+
+  it('sem internet depois de carregar, mantém as pessoas e avisa', async () => {
+    m(listarAcompanhados).mockResolvedValueOnce([mae]).mockRejectedValue(new SemInternet());
+    await render(<Painel />);
+    await screen.findByText('Mãe');
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(30_000);
+    });
+    expect(screen.getByText('Mãe')).toBeTruthy();
+    expect(screen.getByText(/^Sem internet\. Mostrando o que veio às \d\d:\d\d\.$/)).toBeTruthy();
+  });
+
+  it('dá para usar este celular como o da pessoa protegida', async () => {
+    m(listarAcompanhados).mockResolvedValue([mae]);
+    await render(<Painel />);
+    await fireEvent.press(await screen.findByText('Usar este celular como o da pessoa protegida'));
+    expect(escolherModo).toHaveBeenCalledWith('idoso');
+    expect(router.replace).toHaveBeenCalledWith({ pathname: '/parear', params: { primeira: '1' } });
+  });
+});
