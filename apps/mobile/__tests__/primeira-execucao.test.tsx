@@ -5,7 +5,7 @@ import { AppState, Linking, PermissionsAndroid, Platform } from 'react-native';
 
 import PrimeiraExecucao from '../app/primeira-execucao';
 import * as nativo from '../modules/protecao-android';
-import { proximaPendente, reiniciarEstadoDaExecucao } from '../src/estadoPermissoes';
+import { estadoPermissoes, proximaPendente, reiniciarEstadoDaExecucao } from '../src/estadoPermissoes';
 
 const mockRedirect = jest.fn();
 jest.mock('expo-router', () => ({
@@ -23,13 +23,19 @@ jest.mock('../modules/protecao-android', () => ({
   podeUsarTelaCheia: jest.fn(),
   abrirEscolhaTelaInicial: jest.fn(),
   pedirPapelTriagem: jest.fn(),
+  ehTelefonePadrao: jest.fn(),
+  pedirPapelTelefone: jest.fn(),
 }));
 
 const mock = (f: unknown) => f as jest.Mock;
-const todos = { telaInicial: true, triagem: true, avisar: true, encerrar: true };
+const todos = { telaInicial: true, telefone: true, triagem: true, avisar: true, encerrar: true };
 
 function definir(e: typeof todos) {
   mock(nativo.ehTelaInicialPadrao).mockReturnValue(e.telaInicial);
+  // O estado lê ehTelefonePadrao duas vezes (telefone, depois triagem). Para exercitar o passo de
+  // triagem pendente, a segunda leitura devolve false enquanto a primeira diz que já é o Telefone.
+  let leituras = 0;
+  mock(nativo.ehTelefonePadrao).mockImplementation(() => (leituras++ % 2 === 0 ? e.telefone : e.telefone && e.triagem));
   mock(nativo.temPapelTriagem).mockReturnValue(e.triagem);
   mock(nativo.podeAvisar).mockReturnValue(e.avisar);
   jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(e.encerrar);
@@ -46,8 +52,9 @@ beforeEach(() => {
 });
 
 describe('proximaPendente', () => {
-  it('segue a ordem tela inicial, triagem, avisar, encerrar', () => {
-    expect(proximaPendente({ telaInicial: false, triagem: false, avisar: false, encerrar: false })).toBe('telaInicial');
+  it('segue a ordem tela inicial, telefone, triagem, avisar, encerrar', () => {
+    expect(proximaPendente({ telaInicial: false, telefone: false, triagem: false, avisar: false, encerrar: false })).toBe('telaInicial');
+    expect(proximaPendente({ ...todos, telefone: false, triagem: false, avisar: false, encerrar: false })).toBe('telefone');
     expect(proximaPendente({ ...todos, triagem: false, avisar: false, encerrar: false })).toBe('triagem');
     expect(proximaPendente({ ...todos, avisar: false, encerrar: false })).toBe('avisar');
     expect(proximaPendente({ ...todos, encerrar: false })).toBe('encerrar');
@@ -58,6 +65,7 @@ describe('proximaPendente', () => {
 describe('primeira execução', () => {
   it.each([
     ['telaInicial', 'Usar como tela inicial'],
+    ['telefone', 'Ativar'],
     ['triagem', 'Ativar aviso de golpe'],
     ['avisar', 'Permitir avisos'],
     ['encerrar', 'Permitir desligar golpista'],
@@ -77,6 +85,39 @@ describe('primeira execução', () => {
     await render(<PrimeiraExecucao />);
     await fireEvent.press(await screen.findByText('Usar como tela inicial'));
     expect(nativo.abrirEscolhaTelaInicial).toHaveBeenCalled();
+  });
+
+  it('telefone: mostra a frase e vem depois da tela inicial', async () => {
+    definir({ ...todos, telefone: false });
+    await render(<PrimeiraExecucao />);
+    expect(await screen.findByText('Usar este app para as ligações')).toBeTruthy();
+  });
+
+  it('telefone: "Ativar" pede o papel de Telefone', async () => {
+    definir({ ...todos, telefone: false });
+    mock(nativo.pedirPapelTelefone).mockResolvedValue(true);
+    await render(<PrimeiraExecucao />);
+    await fireEvent.press(await screen.findByText('Ativar'));
+    expect(nativo.pedirPapelTelefone).toHaveBeenCalled();
+  });
+
+  it('telefone: na terceira vez abre os apps padrão e não pede mais', async () => {
+    definir({ ...todos, telefone: false });
+    mock(nativo.pedirPapelTelefone).mockResolvedValue(false);
+    await render(<PrimeiraExecucao />);
+    await fireEvent.press(await screen.findByText('Ativar'));
+    expect(abrirIntent).not.toHaveBeenCalled();
+    await fireEvent.press(await screen.findByText('Ativar'));
+    expect(abrirIntent).toHaveBeenCalledWith('android.settings.MANAGE_DEFAULT_APPS_SETTINGS');
+    await fireEvent.press(await screen.findByText('Ativar'));
+    expect(nativo.pedirPapelTelefone).toHaveBeenCalledTimes(2);
+    expect(abrirIntent).toHaveBeenCalledTimes(2);
+  });
+
+  it('telefone padrão conta o passo de triagem como feito', async () => {
+    definir({ ...todos, triagem: false });
+    mock(nativo.ehTelefonePadrao).mockReturnValue(true);
+    expect(await estadoPermissoes()).toMatchObject({ telefone: true, triagem: true });
   });
 
   it('triagem: pede o papel de triagem', async () => {

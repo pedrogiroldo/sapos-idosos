@@ -26,6 +26,8 @@ jest.mock('expo-intent-launcher', () => ({ startActivityAsync: jest.fn() }));
 jest.mock('../modules/protecao-android', () => ({
   ehTelaInicialPadrao: jest.fn(),
   temPapelTriagem: jest.fn(),
+  ehTelefonePadrao: jest.fn(),
+  pedirPapelTelefone: jest.fn(),
   podeAvisar: jest.fn(),
   abrirEscolhaTelaInicial: jest.fn(),
   pedirPapelTriagem: jest.fn(),
@@ -47,6 +49,7 @@ const mock = (f: unknown) => f as jest.Mock;
 
 function tudoConcedido(concedido: boolean) {
   mock(nativo.ehTelaInicialPadrao).mockReturnValue(concedido);
+  mock(nativo.ehTelefonePadrao).mockReturnValue(concedido);
   mock(nativo.temPapelTriagem).mockReturnValue(concedido);
   mock(nativo.podeAvisar).mockReturnValue(concedido);
   jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(concedido);

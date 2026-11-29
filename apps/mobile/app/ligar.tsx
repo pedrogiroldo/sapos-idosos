@@ -4,6 +4,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
+import { ehTelefonePadrao } from '../modules/protecao-android';
 import { acharContato, corDoContato, inicial, useContatos } from '../src/contatos';
 import { ligar } from '../src/ligar';
 import { senior } from '../src/temaSenior';
@@ -38,9 +39,12 @@ export default function Ligar() {
     if (jaToquei.current) return;
     jaToquei.current = true;
     setFalhou(false);
-    setChamando(true);
+    // Como Telefone padrão, a tela nativa da chamada assume: não mostra "Chamando…" aqui.
+    const nativa = ehTelefonePadrao();
+    if (!nativa) setChamando(true);
     try {
       await ligar(aLigar);
+      if (nativa) router.dismissTo('/contatos');
     } catch {
       // O discador do sistema falhou: volta à confirmação para tentar de novo,
       // em vez de fingir que está chamando.

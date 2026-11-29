@@ -13,7 +13,7 @@ jest.mock('expo-router', () => ({
     useEffect(() => efeito(), [efeito]);
   },
 }));
-jest.mock('../modules/protecao-android', () => ({ contatos: jest.fn() }));
+jest.mock('../modules/protecao-android', () => ({ contatos: jest.fn(), ehTelefonePadrao: jest.fn() }));
 jest.mock('../src/ligar', () => ({ ligar: jest.fn() }));
 
 const mock = (f: unknown) => f as jest.Mock;
@@ -28,6 +28,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mock(nativo.contatos).mockReturnValue([ana]);
   mock(ligar).mockResolvedValue(undefined);
+  mock(nativo.ehTelefonePadrao).mockReturnValue(false);
 });
 
 describe('confirmação antes de ligar', () => {
@@ -59,6 +60,15 @@ describe('confirmação antes de ligar', () => {
     expect(screen.getByText('Ligar para 190?')).toBeTruthy();
     await fireEvent.press(screen.getByText('Sim, ligar'));
     expect(ligar).toHaveBeenCalledWith('190');
+  });
+
+  it('com o papel de Telefone, Sim, ligar vai aos contatos e não mostra Chamando', async () => {
+    mock(nativo.ehTelefonePadrao).mockReturnValue(true);
+    await abrir('+5511987654321');
+    await fireEvent.press(screen.getByText('Sim, ligar'));
+    expect(ligar).toHaveBeenCalledWith('+5511987654321');
+    expect(router.dismissTo).toHaveBeenCalledWith('/contatos');
+    expect(screen.queryByText(/Chamando/)).toBeNull();
   });
 
   it('Não, voltar volta', async () => {

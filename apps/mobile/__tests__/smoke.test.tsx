@@ -19,6 +19,7 @@ jest.mock('@react-native-community/netinfo', () => ({
 jest.mock('expo-intent-launcher', () => ({ startActivityAsync: jest.fn() }));
 jest.mock('../modules/protecao-android', () => ({
   ehTelaInicialPadrao: () => true,
+  ehTelefonePadrao: () => true,
   temPapelTriagem: () => true,
   podeAvisar: () => true,
   abrirEscolhaTelaInicial: jest.fn(),

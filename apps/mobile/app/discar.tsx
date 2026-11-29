@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Delete, Phone } from 'lucide-react-native';
 import { useContext, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -24,7 +24,12 @@ const LINHAS: { t: string; letras?: string }[][] = [
 
 export default function Discar() {
   const lista = useContatos();
-  const [digitos, setDigitos] = useState('');
+  // Vindo de DIAL com tel:, o número chega pela rota e entra como já digitado.
+  const { numero: inicial } = useLocalSearchParams<{ numero?: string }>();
+  const [digitos, setDigitos] = useState<string>(() => {
+    const bruto = Array.isArray(inicial) ? (inicial[0] ?? '') : (inicial ?? '');
+    return bruto.replace(/[^\d*#+]/g, '').slice(0, MAX);
+  });
   // Sem provider (testes) não há recuo; no app o expo-router fornece.
   const topo = (useContext(SafeAreaInsetsContext)?.top ?? 0) + 8;
 
