@@ -3,12 +3,15 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { numeroDoAparelho } from '../modules/protecao-android';
-import { configurarAssistente } from '../src/configurarAssistente';
+import { configurarAssistente, type ResultadoAssistente } from '../src/configurarAssistente';
 import { executarPasso, proximoPasso, usePermissoes, type Passo } from '../src/estadoPermissoes';
 import { radius, size, space, type } from '../src/theme';
 import { useTema } from '../src/useTema';
 
 const FALHA_ASSISTENTE = 'Não deu para ligar a assistente agora. As outras proteções continuam.';
+const CHIP_NAO_PERMITE = 'Neste chip a assistente não funciona. As outras proteções continuam.';
+// O teste da instalação leva até 40 s: sem este aviso parece que o app travou.
+const TESTANDO = 'Testando… o celular vai receber duas ligações. Não precisa atender.';
 
 const PASSOS: Record<Exclude<Passo, 'assistente'>, { frase: string; botao: string }> = {
   telaInicial: {
@@ -38,28 +41,33 @@ function lerNumeroDoAparelho(): string {
   }
 }
 
-function PassoAssistente({ aoTerminar }: { aoTerminar: (falhou: boolean) => Promise<void> }) {
+// `ficar`: o passo continua na tela (falhou, ou o chip não junta ligações) para a pessoa ler a frase.
+function PassoAssistente({ aoTerminar }: { aoTerminar: (ficar: boolean) => Promise<void> }) {
   const tema = useTema();
   const [telefone, setTelefone] = useState(lerNumeroDoAparelho);
   const [tratamento, setTratamento] = useState('');
-  const [falhou, setFalhou] = useState(false);
+  const [resultado, setResultado] = useState<ResultadoAssistente | null>(null);
+  const [testando, setTestando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
 
   const ligar = async () => {
     if (ocupado) return;
     setOcupado(true);
-    setFalhou(false);
+    setResultado(null);
     try {
       await executarPasso('assistente');
-      const resultado = await configurarAssistente({ telefone, tratamento });
-      setFalhou(resultado === 'falhou');
-      await aoTerminar(resultado === 'falhou');
+      const r = await configurarAssistente({ telefone, tratamento, aoTestar: () => setTestando(true) });
+      setTestando(false);
+      setResultado(r);
+      await aoTerminar(r === 'falhou' || r === 'chip_nao_permite');
     } catch {
-      setFalhou(true);
+      setTestando(false);
+      setResultado('falhou');
     } finally {
       setOcupado(false);
     }
   };
+  const chip = resultado === 'chip_nao_permite';
 
   const campo = [styles.campo, { backgroundColor: tema.surfaceCard, borderColor: tema.lineStrong, color: tema.ink }];
   return (
@@ -90,22 +98,40 @@ function PassoAssistente({ aoTerminar }: { aoTerminar: (falhou: boolean) => Prom
           onChangeText={setTratamento}
           style={[type.pBody, ...campo]}
         />
-        {falhou ? <Text style={[type.pBody, { color: tema.dangerInk }]}>{FALHA_ASSISTENTE}</Text> : null}
+        {testando ? (
+          <Text accessibilityLiveRegion="polite" style={[type.pBody, { color: tema.ink }]}>
+            {TESTANDO}
+          </Text>
+        ) : null}
+        {resultado === 'falhou' ? <Text style={[type.pBody, { color: tema.dangerInk }]}>{FALHA_ASSISTENTE}</Text> : null}
+        {chip ? <Text style={[type.pBody, { color: tema.ink }]}>{CHIP_NAO_PERMITE}</Text> : null}
       </View>
-      <Pressable
-        accessibilityRole="button"
-        onPress={ligar}
-        style={[styles.botao, { backgroundColor: tema.brand }]}
-      >
-        <Text style={[type.pAction, { color: tema.onBrand }]}>Ligar a assistente</Text>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.replace('/inicio')}
-        style={[styles.botao, styles.depois, { backgroundColor: tema.fill }]}
-      >
-        <Text style={[type.pAction, { color: tema.ink }]}>Fazer isso depois</Text>
-      </Pressable>
+      {chip ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.replace('/inicio')}
+          style={[styles.botao, { backgroundColor: tema.brand }]}
+        >
+          <Text style={[type.pAction, { color: tema.onBrand }]}>Continuar</Text>
+        </Pressable>
+      ) : (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            onPress={ligar}
+            style={[styles.botao, { backgroundColor: tema.brand }]}
+          >
+            <Text style={[type.pAction, { color: tema.onBrand }]}>Ligar a assistente</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.replace('/inicio')}
+            style={[styles.botao, styles.depois, { backgroundColor: tema.fill }]}
+          >
+            <Text style={[type.pAction, { color: tema.ink }]}>Fazer isso depois</Text>
+          </Pressable>
+        </>
+      )}
     </ScrollView>
   );
 }
@@ -125,8 +151,8 @@ export default function PrimeiraExecucao() {
   if (soAssistente) {
     return (
       <PassoAssistente
-        aoTerminar={async (falhou) => {
-          if (!falhou) router.replace('/inicio');
+        aoTerminar={async (ficar) => {
+          if (!ficar) router.replace('/inicio');
         }}
       />
     );
@@ -134,8 +160,8 @@ export default function PrimeiraExecucao() {
   if (passo === 'assistente' || naAssistente) {
     return (
       <PassoAssistente
-        aoTerminar={async (falhou) => {
-          setNaAssistente(falhou);
+        aoTerminar={async (ficar) => {
+          setNaAssistente(ficar);
           await reler();
         }}
       />

@@ -39,6 +39,7 @@ class ServicoChamadas : InCallService() {
   private lateinit var campainha: Campainha
   private lateinit var fluxo: FluxoAssistente
   private lateinit var telaBloqueada: TelaBloqueada
+  private lateinit var teste: TesteConferencia
 
   private val retorno = object : Call.Callback() {
     override fun onStateChanged(call: Call, state: Int) = aoMudarEstado(call, state)
@@ -53,6 +54,7 @@ class ServicoChamadas : InCallService() {
     campainha = Campainha(this)
     fluxo = FluxoAssistente(this, principal, rede, campainha, diario, { chamadas.toList() }, ocultas, ::mudou)
     telaBloqueada = TelaBloqueada(application).also { it.registrar() }
+    teste = TesteConferencia(this, principal, { chamadas.toList() }, ocultas, ::mudou).also { TesteConferencia.registrar(it) }
     atual = this
     // Processo novo: um volume que o anterior deixou no mínimo volta (só com ligação no fone de ouvido).
     fluxo.restaurarPendente()
@@ -60,6 +62,7 @@ class ServicoChamadas : InCallService() {
 
   override fun onDestroy() {
     atual = null
+    teste.aoEncerrarServico() // antes de limpar a fila: o que ele posta morre junto
     principal.removeCallbacksAndMessages(null)
     fluxo.encerrar()
     campainha.parar()
@@ -77,6 +80,8 @@ class ServicoChamadas : InCallService() {
     try {
       val estado = estadoDe(call)
       when {
+        // Teste de conferência da instalação: as ligações dele nunca chegam ao fluxo nem à tela.
+        teste.aoAdicionar(call) -> Unit
         call.details.hasProperty(Call.Details.PROPERTY_CONFERENCE) -> fluxo.aoAdicionarConferencia(call)
         estado == Call.STATE_RINGING -> classificarRecebida(call)
         // Uma ligação que o idoso está fazendo nunca é adotada pelo fluxo.
@@ -102,6 +107,7 @@ class ServicoChamadas : InCallService() {
     call.unregisterCallback(retorno)
     chamadas -= call
     ocultas -= call
+    teste.aoRemover(call)
     fluxo.aoRemover(call)
     FilaAssistente.esquecerSilenciada(Numero.normalizar(FluxoAssistente.numeroBruto(call)))
     if (chamadas.isEmpty()) {
@@ -114,7 +120,8 @@ class ServicoChamadas : InCallService() {
 
   @Deprecated("Obsoleto no API 34; continua sendo chamado e cobre o API 29+.")
   override fun onCallAudioStateChanged(audioState: CallAudioState?) {
-    fluxo.aoMudarAudio()
+    // Durante o teste o silêncio é dele; o fluxo não devolve o volume pendente no meio.
+    if (!teste.aoMudarAudio()) fluxo.aoMudarAudio()
     mudou()
   }
 
@@ -127,6 +134,11 @@ class ServicoChamadas : InCallService() {
     val numero = Numero.normalizar(bruto)
     val base = TriagemService.base(this)
     if (Numero.mesmoNumero(base.numeroAssistente, bruto)) return fluxo.chegouAssistente(call)
+    // Com o teste de conferência em curso a assistente não entra: a ligação toca como comum.
+    if (teste.ocupado) {
+      FilaAssistente.consumir(numero)
+      return tocarComum(call, outrasVivas(call), falhou = false)
+    }
     if (fluxo.emFluxo) {
       FilaAssistente.consumir(numero)
       return fluxo.chegouOutra(call)
@@ -140,7 +152,9 @@ class ServicoChamadas : InCallService() {
     tocarComum(call, outras, falhou = false)
   }
 
-  private fun outrasVivas(call: Call) = chamadas.any { it != call && estadoDe(it) != Call.STATE_DISCONNECTED }
+  // As ligações do teste (escondidas, sendo desligadas) não calam a campainha de uma ligação de verdade.
+  private fun outrasVivas(call: Call) =
+    chamadas.any { it != call && !teste.ehDoTeste(it) && estadoDe(it) != Call.STATE_DISCONNECTED }
 
   /**
    * C1: se fomos nós que silenciamos para a assistente e o fluxo não começou, o pedido de silêncio
@@ -164,7 +178,7 @@ class ServicoChamadas : InCallService() {
       val causa = call.details.disconnectCause
       diario.log("${rotulo(call)} desconectou: ${causa?.code}/${causa?.reason}")
     }
-    fluxo.aoMudarEstado(call, estado)
+    if (teste.ehDoTeste(call)) teste.aoMudarEstado(call, estado) else fluxo.aoMudarEstado(call, estado)
     if (estado != Call.STATE_RINGING && !fluxo.fingindoTocar && fluxo.estado != Estado.TOCANDO_RESUMO &&
       chamadas.none { it !in ocultas && estadoDe(it) == Call.STATE_RINGING }
     ) {
@@ -222,6 +236,7 @@ class ServicoChamadas : InCallService() {
   }
 
   private fun mudou() {
+    teste.verificar()
     fluxo.verificarJuncao()
     val chamada = foco()
     // Por cima do bloqueio só enquanto há uma ligação visível para o idoso.
@@ -281,6 +296,13 @@ class ServicoChamadas : InCallService() {
     @Volatile var ouvinte: ((EstadoChamada) -> Unit)? = null
     @Volatile var ultimoEstado: EstadoChamada = EstadoChamada.NENHUMA
       private set
+
+    /** Há ligação viva ou o fluxo da assistente não está ocioso (o teste de conferência não começa). Main thread. */
+    fun ocupado(): Boolean {
+      val servico = atual ?: return false
+      return servico.fluxo.estado != Estado.OCIOSA ||
+        servico.chamadas.any { estadoDe(it) != Call.STATE_DISCONNECTED }
+    }
 
     /** Executa uma ação da tela na main thread, se o serviço estiver ligado (há ligação). */
     fun executar(acao: ServicoChamadas.() -> Unit) {

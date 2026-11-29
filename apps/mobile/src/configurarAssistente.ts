@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { definirAssistente, temPapelDiscador } from '../modules/protecao-android';
+import { definirAssistente, temPapelDiscador, testarConferencia } from '../modules/protecao-android';
 import { pedir } from './api';
 import { lembrarConfig } from './assistente';
 
@@ -8,6 +8,7 @@ const configSchema = z.object({
   numeroAssistente: z.string().min(1),
   contaDeTeste: z.boolean(),
 });
+const testeSchema = z.object({ id: z.string().min(1) });
 
 // Número digitado do jeito que a pessoa escreve vira E.164 brasileiro; o que já vem com + passa.
 export function normalizarTelefone(texto: string): string {
@@ -19,10 +20,24 @@ export function normalizarTelefone(texto: string): string {
 
 const desligada = { ligada: false, numeroAssistente: null, contaDeTeste: false };
 
+export type ResultadoAssistente = 'ligada' | 'falta_discador' | 'chip_nao_permite' | 'falhou';
+
+/** Conta à API se o chip juntou; se o aviso falhar, o desfecho não muda. */
+async function avisarResultado(id: string, passou: boolean) {
+  try {
+    await pedir('POST', `/chamadas/teste/${id}/resultado`, { passou });
+  } catch {
+    // Só registro na API.
+  }
+}
+
+// Nem todo chip junta ligações: a API liga duas vezes do número da assistente e o app tenta juntá-las.
 export async function configurarAssistente(c: {
   telefone: string;
   tratamento: string;
-}): Promise<'ligada' | 'falta_discador' | 'falhou'> {
+  /** O teste vai começar (leva até 40 s): a tela avisa que vêm duas ligações. */
+  aoTestar?: () => void;
+}): Promise<ResultadoAssistente> {
   if (!temPapelDiscador()) return 'falta_discador';
   if (!c.telefone.trim()) return 'falhou';
   try {
@@ -37,6 +52,14 @@ export async function configurarAssistente(c: {
       return 'falhou';
     }
     lembrarConfig(config.data);
+    // O nativo precisa do número da assistente para reconhecer as ligações do teste; ainda desligada.
+    definirAssistente({ ligada: false, ...config.data });
+    const teste = testeSchema.safeParse(await pedir('POST', '/chamadas/teste'));
+    if (!teste.success) return 'falhou';
+    c.aoTestar?.();
+    const passou = await testarConferencia();
+    await avisarResultado(teste.data.id, passou);
+    if (!passou) return 'chip_nao_permite';
     definirAssistente({ ligada: true, ...config.data });
     return 'ligada';
   } catch {

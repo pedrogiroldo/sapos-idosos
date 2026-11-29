@@ -1,9 +1,13 @@
-import { definirAssistente, temPapelDiscador } from '../modules/protecao-android';
+import { definirAssistente, temPapelDiscador, testarConferencia } from '../modules/protecao-android';
 import { pedir } from '../src/api';
 import * as assistente from '../src/assistente';
 import { configurarAssistente } from '../src/configurarAssistente';
 
-jest.mock('../modules/protecao-android', () => ({ definirAssistente: jest.fn(), temPapelDiscador: jest.fn() }));
+jest.mock('../modules/protecao-android', () => ({
+  definirAssistente: jest.fn(),
+  temPapelDiscador: jest.fn(),
+  testarConferencia: jest.fn(),
+}));
 jest.mock('../src/api', () => ({ pedir: jest.fn() }));
 
 const mock = (f: unknown) => f as jest.Mock;
@@ -12,7 +16,10 @@ const CONFIG = { telefone: '+5511900000001', tratamento: 'dona Maria', ativa: tr
 beforeEach(() => {
   jest.clearAllMocks();
   mock(temPapelDiscador).mockReturnValue(true);
-  mock(pedir).mockImplementation(async (metodo: string) => (metodo === 'GET' ? CONFIG : {}));
+  mock(pedir).mockImplementation(async (metodo: string, caminho: string) =>
+    metodo === 'GET' ? CONFIG : caminho === '/chamadas/teste' ? { id: 'teste-1' } : {},
+  );
+  mock(testarConferencia).mockResolvedValue(true);
 });
 
 it('sem o papel de discador: "falta_discador" e nenhuma chamada à API', async () => {
@@ -30,6 +37,9 @@ it('sucesso: envia a configuração ligada e avisa o nativo com o número da ass
     ativa: true,
   });
   expect(pedir).toHaveBeenNthCalledWith(2, 'GET', '/chamadas/config');
+  expect(pedir).toHaveBeenNthCalledWith(3, 'POST', '/chamadas/teste');
+  expect(testarConferencia).toHaveBeenCalled();
+  expect(pedir).toHaveBeenNthCalledWith(4, 'POST', '/chamadas/teste/teste-1/resultado', { passou: true });
   expect(lembrar).toHaveBeenCalledWith({ numeroAssistente: '+5511900000099', contaDeTeste: true });
   expect(definirAssistente).toHaveBeenCalledWith({ ligada: true, numeroAssistente: '+5511900000099', contaDeTeste: true });
 });
@@ -71,4 +81,79 @@ it('número da assistente vazio: "falhou"', async () => {
 it('telefone vazio: "falhou" sem chamar a API', async () => {
   expect(await configurarAssistente({ telefone: '  ', tratamento: 'dona Maria' })).toBe('falhou');
   expect(pedir).not.toHaveBeenCalled();
+});
+
+describe('teste de conferência da instalação', () => {
+  const ligar = () => configurarAssistente({ telefone: '+5511900000001', tratamento: 'dona Maria' });
+
+  it('o nativo conhece o número da assistente antes do teste, ainda desligada', async () => {
+    mock(testarConferencia).mockImplementation(async () => {
+      expect(definirAssistente).toHaveBeenLastCalledWith({ ligada: false, numeroAssistente: '+5511900000099', contaDeTeste: true });
+      return true;
+    });
+    expect(await ligar()).toBe('ligada');
+  });
+
+  it('o chip não junta: "chip_nao_permite", desligada, e a API fica sabendo', async () => {
+    mock(testarConferencia).mockResolvedValue(false);
+    expect(await ligar()).toBe('chip_nao_permite');
+    expect(pedir).toHaveBeenCalledWith('POST', '/chamadas/teste/teste-1/resultado', { passou: false });
+    expect(definirAssistente).toHaveBeenLastCalledWith({ ligada: false, numeroAssistente: '+5511900000099', contaDeTeste: true });
+    expect(definirAssistente).not.toHaveBeenCalledWith(expect.objectContaining({ ligada: true }));
+  });
+
+  it('avisa quando o teste começa (a tela mostra "Testando…")', async () => {
+    const aoTestar = jest.fn();
+    mock(testarConferencia).mockImplementation(async () => {
+      expect(aoTestar).toHaveBeenCalledTimes(1);
+      return true;
+    });
+    await configurarAssistente({ telefone: '+5511900000001', tratamento: 'dona Maria', aoTestar });
+    expect(aoTestar).toHaveBeenCalledTimes(1);
+  });
+
+  it('juntou: "ligada"', async () => {
+    expect(await ligar()).toBe('ligada');
+    expect(definirAssistente).toHaveBeenLastCalledWith({ ligada: true, numeroAssistente: '+5511900000099', contaDeTeste: true });
+  });
+
+  it('POST /chamadas/teste falha: "falhou", desligada e sem teste', async () => {
+    mock(pedir).mockImplementation(async (metodo: string, caminho: string) =>
+      metodo === 'GET' ? CONFIG : caminho === '/chamadas/teste' ? null : {},
+    );
+    expect(await ligar()).toBe('falhou');
+    expect(testarConferencia).not.toHaveBeenCalled();
+    expect(definirAssistente).not.toHaveBeenCalledWith(expect.objectContaining({ ligada: true }));
+  });
+
+  it('POST /chamadas/teste sem id: "falhou"', async () => {
+    mock(pedir).mockImplementation(async (metodo: string, caminho: string) =>
+      metodo === 'GET' ? CONFIG : caminho === '/chamadas/teste' ? {} : {},
+    );
+    expect(await ligar()).toBe('falhou');
+    expect(testarConferencia).not.toHaveBeenCalled();
+  });
+
+  it('o teste nativo lança erro (falha nossa, não do chip): "falhou" e desligada', async () => {
+    mock(testarConferencia).mockRejectedValue(new Error('módulo'));
+    expect(await ligar()).toBe('falhou');
+    expect(definirAssistente).toHaveBeenLastCalledWith(expect.objectContaining({ ligada: false }));
+    expect(definirAssistente).not.toHaveBeenCalledWith(expect.objectContaining({ ligada: true }));
+  });
+
+  it.each([
+    ['rejeita', () => Promise.reject(new Error('rede'))],
+    ['devolve null', () => Promise.resolve(null)],
+  ])('o POST do resultado %s: não muda o desfecho', async (_, falha) => {
+    for (const passou of [true, false]) {
+      jest.clearAllMocks();
+      mock(temPapelDiscador).mockReturnValue(true);
+      mock(testarConferencia).mockResolvedValue(passou);
+      mock(pedir).mockImplementation(async (metodo: string, caminho: string) => {
+        if (caminho.endsWith('/resultado')) return falha();
+        return metodo === 'GET' ? CONFIG : caminho === '/chamadas/teste' ? { id: 'teste-1' } : {};
+      });
+      expect(await ligar()).toBe(passou ? 'ligada' : 'chip_nao_permite');
+    }
+  });
 });

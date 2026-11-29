@@ -289,7 +289,9 @@ describe('primeira execução', () => {
       await fireEvent.changeText(await screen.findByPlaceholderText('dona Maria'), 'dona Maria');
       await fireEvent.press(screen.getByText('Ligar a assistente'));
       await waitFor(() =>
-        expect(configurarAssistente).toHaveBeenCalledWith({ telefone: '+5511900000001', tratamento: 'dona Maria' }),
+        expect(configurarAssistente).toHaveBeenCalledWith(
+          expect.objectContaining({ telefone: '+5511900000001', tratamento: 'dona Maria' }),
+        ),
       );
       expect(nativo.pedirPapelDiscador).toHaveBeenCalled();
     });
@@ -307,6 +309,51 @@ describe('primeira execução', () => {
         await screen.findByText('Não deu para ligar a assistente agora. As outras proteções continuam.'),
       ).toBeTruthy();
       expect(mockRedirect).not.toHaveBeenCalled();
+    });
+
+    const CHIP = 'Neste chip a assistente não funciona. As outras proteções continuam.';
+    const TESTANDO = 'Testando… o celular vai receber duas ligações. Não precisa atender.';
+
+    it('enquanto o teste roda, avisa que vêm duas ligações; ao terminar, o aviso sai', async () => {
+      passoAssistente();
+      let terminar: (r: string) => void = () => undefined;
+      mock(configurarAssistente).mockImplementation(
+        (c: { aoTestar?: () => void }) =>
+          new Promise((resolver) => {
+            c.aoTestar?.();
+            terminar = resolver;
+          }),
+      );
+      await render(<PrimeiraExecucao />);
+      expect(screen.queryByText(TESTANDO)).toBeNull();
+      const botao = await screen.findByText('Ligar a assistente');
+      // Sem await: o toque só termina quando o teste termina.
+      void fireEvent.press(botao);
+      expect(await screen.findByText(TESTANDO)).toBeTruthy();
+      await act(async () => terminar('chip_nao_permite'));
+      expect(screen.queryByText(TESTANDO)).toBeNull();
+    });
+
+    it('chip_nao_permite: mostra a frase do chip e "Continuar" vai para /inicio', async () => {
+      passoAssistente();
+      mock(configurarAssistente).mockResolvedValue('chip_nao_permite');
+      await render(<PrimeiraExecucao />);
+      await fireEvent.press(await screen.findByText('Ligar a assistente'));
+      expect(await screen.findByText(CHIP)).toBeTruthy();
+      expect(screen.queryByText('Não deu para ligar a assistente agora. As outras proteções continuam.')).toBeNull();
+      expect(screen.queryByText('Ligar a assistente')).toBeNull();
+      expect(router.replace).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByText('Continuar'));
+      expect(router.replace).toHaveBeenCalledWith('/inicio');
+    });
+
+    it('chip_nao_permite com passo=assistente também fica na tela com a frase do chip', async () => {
+      mockParams = { passo: 'assistente' };
+      mock(configurarAssistente).mockResolvedValue('chip_nao_permite');
+      await render(<PrimeiraExecucao />);
+      await fireEvent.press(await screen.findByText('Ligar a assistente'));
+      expect(await screen.findByText(CHIP)).toBeTruthy();
+      expect(router.replace).not.toHaveBeenCalled();
     });
 
     it('com passo=assistente mostra o passo mesmo com tudo concedido, inclusive com o papel já em mãos', async () => {

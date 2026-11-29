@@ -34,6 +34,11 @@ export const definirAssistente = (c: {
   contaDeTeste: boolean;
 }): void => Nativo.definirAssistente(c);
 export const assistenteLigada = (): boolean => Nativo.assistenteLigada();
+/**
+ * Teste da instalação: depois de `POST /chamadas/teste`, atende em silêncio as duas ligações da
+ * assistente e tenta juntá-las. true se a conferência surgiu; false no prazo de 40 s ou em falha.
+ */
+export const testarConferencia = (): Promise<boolean> => Nativo.testarConferencia();
 export const estadoChamada = (): EstadoChamada => Nativo.estadoChamada();
 /** Na tela de resumo da assistente vira "o idoso atendeu". */
 export const atender = (): void => Nativo.atender();

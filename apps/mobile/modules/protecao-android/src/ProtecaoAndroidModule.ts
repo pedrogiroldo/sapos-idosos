@@ -33,6 +33,7 @@ declare class ProtecaoAndroidModule extends NativeModule<Eventos> {
   definirConexao(url: string, token: string): void;
   definirAssistente(config: ConfigAssistente): void;
   assistenteLigada(): boolean;
+  testarConferencia(): Promise<boolean>;
   estadoChamada(): EstadoChamada;
   atender(): void;
   recusar(): void;

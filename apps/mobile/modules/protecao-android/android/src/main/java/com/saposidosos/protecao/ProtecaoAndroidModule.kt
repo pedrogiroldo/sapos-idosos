@@ -134,6 +134,16 @@ class ProtecaoAndroidModule : Module() {
 
     Function("assistenteLigada") { base().assistenteLigada }
 
+    // Teste da instalação: a API liga duas vezes do número da assistente; true se juntaram (até 40 s).
+    AsyncFunction("testarConferencia") { promise: Promise ->
+      try {
+        TesteConferencia.iniciar(base().numeroAssistente, ServicoChamadas.ocupado()) { passou -> promise.resolve(passou) }
+      } catch (e: Exception) {
+        Log.w(TAG, "Falha ao começar o teste de conferência", e)
+        promise.resolve(false)
+      }
+    }.runOnQueue(Queues.MAIN) // o teste e o serviço só são tocados na main thread
+
     Function("estadoChamada") { mapa(ServicoChamadas.ultimoEstado) }
 
     Function("atender") { ServicoChamadas.executar { atender() } }
