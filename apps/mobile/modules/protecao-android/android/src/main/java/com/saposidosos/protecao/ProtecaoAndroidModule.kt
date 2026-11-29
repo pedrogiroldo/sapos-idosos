@@ -5,8 +5,12 @@ import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.camera2.CameraAccessException
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.provider.Settings
 import android.telecom.TelecomManager
+import android.telephony.TelephonyManager
 import android.util.Log
 import androidx.core.content.ContextCompat
 import expo.modules.kotlin.Promise
@@ -20,6 +24,13 @@ import expo.modules.kotlin.records.Record
 class NumeroGolpe : Record {
   @Field val numero: String = ""
   @Field val tipo: String = ""
+}
+
+class ContatoRecord : Record {
+  @Field var id: String = ""
+  @Field var nome: String = ""
+  @Field var numero: String = ""
+  @Field var relacao: String? = null
 }
 
 class ProtecaoAndroidModule : Module() {
@@ -139,6 +150,47 @@ class ProtecaoAndroidModule : Module() {
       }
     }
 
+    Function("contatos") {
+      ContatosLocais.abrir(context).lista().map { c ->
+        ContatoRecord().apply {
+          id = c.id
+          nome = c.nome
+          numero = c.numero
+          relacao = c.relacao
+        }
+      }
+    }
+
+    Function("gravarContatos") { lista: List<ContatoRecord> ->
+      ContatosLocais.abrir(context).gravar(lista.map { Contato(it.id, it.nome, it.numero, it.relacao) })
+    }
+
+    Function("lanternaDisponivel") { idLanterna() != null }
+
+    // Devolve se a lanterna ficou no estado pedido. Não precisa de permissão de câmera.
+    Function("definirLanterna") { acesa: Boolean ->
+      val id = idLanterna() ?: return@Function false
+      try {
+        context.getSystemService(CameraManager::class.java).setTorchMode(id, acesa)
+        true
+      } catch (e: CameraAccessException) {
+        Log.w(TAG, "Não foi possível mudar a lanterna", e)
+        false
+      } catch (e: IllegalArgumentException) {
+        Log.w(TAG, "Não foi possível mudar a lanterna", e)
+        false
+      }
+    }
+
+    // 0 a 4; -1 quando não dá para ler.
+    Function("nivelSinal") {
+      try {
+        context.getSystemService(TelephonyManager::class.java).signalStrength?.level ?: -1
+      } catch (e: Exception) {
+        -1
+      }
+    }
+
     Function("encerrarChamada") {
       val permitido = ContextCompat.checkSelfPermission(context, Manifest.permission.ANSWER_PHONE_CALLS) ==
         PackageManager.PERMISSION_GRANTED
@@ -151,6 +203,15 @@ class ProtecaoAndroidModule : Module() {
         false
       }
     }
+  }
+
+  private fun idLanterna(): String? = try {
+    val camera = context.getSystemService(CameraManager::class.java)
+    camera.cameraIdList.firstOrNull {
+      camera.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+    }
+  } catch (e: CameraAccessException) {
+    null
   }
 
   companion object {

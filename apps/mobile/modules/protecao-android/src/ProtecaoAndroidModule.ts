@@ -1,6 +1,6 @@
 import { NativeModule, requireNativeModule } from 'expo';
 
-import type { NumeroGolpe, Regra, TipoGolpe } from './ProtecaoAndroid.types';
+import type { Contato, NumeroGolpe, Regra, TipoGolpe } from './ProtecaoAndroid.types';
 
 declare class ProtecaoAndroidModule extends NativeModule<{}> {
   temPapelTriagem(): boolean;
@@ -19,6 +19,11 @@ declare class ProtecaoAndroidModule extends NativeModule<{}> {
   definirRegra(regra: Regra): void;
   regra(): Regra;
   encerrarChamada(): boolean;
+  contatos(): Contato[];
+  gravarContatos(lista: Contato[]): boolean;
+  lanternaDisponivel(): boolean;
+  definirLanterna(acesa: boolean): boolean;
+  nivelSinal(): number;
 }
 
 export default requireNativeModule<ProtecaoAndroidModule>('ProtecaoAndroid');

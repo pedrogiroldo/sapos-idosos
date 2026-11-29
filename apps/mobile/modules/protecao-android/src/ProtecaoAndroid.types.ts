@@ -10,3 +10,5 @@ export type TipoGolpe =
 export type Regra = 'avisar' | 'bloquear';
 
 export type NumeroGolpe = { numero: string; tipo: TipoGolpe };
+
+export type Contato = { id: string; nome: string; numero: string; relacao?: string };
