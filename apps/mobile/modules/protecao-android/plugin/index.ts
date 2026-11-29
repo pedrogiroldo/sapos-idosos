@@ -9,6 +9,7 @@ const PERMISSOES = [
   'android.permission.USE_FULL_SCREEN_INTENT',
   'android.permission.POST_NOTIFICATIONS',
   'android.permission.ANSWER_PHONE_CALLS',
+  'android.permission.CALL_PHONE',
 ];
 
 const nome = (valor: string) => ({ $: { 'android:name': valor } });
@@ -40,12 +41,20 @@ export function aplicarManifesto(manifesto: Manifesto): Manifesto {
   atividade['intent-filter'] = filtros;
 
   // Android 11+: sem declarar o pacote, getLaunchIntentForPackage('com.whatsapp') devolve null.
-  type Consultas = { package?: { $: { 'android:name': string } }[] };
+  type ItemNome = { $: { 'android:name': string } };
+  type Consultas = { package?: ItemNome[]; intent?: { action: ItemNome[] }[] };
   const raiz = manifesto.manifest as unknown as { queries?: Consultas[] };
   const consultas = raiz.queries ?? [{}];
   const jaTem = consultas.some((q) => (q.package ?? []).some((p) => p.$['android:name'] === 'com.whatsapp'));
   if (!jaTem) {
     consultas[0].package = [...(consultas[0].package ?? []), { $: { 'android:name': 'com.whatsapp' } }];
+  }
+  // Para o app descobrir a câmera de vídeo e o app de alarmes (Android 11+).
+  for (const acao of ['android.media.action.VIDEO_CAMERA', 'android.intent.action.SHOW_ALARMS']) {
+    const jaTemAcao = consultas.some((q) =>
+      (q.intent ?? []).some((i) => (i.action ?? []).some((a) => a.$['android:name'] === acao)),
+    );
+    if (!jaTemAcao) consultas[0].intent = [...(consultas[0].intent ?? []), { action: [nome(acao)] }];
   }
   raiz.queries = consultas;
 

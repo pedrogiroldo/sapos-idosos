@@ -54,6 +54,7 @@ describe('plugin protecao-android', () => {
         'android.permission.USE_FULL_SCREEN_INTENT',
         'android.permission.POST_NOTIFICATIONS',
         'android.permission.ANSWER_PHONE_CALLS',
+        'android.permission.CALL_PHONE',
       ]),
     );
   });
@@ -95,5 +96,14 @@ describe('plugin protecao-android', () => {
     const queries = (duas.manifest as unknown as { queries: unknown[] }).queries;
     const pacotes = JSON.stringify(queries).match(/"android:name":"com\.whatsapp"/g);
     expect(pacotes).toHaveLength(1);
+  });
+
+  it('declara em queries as ações de câmera de vídeo e alarmes, mantendo o WhatsApp', () => {
+    const uma = aplicarManifesto(manifestoMinimo());
+    const duas = aplicarManifesto(uma);
+    const texto = JSON.stringify((duas.manifest as unknown as { queries: unknown[] }).queries);
+    expect(texto.match(/"android:name":"android\.media\.action\.VIDEO_CAMERA"/g)).toHaveLength(1);
+    expect(texto.match(/"android:name":"android\.intent\.action\.SHOW_ALARMS"/g)).toHaveLength(1);
+    expect(texto).toContain('com.whatsapp');
   });
 });
