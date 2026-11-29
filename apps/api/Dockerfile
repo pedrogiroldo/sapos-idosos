@@ -1,6 +1,8 @@
 # Imagem da API. Construa a partir da raiz do repositório:
 #   docker build -f apps/api/Dockerfile -t sapos-api .
 FROM node:22-slim AS base
+# O motor de migrações do Prisma precisa do OpenSSL, que a imagem slim não traz.
+RUN apt-get update -y && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 RUN corepack enable
 WORKDIR /app
 
