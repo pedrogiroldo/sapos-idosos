@@ -40,8 +40,8 @@ it('sucesso: envia a configuração ligada e avisa o nativo com o número da ass
   expect(pedir).toHaveBeenNthCalledWith(3, 'POST', '/chamadas/teste');
   expect(testarConferencia).toHaveBeenCalled();
   expect(pedir).toHaveBeenNthCalledWith(4, 'POST', '/chamadas/teste/teste-1/resultado', { passou: true });
-  expect(lembrar).toHaveBeenCalledWith({ numeroAssistente: '+5511900000099', contaDeTeste: true });
-  expect(definirAssistente).toHaveBeenCalledWith({ ligada: true, numeroAssistente: '+5511900000099', contaDeTeste: true });
+  expect(lembrar).toHaveBeenCalledWith({ numeroAssistente: '+5511900000099', contaDeTeste: true, modoLigar: false, numeroDiscagem: null });
+  expect(definirAssistente).toHaveBeenCalledWith({ ligada: true, numeroAssistente: '+5511900000099', contaDeTeste: true, modoLigar: false, numeroDiscagem: null });
 });
 
 it('telefone digitado com máscara vira E.164 brasileiro', async () => {
@@ -88,7 +88,7 @@ describe('teste de conferência da instalação', () => {
 
   it('o nativo conhece o número da assistente antes do teste, ainda desligada', async () => {
     mock(testarConferencia).mockImplementation(async () => {
-      expect(definirAssistente).toHaveBeenLastCalledWith({ ligada: false, numeroAssistente: '+5511900000099', contaDeTeste: true });
+      expect(definirAssistente).toHaveBeenLastCalledWith({ ligada: false, numeroAssistente: '+5511900000099', contaDeTeste: true, modoLigar: false, numeroDiscagem: null });
       return true;
     });
     expect(await ligar()).toBe('ligada');
@@ -98,7 +98,7 @@ describe('teste de conferência da instalação', () => {
     mock(testarConferencia).mockResolvedValue(false);
     expect(await ligar()).toBe('chip_nao_permite');
     expect(pedir).toHaveBeenCalledWith('POST', '/chamadas/teste/teste-1/resultado', { passou: false });
-    expect(definirAssistente).toHaveBeenLastCalledWith({ ligada: false, numeroAssistente: '+5511900000099', contaDeTeste: true });
+    expect(definirAssistente).toHaveBeenLastCalledWith({ ligada: false, numeroAssistente: '+5511900000099', contaDeTeste: true, modoLigar: false, numeroDiscagem: null });
     expect(definirAssistente).not.toHaveBeenCalledWith(expect.objectContaining({ ligada: true }));
   });
 
@@ -114,7 +114,7 @@ describe('teste de conferência da instalação', () => {
 
   it('juntou: "ligada"', async () => {
     expect(await ligar()).toBe('ligada');
-    expect(definirAssistente).toHaveBeenLastCalledWith({ ligada: true, numeroAssistente: '+5511900000099', contaDeTeste: true });
+    expect(definirAssistente).toHaveBeenLastCalledWith({ ligada: true, numeroAssistente: '+5511900000099', contaDeTeste: true, modoLigar: false, numeroDiscagem: null });
   });
 
   it('POST /chamadas/teste falha: "falhou", desligada e sem teste', async () => {
@@ -154,6 +154,56 @@ describe('teste de conferência da instalação', () => {
         return metodo === 'GET' ? CONFIG : caminho === '/chamadas/teste' ? { id: 'teste-1' } : {};
       });
       expect(await ligar()).toBe(passou ? 'ligada' : 'chip_nao_permite');
+    }
+  });
+});
+
+describe('modo ligar (o celular liga para a assistente)', () => {
+  const LIGAR = { ...CONFIG, modo: 'ligar', numeroDiscagem: '0015550000099' };
+  const ligar = () => configurarAssistente({ telefone: '+5511900000001', tratamento: 'dona Maria' });
+
+  beforeEach(() => {
+    mock(pedir).mockImplementation(async (metodo: string) => (metodo === 'GET' ? LIGAR : {}));
+  });
+
+  it('pula o auto-teste de conferência e liga a assistente com o modo e o número a discar', async () => {
+    const aoTestar = jest.fn();
+    expect(await configurarAssistente({ telefone: '+5511900000001', tratamento: 'dona Maria', aoTestar })).toBe('ligada');
+    expect(pedir).not.toHaveBeenCalledWith('POST', '/chamadas/teste');
+    expect(testarConferencia).not.toHaveBeenCalled();
+    expect(aoTestar).not.toHaveBeenCalled();
+    expect(definirAssistente).toHaveBeenLastCalledWith({
+      ligada: true,
+      numeroAssistente: '+5511900000099',
+      contaDeTeste: true,
+      modoLigar: true,
+      numeroDiscagem: '0015550000099',
+    });
+  });
+
+  it('lembra o modo para o painel ligar e desligar sem perdê-lo', async () => {
+    const lembrar = jest.spyOn(assistente, 'lembrarConfig');
+    await ligar();
+    expect(lembrar).toHaveBeenCalledWith(expect.objectContaining({ modoLigar: true, numeroDiscagem: '0015550000099' }));
+  });
+
+  it('sem numeroDiscagem: null (o nativo disca o número da assistente)', async () => {
+    mock(pedir).mockImplementation(async (metodo: string) => (metodo === 'GET' ? { ...CONFIG, modo: 'ligar' } : {}));
+    expect(await ligar()).toBe('ligada');
+    expect(definirAssistente).toHaveBeenLastCalledWith(expect.objectContaining({ modoLigar: true, numeroDiscagem: null }));
+  });
+
+  it('modo "receber" ou ausente: o teste de conferência continua', async () => {
+    for (const modo of ['receber', undefined]) {
+      jest.clearAllMocks();
+      mock(temPapelDiscador).mockReturnValue(true);
+      mock(testarConferencia).mockResolvedValue(true);
+      mock(pedir).mockImplementation(async (metodo: string, caminho: string) =>
+        metodo === 'GET' ? { ...CONFIG, modo } : caminho === '/chamadas/teste' ? { id: 'teste-1' } : {},
+      );
+      expect(await ligar()).toBe('ligada');
+      expect(testarConferencia).toHaveBeenCalled();
+      expect(definirAssistente).toHaveBeenLastCalledWith(expect.objectContaining({ ligada: true, modoLigar: false }));
     }
   });
 });

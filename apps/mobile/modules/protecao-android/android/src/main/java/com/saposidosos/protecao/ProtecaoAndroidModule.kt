@@ -31,6 +31,8 @@ class ConfigAssistente : Record {
   @Field val ligada: Boolean = false
   @Field val numeroAssistente: String? = null
   @Field val contaDeTeste: Boolean = false
+  @Field val modoLigar: Boolean = false
+  @Field val numeroDiscagem: String? = null
 }
 
 class ProtecaoAndroidModule : Module() {
@@ -129,6 +131,8 @@ class ProtecaoAndroidModule : Module() {
       val base = base()
       base.numeroAssistente = config.numeroAssistente
       base.contaDeTeste = config.contaDeTeste
+      base.modoLigar = config.modoLigar
+      base.numeroDiscagem = config.numeroDiscagem
       base.assistenteLigada = config.ligada
     }
 

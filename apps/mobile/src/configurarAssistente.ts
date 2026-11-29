@@ -4,10 +4,20 @@ import { definirAssistente, temPapelDiscador, testarConferencia } from '../modul
 import { pedir } from './api';
 import { lembrarConfig } from './assistente';
 
-const configSchema = z.object({
-  numeroAssistente: z.string().min(1),
-  contaDeTeste: z.boolean(),
-});
+const configSchema = z
+  .object({
+    numeroAssistente: z.string().min(1),
+    contaDeTeste: z.boolean(),
+    // "ligar": o celular liga para a assistente (sem o auto-teste por enquanto); "receber": a assistente liga.
+    modo: z.enum(['ligar', 'receber']).optional(),
+    numeroDiscagem: z.string().min(1).nullish(),
+  })
+  .transform(({ numeroAssistente, contaDeTeste, modo, numeroDiscagem }) => ({
+    numeroAssistente,
+    contaDeTeste,
+    modoLigar: modo === 'ligar',
+    numeroDiscagem: numeroDiscagem ?? null,
+  }));
 const testeSchema = z.object({ id: z.string().min(1) });
 
 // Número digitado do jeito que a pessoa escreve vira E.164 brasileiro; o que já vem com + passa.
@@ -18,7 +28,7 @@ export function normalizarTelefone(texto: string): string {
   return `+55${digitos}`;
 }
 
-const desligada = { ligada: false, numeroAssistente: null, contaDeTeste: false };
+const desligada = { ligada: false, numeroAssistente: null, contaDeTeste: false, modoLigar: false, numeroDiscagem: null };
 
 export type ResultadoAssistente = 'ligada' | 'falta_discador' | 'chip_nao_permite' | 'falhou';
 
@@ -54,6 +64,11 @@ export async function configurarAssistente(c: {
     lembrarConfig(config.data);
     // O nativo precisa do número da assistente para reconhecer as ligações do teste; ainda desligada.
     definirAssistente({ ligada: false, ...config.data });
+    // Modo "ligar": o teste de conferência desse modo fica para depois; liga a assistente sem testar.
+    if (config.data.modoLigar) {
+      definirAssistente({ ligada: true, ...config.data });
+      return 'ligada';
+    }
     const teste = testeSchema.safeParse(await pedir('POST', '/chamadas/teste'));
     if (!teste.success) return 'falhou';
     c.aoTestar?.();

@@ -177,4 +177,57 @@ class RegrasDiscadorTest {
     assertFalse(pararCampainhaAoRecusar(recusadaTocando = true, fingindoTocar = true))
     assertFalse(pararCampainhaAoRecusar(recusadaTocando = false, fingindoTocar = false))
   }
+  // ---- Modo "ligar": o celular liga para a assistente (números sintéticos) ----
+
+  @Test fun numeroParaDiscarPrefereODeDiscagem() {
+    assertEquals("0015550000099", numeroParaDiscar("0015550000099", "+15550000099"))
+    assertEquals("+15550000099", numeroParaDiscar(null, "+15550000099"))
+    assertEquals("+15550000099", numeroParaDiscar("  ", "+15550000099"))
+    assertNull(numeroParaDiscar(null, null))
+    assertNull(numeroParaDiscar("", ""))
+  }
+
+  @Test fun numeroDaAssistenteCasaComODeVoltaOuODiscado() {
+    assertTrue(ehNumeroDaAssistente("+15550000099", "+15550000099", null))
+    assertTrue(ehNumeroDaAssistente("15550000099", "+15550000099", null))
+    // Discado com 00 + operadora: compara pelos 10 últimos dígitos.
+    assertTrue(ehNumeroDaAssistente("0015550000099", "+15550000099", null))
+    assertTrue(ehNumeroDaAssistente("00215550000099", "+15550000099", null))
+    assertTrue(ehNumeroDaAssistente("+15550000099", null, "0015550000099"))
+    assertTrue(ehNumeroDaAssistente("0015550000099", null, "0015550000099"))
+    // Número BR da assistente, discado com 0 + operadora.
+    assertTrue(ehNumeroDaAssistente("01543900000099", "+5543900000099", null))
+  }
+
+  @Test fun outroNumeroNaoEDaAssistente() {
+    assertFalse(ehNumeroDaAssistente("+15550000098", "+15550000099", "0015550000099"))
+    assertFalse(ehNumeroDaAssistente("0015550000098", "+15550000099", null))
+    assertFalse(ehNumeroDaAssistente(null, "+15550000099", null))
+    assertFalse(ehNumeroDaAssistente("+15550000099", null, null))
+    assertFalse(ehNumeroDaAssistente("", "", ""))
+    // Curto demais para valer pelos 10 últimos dígitos.
+    assertFalse(ehNumeroDaAssistente("0012345", "+15550012345", null))
+  }
+
+  @Test fun saidaParaAAssistenteSoEPernaEnquantoOFluxoAEspera() {
+    val (assistente, discagem) = "+15550000099" to "0015550000099"
+    assertTrue(ehSaidaDaAssistente(Estado.AGUARDANDO_ASSISTENTE, "0015550000099", assistente, discagem))
+    assertTrue(ehSaidaDaAssistente(Estado.PEDINDO, "+15550000099", assistente, discagem))
+    // O idoso discando à mão fora do fluxo: ligação comum.
+    for (estado in listOf(Estado.OCIOSA, Estado.CONVERSANDO, Estado.TOCANDO_RESUMO, Estado.COM_IDOSO)) {
+      assertFalse(ehSaidaDaAssistente(estado, "0015550000099", assistente, discagem))
+    }
+    assertFalse(ehSaidaDaAssistente(Estado.AGUARDANDO_ASSISTENTE, "+5511900000001", assistente, discagem))
+  }
+
+  @Test fun saidaDaAssistenteQueCaiAntesDeJuntarViraQuedaSegura() {
+    assertTrue(saidaDaAssistenteCaiu(Estado.AGUARDANDO_ASSISTENTE, emJuncao = false, motivo = "REMOTE"))
+    assertTrue(saidaDaAssistenteCaiu(Estado.AGUARDANDO_ASSISTENTE, emJuncao = false, motivo = null))
+    // Junção desfazendo a perna: não é queda.
+    assertFalse(saidaDaAssistenteCaiu(Estado.AGUARDANDO_ASSISTENTE, emJuncao = true, motivo = "REMOTE"))
+    assertFalse(saidaDaAssistenteCaiu(Estado.AGUARDANDO_ASSISTENTE, emJuncao = false, motivo = "IMS_MERGED_SUCCESSFULLY"))
+    // Depois de juntar, a máquina cuida (consulta, decisão).
+    assertFalse(saidaDaAssistenteCaiu(Estado.CONVERSANDO, emJuncao = false, motivo = "REMOTE"))
+    assertFalse(saidaDaAssistenteCaiu(Estado.OCIOSA, emJuncao = false, motivo = "REMOTE"))
+  }
 }

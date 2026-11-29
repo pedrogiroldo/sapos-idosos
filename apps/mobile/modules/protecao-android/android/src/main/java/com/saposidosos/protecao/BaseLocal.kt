@@ -56,6 +56,20 @@ class BaseLocal(
       prefs.edit().putBoolean(CHAVE_CONTA_DE_TESTE, valor).commit()
     }
 
+  /** Modo "ligar": o celular liga para a assistente (em vez de receber a ligação dela). */
+  var modoLigar: Boolean
+    get() = prefs.getBoolean(CHAVE_MODO_LIGAR, false)
+    set(valor) {
+      prefs.edit().putBoolean(CHAVE_MODO_LIGAR, valor).commit()
+    }
+
+  /** O que o celular disca para a assistente (pode ter 00 + operadora); sem ele, o [numeroAssistente]. */
+  var numeroDiscagem: String?
+    get() = prefs.getString(CHAVE_NUMERO_DISCAGEM, null)
+    set(valor) {
+      prefs.edit().putString(CHAVE_NUMERO_DISCAGEM, valor).commit()
+    }
+
   var urlApi: String?
     get() = prefs.getString(CHAVE_URL_API, null)
     set(valor) {
@@ -92,6 +106,8 @@ class BaseLocal(
     private const val CHAVE_ASSISTENTE_LIGADA = "assistente_ligada"
     private const val CHAVE_NUMERO_ASSISTENTE = "numero_assistente"
     private const val CHAVE_CONTA_DE_TESTE = "conta_de_teste"
+    private const val CHAVE_MODO_LIGAR = "modo_ligar"
+    private const val CHAVE_NUMERO_DISCAGEM = "numero_discagem"
     private const val CHAVE_URL_API = "url_api"
     private const val CHAVE_TOKEN_API = "token_api"
 

@@ -84,6 +84,8 @@ class ServicoChamadas : InCallService() {
         teste.aoAdicionar(call) -> Unit
         call.details.hasProperty(Call.Details.PROPERTY_CONFERENCE) -> fluxo.aoAdicionarConferencia(call)
         estado == Call.STATE_RINGING -> classificarRecebida(call)
+        // Modo "ligar": a ligação que o próprio celular fez para a assistente (escondida).
+        estado in DISCANDO && fluxo.aoAdicionarSaida(call) -> Unit
         // Uma ligação que o idoso está fazendo nunca é adotada pelo fluxo.
         estado !in DISCANDO && fluxo.aoAdicionarDuranteFluxo(call) -> Unit
         estado in DISCANDO -> TelaChamada.abrirDireto(this, TelaChamada.linkChamada()) // ligação feita pelo idoso
@@ -146,7 +148,7 @@ class ServicoChamadas : InCallService() {
     val outras = outrasVivas(call)
     // Com outra ligação em curso a assistente não entra: atender mudo poria a outra em espera.
     if (FilaAssistente.consumir(numero) && !outras && fluxo.estado == Estado.OCIOSA) {
-      return fluxo.iniciar(call, numero, base.contaDeTeste)
+      return fluxo.iniciar(call, numero, base.contaDeTeste, base.modoLigar)
     }
     fluxo.restaurarPendente()
     tocarComum(call, outras, falhou = false)

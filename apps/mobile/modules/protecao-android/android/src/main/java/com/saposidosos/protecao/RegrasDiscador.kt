@@ -93,6 +93,41 @@ fun <T> linhaDeQuemLigou(pernas: List<Perna<T>>, ignorar: T? = null): T? =
  */
 fun ehLinhaDoFluxo(ehDoFluxo: Boolean, ehLinha: Boolean): Boolean = ehDoFluxo || ehLinha
 
+// ---- Modo "ligar": o celular liga para o número da assistente e junta com quem ligou ----
+
+/** O que discar para a assistente: o número de discagem (pode ter 00 + operadora), senão o da assistente. */
+fun numeroParaDiscar(numeroDiscagem: String?, numeroAssistente: String?): String? =
+  numeroDiscagem?.takeIf { it.isNotBlank() } ?: numeroAssistente?.takeIf { it.isNotBlank() }
+
+/**
+ * A ligação é com a assistente: o número de onde ela liga ou o que o celular disca. Discado com
+ * 00 + operadora (internacional), compara pelos 10 últimos dígitos.
+ */
+fun ehNumeroDaAssistente(numero: String?, numeroAssistente: String?, numeroDiscagem: String?): Boolean =
+  listOfNotNull(numeroAssistente, numeroDiscagem).any { alvo ->
+    Numero.mesmoNumero(numero, alvo) || mesmosUltimosDezCom00(numero, alvo)
+  }
+
+private fun mesmosUltimosDezCom00(a: String?, b: String?): Boolean {
+  val da = a?.filter { it.isDigit() } ?: return false
+  val db = b?.filter { it.isDigit() } ?: return false
+  if (!da.startsWith("00") && !db.startsWith("00")) return false
+  if (da.length < 10 || db.length < 10) return false
+  return da.takeLast(10) == db.takeLast(10)
+}
+
+/** Ligação de saída que é a perna da assistente: só enquanto o fluxo pede ou aguarda a assistente. */
+fun ehSaidaDaAssistente(estado: Estado, numero: String?, numeroAssistente: String?, numeroDiscagem: String?): Boolean =
+  (estado == Estado.PEDINDO || estado == Estado.AGUARDANDO_ASSISTENTE) &&
+    ehNumeroDaAssistente(numero, numeroAssistente, numeroDiscagem)
+
+/**
+ * A ligação que o celular fez para a assistente caiu (ou falhou) antes de juntar: queda segura já,
+ * sem esperar o tempo-limite. Durante a junção, ou com motivo de junção, é a operadora mexendo nas pernas.
+ */
+fun saidaDaAssistenteCaiu(estado: Estado, emJuncao: Boolean, motivo: String?): Boolean =
+  estado == Estado.AGUARDANDO_ASSISTENTE && !emJuncao && !motivoDeJuncao(motivo)
+
 /** Como uma ligação comum aparece: com campainha e/ou com tela cheia. */
 data class ToqueComum(val tocar: Boolean, val telaCheia: Boolean)
 

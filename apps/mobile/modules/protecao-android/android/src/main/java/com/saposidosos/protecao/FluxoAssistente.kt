@@ -1,12 +1,18 @@
 package com.saposidosos.protecao
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
 import android.os.Handler
 import android.os.SystemClock
 import android.telecom.Call
 import android.telecom.DisconnectCause
 import android.telecom.InCallService
+import android.telecom.TelecomManager
 import android.telecom.VideoProfile
 import android.util.Log
+import androidx.core.content.ContextCompat
 import java.util.concurrent.ExecutorService
 
 /** Log do discador com o tempo desde o início da ligação assistida. Números só com 4 dígitos. */
@@ -52,6 +58,8 @@ class FluxoAssistente(
   private var primeira: Call? = null
   private var assistente: Call? = null
   private var assistentePendente: Call? = null
+  private var saida: Call? = null // modo "ligar": a ligação que o celular fez para a assistente
+  private var modoLigar = false
   private var outraPendente: Call? = null
   private var conferencia: Call? = null
   private val surgidas = mutableSetOf<Call>() // toda conferência ou perna avulsa que surgiu durante o fluxo
@@ -83,14 +91,17 @@ class FluxoAssistente(
 
   // ---- Entradas vindas do serviço ----
 
-  fun iniciar(call: Call, numero: String?, contaDeTeste: Boolean) {
+  fun iniciar(call: Call, numero: String?, contaDeTeste: Boolean, modoLigar: Boolean = false) {
     maquina = MaquinaAssistente(contaDeTeste)
     diario.inicioMs = SystemClock.elapsedRealtime()
     zerarFluxo()
+    this.modoLigar = modoLigar
     primeira = call
     this.numero = numero
     ocultas += call
-    diario.log("desconhecido ${Diario.mascarar(numero)} vai para a assistente (conta de teste=$contaDeTeste)")
+    diario.log(
+      "desconhecido ${Diario.mascarar(numero)} vai para a assistente (conta de teste=$contaDeTeste, modo ligar=$modoLigar)",
+    )
     enviar(Evento.ChegouDesconhecida(numero))
   }
 
@@ -101,6 +112,29 @@ class FluxoAssistente(
     enviar(Evento.ChegouLigacaoAssistente)
   }
 
+  /**
+   * Modo "ligar": a ligação de saída para o número da assistente enquanto o fluxo pede/aguarda a
+   * assistente é a perna dela. Fica escondida; quando ficar ativa vira [Evento.ChegouLigacaoAssistente].
+   * Devolve false para qualquer outra ligação de saída (o idoso discando à mão é ligação comum).
+   */
+  fun aoAdicionarSaida(call: Call): Boolean {
+    val base = TriagemService.base(servico)
+    val bruto = numeroBruto(call)
+    if (saida != null || !ehSaidaDaAssistente(maquina.estado, bruto, base.numeroAssistente, base.numeroDiscagem)) return false
+    saida = call
+    assistentePendente = call
+    ocultas += call
+    diario.log("ligação para a assistente ${Diario.mascarar(bruto)} adicionada: ${Juncao.nomeEstado(estadoDe(call))}")
+    if (estadoDe(call) == Call.STATE_SELECT_PHONE_ACCOUNT) {
+      // Dois chips: a mesma linha da primeira ligação (a operadora só junta ligações do mesmo chip).
+      val conta = primeira?.details?.accountHandle
+      diario.log("ligação para a assistente pede o chip; usando o da primeira (${conta != null})")
+      if (conta != null) call.phoneAccountSelected(conta, false)
+    }
+    principal.postDelayed(conferirEspera, ESPERA_HOLD_MS)
+    return true
+  }
+
   fun chegouOutra(call: Call) {
     outraPendente = call
     enviar(Evento.ChegouOutraLigacao)
@@ -109,7 +143,24 @@ class FluxoAssistente(
   fun aoMudarEstado(call: Call, estado: Int) {
     // Ao ficar ativa o Android põe o áudio em modo ligação; o volume mínimo vale por saída, então refaz.
     if (estado == Call.STATE_ACTIVE) aoMudarAudio()
+    if (call == saida) aoMudarSaida(call, estado)
     if (estado == Call.STATE_DISCONNECTED) aoDesconectar(call, primeiraVez = true)
+  }
+
+  /** Modo "ligar": a assistente atendeu a ligação do celular, ou ela caiu antes de juntar. */
+  private fun aoMudarSaida(call: Call, estado: Int) {
+    if (estado == Call.STATE_ACTIVE && assistentePendente == call) {
+      diario.log("a assistente atendeu a ligação do celular")
+      enviar(Evento.ChegouLigacaoAssistente)
+    } else if (estado == Call.STATE_DISCONNECTED) {
+      val causa = call.details.disconnectCause
+      val emJuncao = juncao.ativa || (mesclou && SystemClock.elapsedRealtime() - mescladoEmMs < JANELA_JUNCAO_MS)
+      if (saidaDaAssistenteCaiu(maquina.estado, emJuncao, causa?.reason)) {
+        diario.log("ligação para a assistente caiu antes de juntar (${causa?.code}); queda segura")
+        if (assistentePendente == call) assistentePendente = null
+        enviar(Evento.NaoMesclou)
+      }
+    }
   }
 
   fun aoMudarAudio() {
@@ -152,6 +203,7 @@ class FluxoAssistente(
   fun aoRemover(call: Call) {
     if (assistentePendente == call) assistentePendente = null
     if (outraPendente == call) outraPendente = null
+    if (saida == call) saida = null
     surgidas -= call
     encerrando -= call
   }
@@ -191,7 +243,7 @@ class FluxoAssistente(
 
   fun rotulo(call: Call): String? = when {
     call == primeira -> "primeira"
-    call == assistente || call == assistentePendente -> "assistente"
+    call == assistente || call == assistentePendente || call == saida -> "assistente"
     call == conferencia || call in surgidas -> "conferência"
     else -> null
   }
@@ -286,6 +338,7 @@ class FluxoAssistente(
       Comando.AtenderPrimeira -> {
         linha()!!.answer(VideoProfile.STATE_AUDIO_ONLY)
         silencio.silenciar()
+        if (modoLigar) discarAssistente()
       }
       is Comando.PedirAssistente -> pedir(comando.numero)
       Comando.AtenderAssistente -> atenderAssistente()
@@ -388,11 +441,79 @@ class FluxoAssistente(
     }
   }
 
+  /**
+   * Modo "ligar": depois de atender a primeira (mudo), o celular liga para a assistente. Espera a
+   * primeira ficar ativa (até 2 s); sem poder pôr a primeira em espera não liga (o Telecom poderia
+   * derrubá-la): falha = queda segura. A ligação de saída chega por [aoAdicionarSaida].
+   */
+  private fun discarAssistente() {
+    val base = TriagemService.base(servico)
+    val numero = numeroParaDiscar(base.numeroDiscagem, base.numeroAssistente)
+      ?: throw IllegalStateException("sem número da assistente para discar")
+    val minha = geracao
+    val inicio = SystemClock.elapsedRealtime()
+    val passo = object : Runnable {
+      override fun run() {
+        if (minha != geracao || maquina.estado != Estado.AGUARDANDO_ASSISTENTE || saida != null) return
+        val linha = linha()
+        val esperou = SystemClock.elapsedRealtime() - inicio
+        if (linha != null && estadoDe(linha) != Call.STATE_ACTIVE && esperou < ESPERA_PRIMEIRA_MS) {
+          principal.postDelayed(this, PASSO_MS)
+          return
+        }
+        try {
+          ligarParaAssistente(numero, linha, esperou)
+        } catch (e: Exception) {
+          diario.log("falha ao ligar para a assistente: ${e.javaClass.simpleName}: ${e.message}")
+          falhaNoComando(maquina.estado)
+        }
+      }
+    }
+    passo.run()
+  }
+
+  private fun ligarParaAssistente(numero: String, linha: Call?, esperou: Long) {
+    val podeEspera = linha?.details?.can(Call.Details.CAPABILITY_HOLD)
+    diario.log(
+      "ligando para a assistente ${Diario.mascarar(numero)} após $esperou ms; " +
+        "primeira=${linha?.let { Juncao.nomeEstado(estadoDe(it)) }} pode-ficar-em-espera=$podeEspera",
+    )
+    if (linha == null) throw IllegalStateException("sem a linha de quem ligou")
+    if (podeEspera != true) throw IllegalStateException("a primeira não pode ficar em espera; não ligo")
+    if (ContextCompat.checkSelfPermission(servico, Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+      throw SecurityException("sem a permissão CALL_PHONE (o app é o discador padrão?)")
+    }
+    val extras = Bundle()
+    // A mesma linha (chip) da primeira: a operadora só junta ligações do mesmo chip.
+    linha.details.accountHandle?.let { extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) }
+    servico.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", numero, null), extras)
+    diario.log("placeCall feito (chip da primeira=${linha.details.accountHandle != null})")
+  }
+
+  /** O Android costuma pôr a primeira em espera ao discar; se não pôs, põe (com log). */
+  private val conferirEspera = Runnable {
+    protegido("conferir espera da primeira") {
+      if (saida == null || maquina.estado != Estado.AGUARDANDO_ASSISTENTE || juncao.ativa) return@protegido
+      val linha = linha() ?: return@protegido
+      if (estadoDe(linha) == Call.STATE_ACTIVE) {
+        diario.log("a primeira continua ativa com a ligação para a assistente; hold()")
+        linha.hold()
+      } else {
+        diario.log("primeira=${Juncao.nomeEstado(estadoDe(linha))} com a ligação para a assistente")
+      }
+    }
+  }
+
   /** Atende a assistente só depois de a primeira ficar ativa (corrida: as duas chegam juntas). */
   private fun atenderAssistente() {
     val chamada = assistentePendente!!
     assistentePendente = null
     assistente = chamada
+    if (chamada == saida) {
+      // Modo "ligar": a ligação foi feita pelo celular e já está ativa; não há o que atender.
+      diario.log("assistente: ligação feita pelo celular, já ${Juncao.nomeEstado(estadoDe(chamada))}")
+      return
+    }
     val inicio = SystemClock.elapsedRealtime()
     val passo = object : Runnable {
       override fun run() {
@@ -563,9 +684,11 @@ class FluxoAssistente(
     if (estadoDe(chamada) == Call.STATE_RINGING) chamada.reject(false, null) else chamada.disconnect()
   }
 
-  private fun ehPernaAssistente(call: Call): Boolean =
-    call == assistente || call == assistentePendente ||
-      Numero.mesmoNumero(TriagemService.base(servico).numeroAssistente, numeroBruto(call))
+  private fun ehPernaAssistente(call: Call): Boolean {
+    if (call == assistente || call == assistentePendente || call == saida) return true
+    val base = TriagemService.base(servico)
+    return ehNumeroDaAssistente(numeroBruto(call), base.numeroAssistente, base.numeroDiscagem)
+  }
 
   /**
    * A linha de quem ligou: a primeira, a conferência reconhecida, qualquer ligação que surgiu no
@@ -605,6 +728,9 @@ class FluxoAssistente(
     primeira = null
     assistente = null
     assistentePendente = null
+    saida = null
+    modoLigar = false
+    principal.removeCallbacks(conferirEspera)
     conferencia = null
     surgidas.clear()
     encerrando.clear()
@@ -644,6 +770,7 @@ class FluxoAssistente(
     private const val DURACAO_TECLA_MS = 300L
     private const val ESPERA_UNHOLD_MS = 1_000L
     private const val ESPERA_PRIMEIRA_MS = 2_000L
+    private const val ESPERA_HOLD_MS = 1_500L
     private const val ESPERA_JUNCAO_MS = 1_500L
     private const val JANELA_JUNCAO_MS = 5_000L
     private const val LIMITE_FINGIDO_MS = 30_000L

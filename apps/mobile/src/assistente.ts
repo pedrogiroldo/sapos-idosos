@@ -1,6 +1,11 @@
 import { definirAssistente } from '../modules/protecao-android';
 
-type Config = { numeroAssistente: string | null; contaDeTeste: boolean };
+type Config = {
+  numeroAssistente: string | null;
+  contaDeTeste: boolean;
+  modoLigar?: boolean;
+  numeroDiscagem?: string | null;
+};
 
 let ultimaConfig: Config = { numeroAssistente: null, contaDeTeste: false };
 

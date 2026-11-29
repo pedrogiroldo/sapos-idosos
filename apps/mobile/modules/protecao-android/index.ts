@@ -32,6 +32,10 @@ export const definirAssistente = (c: {
   ligada: boolean;
   numeroAssistente: string | null;
   contaDeTeste: boolean;
+  /** O celular liga para a assistente (em vez de receber a ligação dela). Padrão: false. */
+  modoLigar?: boolean;
+  /** O que discar para a assistente (pode ter 00 + operadora); sem ele, o número da assistente. */
+  numeroDiscagem?: string | null;
 }): void => Nativo.definirAssistente(c);
 export const assistenteLigada = (): boolean => Nativo.assistenteLigada();
 /**

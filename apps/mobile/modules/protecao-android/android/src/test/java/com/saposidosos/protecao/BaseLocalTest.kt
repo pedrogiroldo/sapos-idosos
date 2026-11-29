@@ -96,4 +96,14 @@ class BaseLocalTest {
     BaseLocal(prefs, embutida).numeroAssistente = "+14155550100"
     assertEquals("+14155550100", BaseLocal(prefs, embutida).numeroAssistente)
   }
+
+  @Test fun modoLigarENumeroDeDiscagem() {
+    val base = BaseLocal(FakePrefs(), embutida)
+    assertFalse(base.modoLigar)
+    assertNull(base.numeroDiscagem)
+    base.modoLigar = true
+    base.numeroDiscagem = "0015550000099"
+    assertTrue(base.modoLigar)
+    assertEquals("0015550000099", base.numeroDiscagem)
+  }
 }

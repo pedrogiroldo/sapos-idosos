@@ -24,4 +24,10 @@ export type Atendida = {
   quando: number;
 };
 
-export type ConfigAssistente = { ligada: boolean; numeroAssistente: string | null; contaDeTeste: boolean };
+export type ConfigAssistente = {
+  ligada: boolean;
+  numeroAssistente: string | null;
+  contaDeTeste: boolean;
+  modoLigar?: boolean;
+  numeroDiscagem?: string | null;
+};
