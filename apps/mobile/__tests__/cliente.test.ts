@@ -114,6 +114,33 @@ describe('cliente da API', () => {
     expect(JSON.parse(String(chamada(1).init.body))).toEqual({ papel: 'idoso' });
   });
 
+  // A troca de modo avisa a API; se esse aviso falhou (sem internet), a API ficou com o papel antigo
+  // e toda chamada voltava 403 para sempre (painel em branco). O app só chama rotas do próprio modo.
+  it('com 403 e modo guardado, registra o papel do aparelho de novo e repete', async () => {
+    dadosSeguros.set('sessao_token', 'tok');
+    await AsyncStorage.setItem('modo', 'responsavel');
+    fetchMock
+      .mockResolvedValueOnce(resposta({ status: 403, corpo: { mensagem: 'Isso é feito no outro celular.' } }))
+      .mockResolvedValueOnce(resposta({ status: 201, corpo: { id: 'd1', papel: 'responsavel' } }))
+      .mockResolvedValueOnce(resposta({ status: 200, corpo: [] }));
+    await expect(api('/acompanhados')).resolves.toEqual([]);
+    expect(chamada(1).url).toBe('http://api.teste/dispositivos');
+    expect(JSON.parse(String(chamada(1).init.body))).toEqual({ papel: 'responsavel' });
+    expect(chamada(2).url).toBe('http://api.teste/acompanhados');
+  });
+
+  it('403 de novo depois de registrar vira erro, sem ficar em laço', async () => {
+    dadosSeguros.set('sessao_token', 'tok');
+    await AsyncStorage.setItem('modo', 'responsavel');
+    const proibido = () => resposta({ status: 403, corpo: { mensagem: 'Isso é feito no outro celular.' } });
+    fetchMock
+      .mockResolvedValueOnce(proibido())
+      .mockResolvedValueOnce(resposta({ status: 201, corpo: { id: 'd1', papel: 'responsavel' } }))
+      .mockResolvedValueOnce(proibido());
+    await expect(api('/acompanhados')).rejects.toMatchObject({ status: 403 });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   it('erro do servidor traz a mensagem dele', async () => {
     dadosSeguros.set('sessao_token', 'tok');
     fetchMock.mockResolvedValueOnce(resposta({ status: 400, corpo: { mensagem: 'Código errado. Confira os 6 números.' } }));

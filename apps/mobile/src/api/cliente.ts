@@ -83,7 +83,9 @@ export async function api<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
       await AsyncStorage.multiRemove(['pareado', 'config_idoso']);
       continue;
     }
-    if (r.status === 409 && !registrou) {
+    // 409: a API não conhece o modo deste celular. 403: conhece o modo antigo (o aviso da troca
+    // falhou sem internet). Nos dois, vale o modo guardado no aparelho: registra e repete uma vez.
+    if ((r.status === 409 || r.status === 403) && !registrou) {
       const papel = await AsyncStorage.getItem(CHAVE_MODO);
       if (papel === 'idoso' || papel === 'responsavel') {
         registrou = true;
