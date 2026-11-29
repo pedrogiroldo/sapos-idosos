@@ -1,0 +1,70 @@
+package com.saposidosos.protecao
+
+import android.content.SharedPreferences
+
+/**
+ * Estado da pausa do WhatsApp, Facebook e SMS depois de um golpe detectado pelas regras.
+ * Fica em SharedPreferences: vale depois de reiniciar o app ou o celular.
+ * Só o responsável libera, com o código TOTP do Google Authenticator.
+ */
+class Bloqueio(
+  private val prefs: SharedPreferences,
+  private val agora: () -> Long,
+  private val segredo: () -> ByteArray?,
+) {
+  enum class Resultado { LIBERADO, CODIGO_ERRADO, TRAVADO }
+
+  fun bloqueado(): Boolean = prefs.getBoolean(BLOQUEADO, false)
+  fun motivo(): String? = prefs.getString(MOTIVO, null)
+  fun frase(): String? = prefs.getString(FRASE, null)
+
+  /** Sem chave cadastrada, ninguém conseguiria liberar: então não bloqueia. */
+  fun bloquear(motivo: String, frase: String): Boolean {
+    if (segredo() == null) return false
+    prefs.edit()
+      .putBoolean(BLOQUEADO, true)
+      .putLong(DESDE, agora())
+      .putString(MOTIVO, motivo)
+      .putString(FRASE, frase)
+      .commit()
+    return true
+  }
+
+  fun liberar(codigo: String): Resultado {
+    val agoraMs = agora()
+    if (agoraMs < prefs.getLong(TRAVADO_ATE, 0L)) return Resultado.TRAVADO
+    val chave = segredo() ?: return Resultado.CODIGO_ERRADO
+    val periodo = Totp.periodoValido(chave, codigo, agoraMs / 1000, prefs.getLong(ULTIMO_PERIODO, -1L))
+    if (periodo == null) {
+      val tentativas = prefs.getInt(TENTATIVAS_ERRADAS, 0) + 1
+      val edicao = prefs.edit()
+      if (tentativas >= TENTATIVAS) {
+        edicao.putInt(TENTATIVAS_ERRADAS, 0).putLong(TRAVADO_ATE, agoraMs + TRAVA_MS)
+      } else {
+        edicao.putInt(TENTATIVAS_ERRADAS, tentativas)
+      }
+      edicao.commit()
+      return Resultado.CODIGO_ERRADO
+    }
+    prefs.edit()
+      .putBoolean(BLOQUEADO, false)
+      .remove(MOTIVO)
+      .remove(FRASE)
+      .putInt(TENTATIVAS_ERRADAS, 0)
+      .putLong(ULTIMO_PERIODO, periodo)
+      .commit()
+    return Resultado.LIBERADO
+  }
+
+  companion object {
+    const val TENTATIVAS = 5
+    const val TRAVA_MS = 5 * 60_000L
+    private const val BLOQUEADO = "bloqueado"
+    private const val DESDE = "desde"
+    private const val MOTIVO = "motivo"
+    private const val FRASE = "frase"
+    private const val TENTATIVAS_ERRADAS = "tentativas"
+    private const val TRAVADO_ATE = "travado_ate"
+    private const val ULTIMO_PERIODO = "ultimo_periodo"
+  }
+}
