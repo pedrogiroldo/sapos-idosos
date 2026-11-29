@@ -16,16 +16,13 @@ function montar(
   saida: unknown,
   veredito: 'golpe' | 'sem_certeza' = 'sem_certeza',
 ) {
-  const motor: MotorVerificacao = {
-    verificar: vi
-      .fn()
-      .mockResolvedValue({
-        veredito,
-        motivos: ['Pede um código por telefone'],
-      }),
-  };
+  const verificar = vi
+    .fn()
+    .mockResolvedValue({ veredito, motivos: ['Pede um código por telefone'] });
+  const motor: MotorVerificacao = { verificar };
+
   const modelo = { classificar: vi.fn().mockResolvedValue(saida) };
-  return { atendente: new AtendenteMastra(motor, modelo), motor, modelo };
+  return { atendente: new AtendenteMastra(motor, modelo), verificar, modelo };
 }
 
 describe('AtendenteMastra', () => {
@@ -43,23 +40,22 @@ describe('AtendenteMastra', () => {
   });
 
   it('motor só recebe a fala da pessoa', async () => {
-    const { atendente, motor } = montar({ decisao: 'sem_certeza' });
+    const { atendente, verificar } = montar({ decisao: 'sem_certeza' });
     await atendente.responder(HISTORICO, CTX);
-    expect(motor.verificar).toHaveBeenCalledWith(
+    expect(verificar).toHaveBeenCalledWith(
       'Sou a Ana da clínica, confirmando a consulta.',
     );
   });
 
   it('golpe do motor sem motivo usável usa a frase padrão', async () => {
-    const { atendente } = montar({}, 'golpe');
-    const motor: MotorVerificacao = {
-      verificar: async () => ({ veredito: 'golpe', motivos: ['É spam'] }),
-    };
-    const r = await new AtendenteMastra(motor, {
-      classificar: vi.fn(),
-    }).responder(HISTORICO, CTX);
+    const verificar = vi
+      .fn()
+      .mockResolvedValue({ veredito: 'golpe', motivos: ['É spam'] });
+    const r = await new AtendenteMastra(
+      { verificar },
+      { classificar: vi.fn() },
+    ).responder(HISTORICO, CTX);
     expect(r.frase).toBe('Pediu dados por telefone.');
-    expect(atendente).toBeDefined();
   });
 
   it('legítimo com frase boa', async () => {

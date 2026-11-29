@@ -25,6 +25,14 @@ describe('limparFrase', () => {
     expect(limparFrase('Parece phishing')).toBeNull();
   });
 
+  it('nunca diz que é seguro', () => {
+    expect(limparFrase('Ana, da clínica, é segura.')).toBeNull();
+    expect(limparFrase('Essa ligação é segura')).toBeNull();
+    expect(
+      limparFrase('Rita, do banco, quer confirmar um dado seguro.'),
+    ).toBeNull();
+  });
+
   it('corta em 90 caracteres e termina com ponto', () => {
     const r = limparFrase('palavra '.repeat(25))!;
     expect(r.length).toBeLessThanOrEqual(90);

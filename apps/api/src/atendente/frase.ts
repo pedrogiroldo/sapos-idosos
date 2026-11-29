@@ -1,7 +1,7 @@
 import { mascarar } from '@sapos/regras';
 
 export const FRASE_MAXIMA = 90;
-const JARGAO = /phishing|spam|fraude/i;
+const JARGAO = /phishing|spam|fraude|seguro|segura/i;
 const NUMERO_LONGO = /\d{10,19}/g;
 
 // Frase curta que aparece no celular da pessoa: sem dado pessoal, sem jargão, até 90 caracteres.
