@@ -212,6 +212,29 @@ describe('chamadas (e2e)', () => {
       expect((await eventos(a)).map((e) => e.tipo)).toEqual(['desistiu']);
     });
 
+    it('resultado repetido não duplica o evento nem o gancho', async () => {
+      const id = await nova();
+      const aoResultado = vi.fn();
+      servico.on('resultado', aoResultado);
+      for (let i = 0; i < 2; i++) {
+        await request(app.getHttpServer()).post(`/chamadas/${id}/resultado`).set(com(a)).send({ resultado: 'desistiu' }).expect(204);
+      }
+      servico.removeAllListeners();
+      expect((await eventos(a)).map((e) => e.tipo)).toEqual(['desistiu']);
+      expect(aoResultado).toHaveBeenCalledTimes(1);
+    });
+
+    it('mesclada depois de decidida não faz o estado voltar atrás', async () => {
+      const id = await nova();
+      await servico.registrarDecisao(id, 'legitimo', FRASE);
+      const aoMesclar = vi.fn();
+      servico.on('mesclada', aoMesclar);
+      await request(app.getHttpServer()).post(`/chamadas/${id}/mesclada`).set(com(a)).expect(204);
+      servico.removeAllListeners();
+      expect((await ver(id).expect(200)).body.estado).toBe('decidida');
+      expect(aoMesclar).not.toHaveBeenCalled();
+    });
+
     it('resultado inválido dá 400', async () => {
       const id = await nova();
       await request(app.getHttpServer()).post(`/chamadas/${id}/resultado`).set(com(a)).send({ resultado: 'xis' }).expect(400);

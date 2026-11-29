@@ -1,4 +1,13 @@
-import { BadGatewayException, ConflictException, HttpException, HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { EventEmitter } from 'node:events';
 
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -21,6 +30,8 @@ export type EventoChamadaDados = { id: string; tipo: string; numeroOrigem: strin
 // Emite 'mesclada' (id) e 'resultado' (id, resultado) para a camada de voz.
 @Injectable()
 export class ChamadasService extends EventEmitter {
+  private readonly log = new Logger(ChamadasService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     @Inject(TELEFONIA) private readonly telefonia: Telefonia,
@@ -62,14 +73,21 @@ export class ChamadasService extends EventEmitter {
     const chamada = await this.prisma.chamadaAssistida.create({
       data: { dispositivoId, numeroOrigem: numeroOrigem ?? null, estado: 'pedida' satisfies EstadoChamada },
     });
+    let sid: string;
     try {
-      const { sid } = await this.telefonia.ligar({ para: config.telefone, chamadaId: chamada.id });
-      await this.prisma.chamadaAssistida.update({ where: { id: chamada.id }, data: { sidTwilio: sid } });
-    } catch {
+      ({ sid } = await this.telefonia.ligar({ para: config.telefone, chamadaId: chamada.id }));
+    } catch (erro) {
+      // A mensagem de erro da Twilio pode citar o número: no log vai só o código.
+      const codigo = (erro as { code?: unknown }).code ?? (erro as Error).name;
+      this.log.error(`Não ligou (chamada ${chamada.id}): erro ${String(codigo)}`);
       await this.encerrar(chamada.id, 'falhou');
       await this.criarEvento(dispositivoId, 'falhou', numeroOrigem ?? null, null);
       throw new BadGatewayException('Não foi possível ligar agora.');
     }
+    // A ligação já foi feita: se o sid não gravar, a chamada segue valendo.
+    await this.prisma.chamadaAssistida
+      .update({ where: { id: chamada.id }, data: { sidTwilio: sid } })
+      .catch((erro: unknown) => this.log.error(`Não gravou o sid (chamada ${chamada.id}): ${(erro as Error).name}`));
     return { id: chamada.id };
   }
 
@@ -84,13 +102,22 @@ export class ChamadasService extends EventEmitter {
 
   async mesclada(dispositivoId: string, id: string): Promise<void> {
     await this.daqui(dispositivoId, id);
-    await this.mudarEstado(id, 'conversando');
-    this.aoMesclar(id);
+    // Só avança de "pedida"/"conectada"; um reenvio tardio não faz a chamada voltar atrás.
+    const { count } = await this.prisma.chamadaAssistida.updateMany({
+      where: { id, estado: { in: ['pedida', 'conectada'] } },
+      data: { estado: 'conversando' satisfies EstadoChamada },
+    });
+    if (count > 0) this.aoMesclar(id);
   }
 
   async resultado(dispositivoId: string, id: string, resultado: ResultadoChamada): Promise<void> {
     const chamada = await this.daqui(dispositivoId, id);
-    await this.encerrar(id, resultado);
+    // Reenvio do app: o resultado vale uma vez só.
+    const { count } = await this.prisma.chamadaAssistida.updateMany({
+      where: { id, estado: { not: 'encerrada' } },
+      data: { estado: 'encerrada' satisfies EstadoChamada, resultado, encerradaEm: new Date() },
+    });
+    if (count === 0) return;
     const tipo = this.tipoDoResultado(resultado, chamada.decisao);
     // "golpe" já gerou o evento "golpe_barrado" na hora da decisão.
     if (tipo) await this.criarEvento(dispositivoId, tipo, chamada.numeroOrigem, chamada.frase);
