@@ -12,6 +12,12 @@ import { alvo, cores, espaco, texto } from '../../../src/temaFamilia';
 
 const RECARREGA_MS = 30_000;
 
+const AJUSTES = [
+  ['Ligações suspeitas', 'ligacoes'],
+  ['Funções da tela inicial', 'funcoes'],
+  ['Contatos', 'contatos'],
+] as const;
+
 export default function Detalhe() {
   const { idosoId } = useLocalSearchParams<{ idosoId: string }>();
   const carregar = useCallback(() => detalhe(idosoId), [idosoId]);
@@ -95,14 +101,17 @@ export default function Detalhe() {
 
           <View style={estilos.cartao}>
             <Text style={[texto.secao, estilos.ink]}>Ajustar o celular</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push(`/familia/${idosoId}/ligacoes`)}
-              style={{ minHeight: alvo.secundario, flexDirection: 'row', alignItems: 'center' }}
-            >
-              <Text style={[texto.corpoForte, estilos.ink, { flex: 1 }]}>Ligações suspeitas</Text>
-              <ChevronRight size={22} color={cores.inkMuted} strokeWidth={2.4} />
-            </Pressable>
+            {AJUSTES.map(([rotulo, rota]) => (
+              <Pressable
+                key={rota}
+                accessibilityRole="button"
+                onPress={() => router.push(`/familia/${idosoId}/${rota}`)}
+                style={{ minHeight: alvo.secundario, flexDirection: 'row', alignItems: 'center' }}
+              >
+                <Text style={[texto.corpoForte, estilos.ink, { flex: 1 }]}>{rotulo}</Text>
+                <ChevronRight size={22} color={cores.inkMuted} strokeWidth={2.4} />
+              </Pressable>
+            ))}
           </View>
         </>
       ) : null}

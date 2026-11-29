@@ -5,7 +5,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { detalhe } from '../../../src/familia/api';
-import { estilos, FaixaSemInternet, Voltar } from '../../../src/familia/componentes';
+import { BotaoMandar, estilos, FaixaSemInternet, Voltar } from '../../../src/familia/componentes';
 import { normalizarNumero, useEdicaoConfig } from '../../../src/familia/edicao';
 import { useDados } from '../../../src/familia/usoDados';
 import { alvo, canto, cores, espaco, texto } from '../../../src/temaFamilia';
@@ -127,25 +127,7 @@ export default function Ligacoes() {
             ) : null}
           </View>
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !podeMandar }}
-            disabled={!podeMandar}
-            onPress={mandar}
-            style={{
-              minHeight: alvo.principal,
-              borderRadius: canto.lg,
-              backgroundColor: podeMandar ? cores.fnLigar : cores.surfaceMuted,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Text style={[texto.secao, { color: podeMandar ? cores.inkInverse : cores.inkMuted }]}>
-              Mandar para o celular
-            </Text>
-          </Pressable>
-          {erro ? <Text style={[texto.corpoForte, { color: cores.atencao }]}>{erro}</Text> : null}
-          <Text style={[texto.legenda, estilos.muted]}>Muda na próxima vez que o celular estiver na internet.</Text>
+          <BotaoMandar pode={podeMandar} aoTocar={mandar} erro={erro} />
         </>
       ) : null}
     </ScrollView>

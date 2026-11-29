@@ -55,6 +55,14 @@ describe('celular da pessoa acompanhada', () => {
     expect(router.push).toHaveBeenCalledWith('/familia/idoso-1/atividade');
   });
 
+  it('"Funções da tela inicial" e "Contatos" abrem os ajustes', async () => {
+    await render(<Detalhe />);
+    await fireEvent.press(await screen.findByText('Funções da tela inicial'));
+    expect(router.push).toHaveBeenCalledWith('/familia/idoso-1/funcoes');
+    await fireEvent.press(screen.getByText('Contatos'));
+    expect(router.push).toHaveBeenCalledWith('/familia/idoso-1/contatos');
+  });
+
   it('"Ligações suspeitas" abre o ajuste', async () => {
     await render(<Detalhe />);
     await fireEvent.press(await screen.findByText('Ligações suspeitas'));

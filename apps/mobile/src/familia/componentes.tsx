@@ -53,6 +53,33 @@ export function Inicial({ apelido, cor }: { apelido: string; cor: string }) {
 }
 
 const CORES_PESSOA = [cores.fnMensagens, cores.fnVideo, cores.fnFotos, cores.fnLigar];
+/** Botão principal dos ajustes, com o erro e o aviso de quando muda. */
+export function BotaoMandar({ pode, aoTocar, erro }: { pode: boolean; aoTocar: () => void; erro: string | null }) {
+  return (
+    <View style={{ gap: espaco[2] }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !pode }}
+        disabled={!pode}
+        onPress={aoTocar}
+        style={{
+          minHeight: alvo.principal,
+          borderRadius: canto.lg,
+          backgroundColor: pode ? cores.fnLigar : cores.surfaceMuted,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Text style={[texto.secao, { color: pode ? cores.inkInverse : cores.inkMuted }]}>Mandar para o celular</Text>
+      </Pressable>
+      {erro ? <Text style={[texto.corpoForte, { color: cores.atencao }]}>{erro}</Text> : null}
+      <Text style={[texto.legenda, estilos.muted, { textAlign: 'center' }]}>
+        Muda na próxima vez que o celular estiver na internet.
+      </Text>
+    </View>
+  );
+}
+
 export const corDaPessoa = (i: number) => CORES_PESSOA[i % CORES_PESSOA.length];
 
 export const estilos = StyleSheet.create({
