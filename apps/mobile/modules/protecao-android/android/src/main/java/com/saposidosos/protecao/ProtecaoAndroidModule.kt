@@ -87,6 +87,18 @@ class ProtecaoAndroidModule : Module() {
 
     Function("cancelarAlerta") { AlertaNotificacao.cancelar(context) }
 
+    // Abre outro app pelo pacote (tela inicial dele). Devolve false se não estiver instalado.
+    Function("abrirApp") { pacote: String ->
+      val intent = context.packageManager.getLaunchIntentForPackage(pacote) ?: return@Function false
+      try {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+      } catch (e: Exception) {
+        Log.w(TAG, "Não foi possível abrir $pacote", e)
+        false
+      }
+    }
+
     // Traz a tela da ligação do Android para a frente. Sem READ_PHONE_STATE, só tira o app da frente.
     Function("mostrarTelaChamada") {
       val permitido = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) ==

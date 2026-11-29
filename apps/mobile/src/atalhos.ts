@@ -1,15 +1,16 @@
 import * as IntentLauncher from 'expo-intent-launcher';
 import { Linking } from 'react-native';
 
+import { abrirApp } from '../modules/protecao-android';
+
 export type AtalhoId = 'ligar' | 'whatsapp' | 'camera' | 'fotos';
 export type Atalho = { id: AtalhoId; rotulo: string; abrir(): Promise<void> };
 
 const PLAY_STORE_WHATSAPP = 'market://details?id=com.whatsapp';
 
+// Abre o WhatsApp pelo pacote: o link whatsapp://send sem número dá erro dentro do próprio WhatsApp.
 async function abrirWhatsapp() {
-  if (await Linking.canOpenURL('whatsapp://send')) {
-    await Linking.openURL('whatsapp://send');
-  } else {
+  if (!abrirApp('com.whatsapp')) {
     await Linking.openURL(PLAY_STORE_WHATSAPP);
   }
 }

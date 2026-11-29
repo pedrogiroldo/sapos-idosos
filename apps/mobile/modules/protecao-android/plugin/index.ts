@@ -39,18 +39,13 @@ export function aplicarManifesto(manifesto: Manifesto): Manifesto {
   });
   atividade['intent-filter'] = filtros;
 
-  // Sem isso, Linking.canOpenURL('whatsapp://send') sempre dá false no Android 11+.
-  type Consultas = { intent?: { data?: { $: { 'android:scheme': string } }[] }[] };
+  // Android 11+: sem declarar o pacote, getLaunchIntentForPackage('com.whatsapp') devolve null.
+  type Consultas = { package?: { $: { 'android:name': string } }[] };
   const raiz = manifesto.manifest as unknown as { queries?: Consultas[] };
   const consultas = raiz.queries ?? [{}];
-  const jaTem = consultas.some((q) =>
-    (q.intent ?? []).some((i) => (i.data ?? []).some((d) => d.$['android:scheme'] === 'whatsapp')),
-  );
+  const jaTem = consultas.some((q) => (q.package ?? []).some((p) => p.$['android:name'] === 'com.whatsapp'));
   if (!jaTem) {
-    consultas[0].intent = [
-      ...(consultas[0].intent ?? []),
-      { data: [{ $: { 'android:scheme': 'whatsapp' } }] },
-    ];
+    consultas[0].package = [...(consultas[0].package ?? []), { $: { 'android:name': 'com.whatsapp' } }];
   }
   raiz.queries = consultas;
 

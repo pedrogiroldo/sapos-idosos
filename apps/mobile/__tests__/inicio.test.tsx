@@ -28,6 +28,7 @@ jest.mock('../modules/protecao-android', () => ({
   podeAvisar: jest.fn(),
   abrirEscolhaTelaInicial: jest.fn(),
   pedirPapelTriagem: jest.fn(),
+  abrirApp: jest.fn(),
 }));
 
 const mock = (f: unknown) => f as jest.Mock;
@@ -174,15 +175,16 @@ describe('tela inicial', () => {
 describe('atalhos', () => {
   const abrirAtalho = (id: string) => atalhos.find((a) => a.id === id)!.abrir();
 
-  it('WhatsApp abre o app quando instalado', async () => {
-    jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
+  it('WhatsApp abre o app pelo pacote quando instalado', async () => {
+    mock(nativo.abrirApp).mockReturnValue(true);
     const abrir = jest.spyOn(Linking, 'openURL').mockResolvedValue();
     await abrirAtalho('whatsapp');
-    expect(abrir).toHaveBeenCalledWith('whatsapp://send');
+    expect(nativo.abrirApp).toHaveBeenCalledWith('com.whatsapp');
+    expect(abrir).not.toHaveBeenCalled();
   });
 
   it('WhatsApp abre a Play Store quando não instalado', async () => {
-    jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(false);
+    mock(nativo.abrirApp).mockReturnValue(false);
     const abrir = jest.spyOn(Linking, 'openURL').mockResolvedValue();
     await abrirAtalho('whatsapp');
     expect(abrir).toHaveBeenCalledWith('market://details?id=com.whatsapp');

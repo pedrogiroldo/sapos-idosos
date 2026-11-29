@@ -11,6 +11,7 @@ export const abrirEscolhaTelaInicial = (): void => Nativo.abrirEscolhaTelaInicia
 export const podeAvisar = (): boolean => Nativo.podeAvisar();
 export const podeUsarTelaCheia = (): boolean => Nativo.podeUsarTelaCheia();
 export const cancelarAlerta = (): void => Nativo.cancelarAlerta();
+export const abrirApp = (pacote: string): boolean => Nativo.abrirApp(pacote);
 export const mostrarTelaChamada = (): void => Nativo.mostrarTelaChamada();
 export const gravarBase = (numeros: NumeroGolpe[], versao: number): void =>
   Nativo.gravarBase(numeros, versao);

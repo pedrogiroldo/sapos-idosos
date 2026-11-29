@@ -10,6 +10,7 @@ declare class ProtecaoAndroidModule extends NativeModule<{}> {
   podeAvisar(): boolean;
   podeUsarTelaCheia(): boolean;
   cancelarAlerta(): void;
+  abrirApp(pacote: string): boolean;
   mostrarTelaChamada(): void;
   gravarBase(numeros: NumeroGolpe[], versao: number): void;
   adicionarNumeroTeste(numero: string, tipo: TipoGolpe): void;
