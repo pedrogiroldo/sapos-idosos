@@ -16,6 +16,8 @@ import { formatarTelefone } from '../../../src/textos';
 const MAX_CONTATOS = 5;
 const VAZIO = { nome: '', parentesco: '', telefone: '', cor: 'mensagens' as Funcao };
 
+const rotulo = [texto.corpoForte, { color: cores.ink, marginTop: espaco[1] }];
+
 const campo = (invalido: boolean) => [
   texto.corpo,
   {
@@ -126,9 +128,11 @@ export default function Contatos() {
           {novo ? (
             <View style={[estilos.cartao, { gap: espaco[2] }]}>
               <Text style={[texto.secao, estilos.ink]}>Novo contato</Text>
+              <Text style={rotulo}>Nome</Text>
               <TextInput
                 accessibilityLabel="Nome"
-                placeholder="Nome"
+                placeholder="Ex.: Ana"
+                placeholderTextColor={cores.inkMuted}
                 maxLength={30}
                 value={novo.nome}
                 onChangeText={(nome) => setNovo({ ...novo, nome })}
@@ -137,17 +141,21 @@ export default function Contatos() {
               {aviso === 'nome' ? (
                 <Text style={[texto.corpoForte, { color: cores.atencao }]}>Escreva o nome.</Text>
               ) : null}
+              <Text style={rotulo}>Parentesco (opcional)</Text>
               <TextInput
                 accessibilityLabel="Parentesco"
-                placeholder="Parentesco (ex.: Filha)"
+                placeholder="Ex.: Filha, Neto, Médica"
+                placeholderTextColor={cores.inkMuted}
                 maxLength={20}
                 value={novo.parentesco}
                 onChangeText={(parentesco) => setNovo({ ...novo, parentesco })}
                 style={campo(false)}
               />
+              <Text style={rotulo}>Telefone com DDD</Text>
               <TextInput
                 accessibilityLabel="Telefone"
-                placeholder="DDD + número"
+                placeholder="Ex.: 11 90000-0000"
+                placeholderTextColor={cores.inkMuted}
                 keyboardType="phone-pad"
                 value={novo.telefone}
                 onChangeText={(telefone) => setNovo({ ...novo, telefone })}
@@ -156,7 +164,7 @@ export default function Contatos() {
               {aviso === 'telefone' ? (
                 <Text style={[texto.corpoForte, { color: cores.atencao }]}>Telefone inválido. Use DDD + número.</Text>
               ) : null}
-              <Text style={[texto.legenda, estilos.muted]}>Cor</Text>
+              <Text style={rotulo}>Cor do botão na tela da pessoa</Text>
               <View style={{ flexDirection: 'row', gap: espaco[2] }}>
                 {ORDEM_FUNCOES.map((f) => (
                   <Pressable

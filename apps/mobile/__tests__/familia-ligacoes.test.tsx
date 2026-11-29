@@ -6,6 +6,7 @@ import Ligacoes from '../app/familia/[idosoId]/ligacoes';
 import { SemInternet } from '../src/api/cliente';
 import { detalhe, gravarConfig, lerConfig } from '../src/familia/api';
 import { normalizarNumero } from '../src/familia/edicao';
+import { cores } from '../src/temaFamilia';
 
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), canGoBack: jest.fn(() => true), replace: jest.fn() },
@@ -56,6 +57,11 @@ describe('normalizarNumero (mesmos casos do NumeroTest.kt)', () => {
 });
 
 describe('ajuste das ligações suspeitas', () => {
+  it('o exemplo do campo de número é legível', async () => {
+    await render(<Ligacoes />);
+    expect((await screen.findByLabelText('Número para barrar')).props.placeholderTextColor).toBe(cores.inkMuted);
+  });
+
   it('"Barrar sem tocar" manda bloquear e mantém o resto', async () => {
     await render(<Ligacoes />);
     await fireEvent.press(await screen.findByText('Barrar sem tocar'));

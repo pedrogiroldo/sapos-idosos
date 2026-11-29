@@ -94,6 +94,7 @@ export default function Ligacoes() {
               <TextInput
                 accessibilityLabel="Número para barrar"
                 placeholder="DDD + número"
+                placeholderTextColor={cores.inkMuted}
                 value={numero}
                 onChangeText={(t) => {
                   setNumero(t);

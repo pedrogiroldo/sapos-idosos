@@ -3,6 +3,7 @@ import type { ConfigIdoso, Contato, DetalheAcompanhado } from '@sapos/contratos'
 
 import Contatos from '../app/familia/[idosoId]/contatos';
 import { detalhe, gravarConfig, lerConfig } from '../src/familia/api';
+import { cores } from '../src/temaFamilia';
 
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), canGoBack: jest.fn(() => true), replace: jest.fn() },
@@ -76,6 +77,18 @@ describe('contatos da tela inicial', () => {
     await fireEvent.press(screen.getByText('Salvar contato'));
     expect(screen.getByText('5 de 5')).toBeTruthy();
     expect(screen.queryByText('Adicionar contato')).toBeNull();
+  });
+
+  it('cada campo tem rótulo visível e exemplo legível (o placeholder sozinho some no HyperOS)', async () => {
+    await render(<Contatos />);
+    await fireEvent.press(await screen.findByText('Adicionar contato'));
+    expect(screen.getByText('Nome')).toBeTruthy();
+    expect(screen.getByText('Parentesco (opcional)')).toBeTruthy();
+    expect(screen.getByText('Telefone com DDD')).toBeTruthy();
+    expect(screen.getByText('Cor do botão na tela da pessoa')).toBeTruthy();
+    for (const rotulo of ['Nome', 'Parentesco', 'Telefone']) {
+      expect(screen.getByLabelText(rotulo).props.placeholderTextColor).toBe(cores.inkMuted);
+    }
   });
 
   it('telefone "123" avisa e não salva', async () => {
