@@ -19,6 +19,10 @@ data class ConteudoNotificacao(
   val texto: String,
   val telaCheia: Boolean,
   val acoes: List<AcaoNotificacao>,
+  val canal: String = if (telaCheia) NotificacaoLigacao.CANAL else NotificacaoLigacao.CANAL_EM_CURSO,
+  val id: Int = if (telaCheia) NotificacaoLigacao.ID_TOQUE else NotificacaoLigacao.ID_EM_CURSO,
+  // Só a contínua alerta uma vez: a de toque precisa alertar (e abrir em tela cheia) a cada ligação.
+  val alertaUmaVez: Boolean = !telaCheia,
 )
 
 /** Dados da notificação de cada tela (puro, testável na JVM); `null` em `Fechar`. */
@@ -53,38 +57,42 @@ fun acoesPara(tela: Tela): List<String> = conteudoNotificacao(tela)?.acoes?.map 
 private fun quem(nome: String?, numero: String?): String = nome ?: numero ?: ""
 
 /**
- * Notificação da ligação: em "tocando" e "golpe", tela cheia com Atender/Recusar (reserva se a
- * activity não abrir); em "chamando" e "em ligação", contínua, levando de volta à tela.
+ * Notificações da ligação, em dois canais e dois IDs:
+ * - `ligacao` (alta): "tocando" e "golpe", tela cheia com Atender/Recusar (reserva se a activity não abrir);
+ * - `ligacao_em_curso` (baixa, silenciosa): "chamando" e "em ligação", contínua, levando de volta à tela.
+ * Assim a segunda ligação nunca vira só uma atualização silenciosa da contínua.
  */
 object NotificacaoLigacao {
   const val CANAL = "ligacao"
-  private const val ID_NOTIFICACAO = 4101
+  const val CANAL_EM_CURSO = "ligacao_em_curso"
+  const val ID_TOQUE = 4101
+  const val ID_EM_CURSO = 4102
   private const val TAG = "SaposLigacao"
 
   @SuppressLint("MissingPermission") // sem permissão o Android só não mostra; a activity abre direto
   fun mostrar(context: Context, tela: Tela) {
     try {
       val conteudo = conteudoNotificacao(tela) ?: return cancelar(context)
-      criarCanal(context)
+      criarCanais(context)
       val abrirTela = PendingIntent.getActivity(
         context,
         0,
         intentTela(context),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
-      val builder = NotificationCompat.Builder(context, CANAL)
+      val builder = NotificationCompat.Builder(context, conteudo.canal)
         .setSmallIcon(android.R.drawable.sym_action_call)
         .setContentTitle(conteudo.titulo)
         .setContentText(conteudo.texto)
         .setCategory(NotificationCompat.CATEGORY_CALL)
         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         .setOngoing(true)
-        .setOnlyAlertOnce(true)
+        .setOnlyAlertOnce(conteudo.alertaUmaVez)
         .setContentIntent(abrirTela)
       if (conteudo.telaCheia) {
         builder.setPriority(NotificationCompat.PRIORITY_MAX).setFullScreenIntent(abrirTela, true)
       } else {
-        builder.setPriority(NotificationCompat.PRIORITY_DEFAULT).setSilent(true)
+        builder.setPriority(NotificationCompat.PRIORITY_LOW).setSilent(true)
       }
       if (tela is Tela.EmLigacao && tela.inicioMs > 0) {
         builder.setWhen(tela.inicioMs).setShowWhen(true).setUsesChronometer(true)
@@ -92,7 +100,10 @@ object NotificacaoLigacao {
       conteudo.acoes.forEach { a ->
         builder.addAction(0, a.rotulo, AcoesLigacaoReceiver.pendente(context, a.acao))
       }
-      NotificationManagerCompat.from(context).notify(ID_NOTIFICACAO, builder.build())
+      val gerenciador = NotificationManagerCompat.from(context)
+      // Passou a tocar → em curso: a de toque sai. (Uma segunda ligação tocando não tira a contínua.)
+      if (!conteudo.telaCheia) gerenciador.cancel(ID_TOQUE)
+      gerenciador.notify(conteudo.id, builder.build())
     } catch (e: Exception) {
       Log.w(TAG, "Não foi possível mostrar a notificação da ligação", e)
     }
@@ -100,7 +111,9 @@ object NotificacaoLigacao {
 
   fun cancelar(context: Context) {
     try {
-      NotificationManagerCompat.from(context).cancel(ID_NOTIFICACAO)
+      val gerenciador = NotificationManagerCompat.from(context)
+      gerenciador.cancel(ID_TOQUE)
+      gerenciador.cancel(ID_EM_CURSO)
     } catch (e: Exception) {
       Log.w(TAG, "Não foi possível cancelar a notificação da ligação", e)
     }
@@ -110,11 +123,16 @@ object NotificacaoLigacao {
     Intent(context, ChamadaActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
   // Sem som nem vibração: quem toca é o Android (Telecom).
-  private fun criarCanal(context: Context) {
-    val canal = NotificationChannel(CANAL, "Ligações", NotificationManager.IMPORTANCE_HIGH)
-    canal.description = "Mostra a ligação que está tocando ou em andamento."
-    canal.setSound(null, null)
-    canal.enableVibration(false)
-    context.getSystemService(NotificationManager::class.java).createNotificationChannel(canal)
+  private fun criarCanais(context: Context) {
+    val toque = NotificationChannel(CANAL, "Ligações", NotificationManager.IMPORTANCE_HIGH)
+    toque.description = "Mostra a ligação que está tocando."
+    toque.setSound(null, null)
+    toque.enableVibration(false)
+    val emCurso = NotificationChannel(CANAL_EM_CURSO, "Ligação em andamento", NotificationManager.IMPORTANCE_LOW)
+    emCurso.description = "Leva de volta à ligação em andamento."
+    emCurso.setSound(null, null)
+    emCurso.enableVibration(false)
+    context.getSystemService(NotificationManager::class.java)
+      .createNotificationChannels(listOf(toque, emCurso))
   }
 }

@@ -14,7 +14,7 @@ class AcoesLigacaoReceiver : BroadcastReceiver() {
         ATENDER -> EstadoLigacao.atender()
         RECUSAR -> EstadoLigacao.recusar()
       }
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
       Log.w("SaposLigacao", "Falha na ação da notificação ${intent.action}", e)
     }
   }

@@ -17,7 +17,8 @@ import androidx.core.os.BundleCompat
  * Nenhuma exceção pode escapar daqui: o idoso precisa sempre conseguir atender e desligar.
  */
 class SaposInCallService : InCallService(), ControleLigacao {
-  private class Info(val numero: String?, val contato: Contato?) {
+  private class Info(val numero: String?) {
+    var contato: Contato? = null
     var decisao: Decisao? = null
     var avaliada = false
     var inicioMs: Long? = null
@@ -42,31 +43,34 @@ class SaposInCallService : InCallService(), ControleLigacao {
   override fun onDestroy() {
     seguro("onDestroy") {
       if (EstadoLigacao.controle === this) EstadoLigacao.controle = null
-      infos.keys.forEach { it.unregisterCallback(callback) }
+      infos.keys.forEach { c -> tentar("parar de acompanhar a ligação") { c.unregisterCallback(callback) } }
       infos.clear()
       foco = null
       EstadoLigacao.tela = Tela.Fechar
+      EstadoLigacao.rotaAudio = CallAudioState.ROUTE_EARPIECE
       NotificacaoLigacao.cancelar(this)
     }
     super.onDestroy()
   }
 
   override fun onCallAdded(call: Call) = seguro("onCallAdded") {
-    call.registerCallback(callback)
-    val numero = call.details?.handle?.schemeSpecificPart
-    val contato = try {
-      ContatosLocais.abrir(this).acharPorNumero(numero)
-    } catch (e: Exception) {
-      Log.w(TAG, "Não foi possível ler os contatos", e)
+    // Primeiro registra a ligação, sem contato: se a leitura abaixo falhar, ela continua aparecendo.
+    val numero = try {
+      call.details?.handle?.schemeSpecificPart
+    } catch (e: Throwable) {
+      Log.w(TAG, "Não foi possível ler o número", e)
       null
     }
-    infos[call] = Info(numero, contato)
+    val info = Info(numero)
+    infos[call] = info
+    tentar("acompanhar a ligação") { call.registerCallback(callback) }
+    tentar("ler os contatos") { info.contato = ContatosLocais.abrir(this).acharPorNumero(numero) }
     aoMudarEstado(call, estadoDe(call))
   }
 
   override fun onCallRemoved(call: Call) = seguro("onCallRemoved") {
-    call.unregisterCallback(callback)
     infos.remove(call)
+    tentar("parar de acompanhar a ligação") { call.unregisterCallback(callback) }
     retomarEspera()
     atualizar()
   }
@@ -174,32 +178,34 @@ class SaposInCallService : InCallService(), ControleLigacao {
   override fun atender() {
     val alvo = foco ?: return
     if (estadoCallDe(estadoDe(alvo)) != EstadoCall.TOCANDO) return
-    // A primeira ligação vai para a espera; se ainda estava chamando, é encerrada.
+    // Primeira ainda chamando é encerrada. A ativa vai para a espera pelo próprio Telecom ao atender:
+    // um hold() nosso antes do answer() só criaria uma corrida.
     infos.keys.filter { it !== alvo && !bloqueada(it) }.forEach { outra ->
       val estado = estadoCallDe(estadoDe(outra))
       if (estado == EstadoCall.ATIVA || estado == EstadoCall.DISCANDO) {
         when (SegundaLigacao.aoAtender(estado)) {
-          AcaoPrimeira.ESPERA -> tentar("pôr em espera") { outra.hold() }
+          AcaoPrimeira.ESPERA -> Unit
           AcaoPrimeira.ENCERRA -> tentar("encerrar a primeira") { outra.disconnect() }
         }
       }
     }
-    alvo.answer(VideoProfile.STATE_AUDIO_ONLY)
+    tentar("atender") { alvo.answer(VideoProfile.STATE_AUDIO_ONLY) }
   }
 
   override fun recusar() {
     val alvo = foco ?: return
     if (estadoCallDe(estadoDe(alvo)) != EstadoCall.TOCANDO) return
-    alvo.reject(false, null)
+    tentar("recusar") { alvo.reject(false, null) }
   }
 
   override fun desligar() {
-    foco?.disconnect()
+    val alvo = foco ?: return
+    tentar("desligar") { alvo.disconnect() }
   }
 
   @Suppress("DEPRECATION") // setAudioRoute/callAudioState seguem funcionando; CallEndpoint é só Android 14+
-  override fun alternarVivaVoz() {
-    val audio = callAudioState ?: return
+  override fun alternarVivaVoz() = tentar("trocar o viva-voz") {
+    val audio = callAudioState ?: return@tentar
     setAudioRoute(proximaRota(audio.route, audio.supportedRouteMask))
   }
 
@@ -212,7 +218,7 @@ class SaposInCallService : InCallService(), ControleLigacao {
   private fun tentar(oQue: String, bloco: () -> Unit) {
     try {
       bloco()
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
       Log.w(TAG, "Não foi possível $oQue", e)
     }
   }

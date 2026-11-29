@@ -20,11 +20,13 @@ class EstadoLigacaoTest {
   private val tocando = Tela.Tocando("Ana", null, "+5511987654321")
   private val emLigacao = Tela.EmLigacao("Ana", null, "+5511987654321", 0L, null)
   private lateinit var controle: ControleFalso
+  private var relogio = 10_000L
 
   @Before fun limpar() {
     EstadoLigacao.reiniciar()
     controle = ControleFalso()
     EstadoLigacao.controle = controle
+    EstadoLigacao.agora = { relogio }
   }
 
   @Test fun comecaFechada() {
@@ -64,29 +66,39 @@ class EstadoLigacaoTest {
     assertEquals(1, avisos)
   }
 
-  @Test fun atenderDuasVezesNoMesmoEstadoAgeUmaVez() {
+  @Test fun toqueDuploEm300msAgeUmaVez() {
     EstadoLigacao.tela = tocando
     EstadoLigacao.atender()
+    relogio += 300
     EstadoLigacao.atender()
     assertEquals(listOf("atender"), controle.feitas)
   }
 
-  @Test fun depoisQueATelaMudaPodeAgirDeNovo() {
-    EstadoLigacao.tela = tocando
-    EstadoLigacao.recusar()
-    EstadoLigacao.tela = emLigacao
-    EstadoLigacao.desligar()
-    EstadoLigacao.desligar()
-    assertEquals(listOf("recusar", "desligar"), controle.feitas)
-  }
-
-  @Test fun vivaVozLiberaDeNovoQuandoARotaMuda() {
+  @Test fun mesmaAcao1600msDepoisAgeDeNovoMesmoSemMudarATela() {
     EstadoLigacao.tela = emLigacao
     EstadoLigacao.alternarVivaVoz()
-    EstadoLigacao.alternarVivaVoz()
-    EstadoLigacao.rotaAudio = 8
+    relogio += 1600
     EstadoLigacao.alternarVivaVoz()
     assertEquals(listOf("vivaVoz", "vivaVoz"), controle.feitas)
+  }
+
+  @Test fun acoesDiferentesNaoSeBloqueiam() {
+    EstadoLigacao.tela = emLigacao
+    EstadoLigacao.alternarVivaVoz()
+    EstadoLigacao.desligar()
+    assertEquals(listOf("vivaVoz", "desligar"), controle.feitas)
+  }
+
+  @Test fun fecharVoltaARotaParaOFone() {
+    EstadoLigacao.tela = emLigacao
+    EstadoLigacao.rotaAudio = 8
+    EstadoLigacao.tela = Tela.Fechar
+    assertEquals(1, EstadoLigacao.rotaAudio)
+  }
+
+  @Test fun comecaNoFone() {
+    EstadoLigacao.reiniciar()
+    assertEquals(1, EstadoLigacao.rotaAudio)
   }
 
   @Test fun acaoSemServicoNaoLanca() {
@@ -104,5 +116,16 @@ class EstadoLigacaoTest {
     EstadoLigacao.atender()
     EstadoLigacao.atender()
     assertEquals(listOf("atender", "atender"), controle.feitas)
+  }
+
+  @Test fun erroQueNaoEExceptionTambemNaoEscapa() {
+    EstadoLigacao.controle = object : ControleLigacao {
+      override fun atender() = throw NotImplementedError("quebrou")
+      override fun recusar() = Unit
+      override fun desligar() = Unit
+      override fun alternarVivaVoz() = Unit
+    }
+    EstadoLigacao.tela = tocando
+    EstadoLigacao.atender()
   }
 }

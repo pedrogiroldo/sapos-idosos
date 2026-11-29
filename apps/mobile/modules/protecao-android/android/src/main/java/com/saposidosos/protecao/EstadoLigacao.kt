@@ -16,24 +16,30 @@ interface ControleLigacao {
  * Usado sempre na thread principal (callbacks do Telecom, da activity e do receiver).
  */
 object EstadoLigacao {
-  private const val VIVA_VOZ = "vivaVoz"
+  /** Toque repetido da mesma ação dentro desta janela é ignorado. */
+  const val JANELA_MS = 1500L
+
+  // Mesmo valor de CallAudioState.ROUTE_EARPIECE (fone do ouvido), a rota sem ligação.
+  private const val ROTA_FONE = 1
 
   var tela: Tela = Tela.Fechar
     set(valor) {
       if (valor == field) return
       field = valor
-      feitas.clear()
+      if (valor == Tela.Fechar) rotaAudio = ROTA_FONE
       avisar()
     }
 
-  /** `CallAudioState.ROUTE_*` atual; 0 enquanto o Android não informou. */
-  var rotaAudio: Int = 0
+  /** `CallAudioState.ROUTE_*` atual; volta ao fone do ouvido quando a ligação fecha. */
+  var rotaAudio: Int = ROTA_FONE
     set(valor) {
       if (valor == field) return
       field = valor
-      feitas.remove(VIVA_VOZ)
       avisar()
     }
+
+  /** Relógio monotônico em ms (injetável nos testes). */
+  var agora: () -> Long = { System.nanoTime() / 1_000_000 }
 
   /** O serviço se registra aqui enquanto está vivo. */
   @Volatile var controle: ControleLigacao? = null
@@ -43,8 +49,9 @@ object EstadoLigacao {
 
   private val ouvintes = CopyOnWriteArrayList<() -> Unit>()
 
-  // Ações já pedidas no estado atual: toque duplo (ou tela + notificação) age uma vez só.
-  private val feitas = mutableSetOf<String>()
+  // Quando cada ação rodou pela última vez: toque duplo (ou tela + notificação) age uma vez só, mas uma
+  // falha silenciosa do Android não deixa o botão morto — passada a janela, ele volta a funcionar.
+  private val ultimaVez = mutableMapOf<String, Long>()
 
   /** Devolve a função que cancela a observação. */
   fun observar(ouvinte: () -> Unit): () -> Unit {
@@ -55,29 +62,33 @@ object EstadoLigacao {
   fun atender() = umaVez("atender") { it.atender() }
   fun recusar() = umaVez("recusar") { it.recusar() }
   fun desligar() = umaVez("desligar") { it.desligar() }
-  fun alternarVivaVoz() = umaVez(VIVA_VOZ) { it.alternarVivaVoz() }
+  fun alternarVivaVoz() = umaVez("vivaVoz") { it.alternarVivaVoz() }
 
   /** Volta ao estado inicial (testes). */
   fun reiniciar() {
     ouvintes.clear()
-    feitas.clear()
+    ultimaVez.clear()
     controle = null
     aoErro = { _, _ -> }
+    agora = { System.nanoTime() / 1_000_000 }
     tela = Tela.Fechar
-    rotaAudio = 0
+    rotaAudio = ROTA_FONE
   }
 
   private fun umaVez(acao: String, bloco: (ControleLigacao) -> Unit) {
     try {
       val c = controle ?: return // sem serviço, não marca: a próxima tentativa pode agir
-      if (!feitas.add(acao)) return
+      val instante = agora()
+      val anterior = ultimaVez[acao]
+      if (anterior != null && instante - anterior < JANELA_MS) return
+      ultimaVez[acao] = instante
       try {
         bloco(c)
-      } catch (e: Exception) {
-        feitas.remove(acao) // falhou: deixa tentar de novo
+      } catch (e: Throwable) {
+        ultimaVez.remove(acao) // falhou: deixa tentar de novo
         aoErro("Falha ao $acao", e)
       }
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
       aoErro("Falha ao pedir $acao", e)
     }
   }
@@ -86,7 +97,7 @@ object EstadoLigacao {
     for (ouvinte in ouvintes) {
       try {
         ouvinte()
-      } catch (e: Exception) {
+      } catch (e: Throwable) {
         aoErro("Ouvinte da ligação falhou", e)
       }
     }

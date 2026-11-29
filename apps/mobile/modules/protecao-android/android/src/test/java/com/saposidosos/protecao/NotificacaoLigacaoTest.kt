@@ -50,4 +50,24 @@ class NotificacaoLigacaoTest {
     assertEquals("+5511987654321", conteudoNotificacao(chamando)!!.texto)
     assertEquals("Em ligação com", conteudoNotificacao(emLigacao)!!.titulo)
   }
+
+  @Test fun toqueUsaOCanalLigacaoSemAlertarSoUmaVez() {
+    for (tela in listOf(tocando, golpe)) {
+      val c = conteudoNotificacao(tela)!!
+      assertEquals(NotificacaoLigacao.CANAL, c.canal)
+      assertEquals("ligacao", c.canal)
+      assertFalse(c.alertaUmaVez)
+    }
+  }
+
+  @Test fun emCursoUsaOutroCanalEAlertaUmaVez() {
+    for (tela in listOf(chamando, emLigacao)) {
+      val c = conteudoNotificacao(tela)!!
+      assertEquals("ligacao_em_curso", c.canal)
+      assertTrue(c.alertaUmaVez)
+    }
+  }
+
+  @Test fun toqueEEmCursoTemIdsDiferentes() =
+    assertTrue(conteudoNotificacao(tocando)!!.id != conteudoNotificacao(emLigacao)!!.id)
 }
