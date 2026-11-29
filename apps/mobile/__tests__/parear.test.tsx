@@ -1,12 +1,14 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { BackHandler } from 'react-native';
 
 import Parear from '../app/parear';
 import { regra } from '../modules/protecao-android';
 import { api, SemInternet } from '../src/api/cliente';
 import { marcarPareado } from '../src/modo';
 
-jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
+let mockParams: Record<string, string> = {};
+jest.mock('expo-router', () => ({ router: { replace: jest.fn() }, useLocalSearchParams: () => mockParams }));
 jest.mock('../modules/protecao-android', () => ({ regra: jest.fn(() => 'bloquear') }));
 jest.mock('../src/modo', () => ({ marcarPareado: jest.fn(async () => undefined) }));
 jest.mock('../src/api/cliente', () => {
@@ -20,6 +22,7 @@ const daqui = (min: number) => new Date(Date.now() + min * 60_000).toISOString()
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockParams = {};
   jest.useFakeTimers({ advanceTimers: true });
 });
 afterEach(() => jest.useRealTimers());
@@ -78,6 +81,33 @@ describe('código no celular do idoso', () => {
       await jest.advanceTimersByTimeAsync(10 * 60_000);
     });
     expect(await screen.findByText('222 222')).toBeTruthy();
+  });
+
+  it('na primeira vez (veio da escolha do modo), dá para voltar e escolher de novo', async () => {
+    mockParams = { primeira: '1' };
+    apiResponde({ pareado: false, totalResponsaveis: 0 });
+    await render(<Parear />);
+    await screen.findByText('482 915');
+    await fireEvent.press(screen.getByText('Voltar'));
+    expect(router.replace).toHaveBeenCalledWith('/modo');
+  });
+
+  it('o botão voltar do Android também volta à escolha do modo na primeira vez', async () => {
+    mockParams = { primeira: '1' };
+    const assinar = jest.spyOn(BackHandler, 'addEventListener');
+    apiResponde({ pareado: false, totalResponsaveis: 0 });
+    await render(<Parear />);
+    await screen.findByText('482 915');
+    const aoVoltar = assinar.mock.calls.at(-1)?.[1] as () => boolean;
+    expect(aoVoltar()).toBe(true);
+    expect(router.replace).toHaveBeenCalledWith('/modo');
+  });
+
+  it('aberto pela demonstração (não é a primeira vez), não mostra o "Voltar" para a escolha do modo', async () => {
+    apiResponde({ pareado: false, totalResponsaveis: 0 });
+    await render(<Parear />);
+    await screen.findByText('482 915');
+    expect(screen.queryByText('Voltar')).toBeNull();
   });
 
   it('sem internet, avisa e deixa fazer depois', async () => {

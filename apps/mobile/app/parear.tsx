@@ -1,7 +1,8 @@
 // Celular do idoso: mostra o código para a família digitar (mockup ParearIdoso.dc.html).
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ChevronLeft } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { regra } from '../modules/protecao-android';
 import { api, SemInternet } from '../src/api/cliente';
@@ -28,6 +29,17 @@ const emGrupos = (codigo: string) => `${codigo.slice(0, 3)} ${codigo.slice(3)}`;
 export default function Parear() {
   const [estado, setEstado] = useState<Estado>({ tipo: 'carregando' });
   const montado = useRef(true);
+  // Na primeira vez (veio da escolha do modo), dá para voltar e escolher de novo. Depois, a tela
+  // inicial do idoso não tem saída à vista (segurar o relógio abre a demonstração).
+  const primeira = useLocalSearchParams<{ primeira?: string }>().primeira === '1';
+  useEffect(() => {
+    if (!primeira) return;
+    const assinatura = BackHandler.addEventListener('hardwareBackPress', () => {
+      router.replace('/modo');
+      return true;
+    });
+    return () => assinatura.remove();
+  }, [primeira]);
 
   const pedirCodigo = useCallback(async () => {
     try {
@@ -84,6 +96,12 @@ export default function Parear() {
 
   return (
     <View style={styles.tela}>
+      {primeira ? (
+        <Pressable accessibilityRole="button" onPress={() => router.replace('/modo')} style={styles.voltar}>
+          <ChevronLeft size={28} color={cores.ink} strokeWidth={2.4} />
+          <Text style={[textoIdoso.acao, styles.ink]}>Voltar</Text>
+        </Pressable>
+      ) : null}
       <Text style={[textoIdoso.titulo, styles.ink]}>Mostre este número para quem cuida de você</Text>
       {estado.tipo === 'falhou' ? (
         <Text style={[textoIdoso.corpo, styles.ink]}>
@@ -131,6 +149,7 @@ const styles = StyleSheet.create({
     gap: espaco[2],
   },
   numero: { letterSpacing: 6 },
+  voltar: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: alvo.idoso, alignSelf: 'flex-start' },
   depois: {
     marginTop: 'auto',
     minHeight: alvo.idoso,
