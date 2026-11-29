@@ -2,6 +2,8 @@ package com.saposidosos.protecao
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BaseLocalTest {
@@ -62,5 +64,30 @@ class BaseLocalTest {
       mapOf("+5511900000001" to "falso_banco", "+551133334444" to "pix_urgente"),
       base.numeros(),
     )
+  }
+
+  @Test fun camposDaAssistenteTemPadroes() {
+    val base = BaseLocal(FakePrefs(), embutida)
+    assertFalse(base.assistenteLigada)
+    assertFalse(base.contaDeTeste)
+    assertNull(base.numeroAssistente)
+    assertNull(base.urlApi)
+    assertNull(base.tokenApi)
+  }
+
+  @Test fun camposDaAssistentePersistem() {
+    val prefs = FakePrefs()
+    val base = BaseLocal(prefs, embutida)
+    base.assistenteLigada = true
+    base.contaDeTeste = true
+    base.numeroAssistente = "+5511900000099"
+    base.urlApi = "https://api.exemplo.test"
+    base.tokenApi = "token-sintetico"
+    val outra = BaseLocal(prefs, embutida)
+    assertTrue(outra.assistenteLigada)
+    assertTrue(outra.contaDeTeste)
+    assertEquals("+5511900000099", outra.numeroAssistente)
+    assertEquals("https://api.exemplo.test", outra.urlApi)
+    assertEquals("token-sintetico", outra.tokenApi)
   }
 }

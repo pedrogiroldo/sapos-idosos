@@ -14,4 +14,7 @@ class NumeroTest {
   @Test fun nulo() = assertNull(Numero.normalizar(null))
   @Test fun vazio() = assertNull(Numero.normalizar(""))
   @Test fun curtoDemais() = assertNull(Numero.normalizar("12345"))
+
+  @Test fun numeroInternacionalForaDoBrasilNaoNormaliza() =
+    assertNull(Numero.normalizar("+14155550100"))
 }

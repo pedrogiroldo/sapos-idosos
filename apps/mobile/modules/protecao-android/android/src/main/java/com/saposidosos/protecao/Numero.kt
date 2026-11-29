@@ -4,6 +4,9 @@ object Numero {
   /** Devolve o número em E.164 (`+55...`) ou `null` se não parecer um número brasileiro. */
   fun normalizar(bruto: String?): String? {
     if (bruto == null) return null
+    // Com "+", só vale o código do Brasil; "+1415..." não pode virar um número brasileiro.
+    val internacional = bruto.trimStart().startsWith("+")
+    if (internacional && !bruto.filter { it.isDigit() }.startsWith("55")) return null
     var d = bruto.filter { it.isDigit() }
     if (d.startsWith("0")) {
       d = when (d.length) {

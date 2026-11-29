@@ -37,6 +37,37 @@ class BaseLocal(
       prefs.edit().putString(CHAVE_REGRA, valor.name).commit()
     }
 
+  var assistenteLigada: Boolean
+    get() = prefs.getBoolean(CHAVE_ASSISTENTE_LIGADA, false)
+    set(valor) {
+      prefs.edit().putBoolean(CHAVE_ASSISTENTE_LIGADA, valor).commit()
+    }
+
+  /** Número (E.164) de onde a assistente liga de volta; essas ligações sempre passam em silêncio. */
+  var numeroAssistente: String?
+    get() = prefs.getString(CHAVE_NUMERO_ASSISTENTE, null)
+    set(valor) {
+      prefs.edit().putString(CHAVE_NUMERO_ASSISTENTE, valor).commit()
+    }
+
+  var contaDeTeste: Boolean
+    get() = prefs.getBoolean(CHAVE_CONTA_DE_TESTE, false)
+    set(valor) {
+      prefs.edit().putBoolean(CHAVE_CONTA_DE_TESTE, valor).commit()
+    }
+
+  var urlApi: String?
+    get() = prefs.getString(CHAVE_URL_API, null)
+    set(valor) {
+      prefs.edit().putString(CHAVE_URL_API, valor).commit()
+    }
+
+  var tokenApi: String?
+    get() = prefs.getString(CHAVE_TOKEN_API, null)
+    set(valor) {
+      prefs.edit().putString(CHAVE_TOKEN_API, valor).commit()
+    }
+
   private fun normalizarChaves(numeros: Map<String, String>): Map<String, String> =
     numeros.entries
       .mapNotNull { (numero, tipo) -> Numero.normalizar(numero)?.let { it to tipo } }
@@ -58,6 +89,11 @@ class BaseLocal(
     private const val CHAVE_TESTE = "teste"
     private const val CHAVE_VERSAO = "versao"
     private const val CHAVE_REGRA = "regra"
+    private const val CHAVE_ASSISTENTE_LIGADA = "assistente_ligada"
+    private const val CHAVE_NUMERO_ASSISTENTE = "numero_assistente"
+    private const val CHAVE_CONTA_DE_TESTE = "conta_de_teste"
+    private const val CHAVE_URL_API = "url_api"
+    private const val CHAVE_TOKEN_API = "token_api"
 
     fun abrir(context: Context, embutida: Map<String, String>) =
       BaseLocal(context.getSharedPreferences(ARQUIVO, Context.MODE_PRIVATE), embutida)
