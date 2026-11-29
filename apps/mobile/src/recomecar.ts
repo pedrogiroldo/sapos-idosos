@@ -12,7 +12,27 @@ const ROTA = {
   'parear-idoso': { name: 'parear', params: { primeira: '1' } },
 } as const;
 
+type Estado = { key: string; index: number; routeNames?: string[]; routes: { state?: Estado }[] };
+
+/** A pilha que tem as telas do app. A raiz do expo-router só conhece __root; o app fica dentro. */
+function pilhaDoApp(estado: Estado | undefined): Estado | undefined {
+  for (let atual = estado; atual; atual = atual.routes[atual.index]?.state) {
+    if (atual.routeNames?.includes('modo')) return atual;
+  }
+  return undefined;
+}
+
 export function useRecomecar(): (destino: Recomeco) => void {
   const navegacao = useNavigationContainerRef();
-  return (destino) => navegacao.reset({ index: 0, routes: [ROTA[destino]] } as never);
+  return (destino) => {
+    const pilha = pilhaDoApp(navegacao.getRootState() as unknown as Estado);
+    if (!pilha) return;
+    // O expo-router 58 ignora RESET parcial: vai o estado completo da pilha (key, routeNames,
+    // routeKeySeq, stale: false), endereçado a ela. As rotas sem key ganham uma ao aplicar.
+    navegacao.dispatch({
+      type: 'RESET',
+      payload: { ...pilha, stale: false, index: 0, routes: [ROTA[destino]] },
+      target: pilha.key,
+    } as never);
+  };
 }
