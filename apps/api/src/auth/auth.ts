@@ -15,6 +15,10 @@ export function criarAuth(prisma: PrismaService) {
     basePath: '/api/auth',
     database: prismaAdapter(prisma, { provider: 'postgresql' }),
     plugins: [anonymous(), bearer()],
+    // A sessão é a identidade do celular: se vencer, o app entra de novo como outro usuário e
+    // perde os pareamentos. Por isso dura o máximo que o Better Auth aceita (400 dias, limite
+    // do cookie) e se renova a cada dia de uso: só vence após mais de um ano sem abrir o app.
+    session: { expiresIn: 400 * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
     // Liga a checagem de origem também nos testes (o Better Auth a desliga com NODE_ENV=test),
     // para os testes verem o mesmo que a produção.
     advanced: { disableOriginCheck: false },

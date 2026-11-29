@@ -80,6 +80,17 @@ describe('pareamento (e2e)', () => {
     expect((await prisma.configuracao.findUniqueOrThrow({ where: { idosoId: idoso.id } })).versao).toBe(5);
   });
 
+  it('idoso já pareado pedindo código para outra pessoa: "pareado" só depois de usarem este código', async () => {
+    await aceitar((await pedirCodigo()).codigo).expect(201);
+    const { codigo } = await pedirCodigo();
+    const antes = await http().get('/pareamentos/atual').set(comToken(idoso.token)).expect(200);
+    expect(antes.body).toEqual({ pareado: false, totalResponsaveis: 1 });
+    const outro = await novoDispositivo(app, 'responsavel');
+    await aceitar(codigo, 'Vó', outro.token).expect(201);
+    const depois = await http().get('/pareamentos/atual').set(comToken(idoso.token)).expect(200);
+    expect(depois.body).toEqual({ pareado: true, totalResponsaveis: 2 });
+  });
+
   it('código inexistente', async () => {
     const r = await aceitar('000000').expect(400);
     expect(r.body).toEqual({ mensagem: ERRADO });

@@ -72,6 +72,16 @@ describe('POST /sincronizar (e2e)', () => {
     expect(igual.body.config).toBeNull();
   });
 
+  it('celular com versão maior que a do servidor (banco refeito) recebe a do servidor', async () => {
+    await request(app.getHttpServer())
+      .post('/pareamentos')
+      .set('Authorization', `Bearer ${idoso.token}`)
+      .send({ regra: 'bloquear' })
+      .expect(201);
+    const r = await sincronizar(corpo({ versaoConfig: 5 })).expect(200);
+    expect(r.body.config).toMatchObject({ versao: 1, regraLigacoes: 'bloquear' });
+  });
+
   it('sem configuração ainda, config é null', async () => {
     expect((await sincronizar(corpo()).expect(200)).body).toEqual({ eventosRecebidos: [], config: null });
   });

@@ -39,7 +39,8 @@ export class SincronizacaoService {
       const idsNovos = new Set(criados.map((c) => c.id));
       const guardada = await tx.configuracao.findUnique({ where: { idosoId } });
       const config: ConfigIdoso | null =
-        guardada && guardada.versao > corpo.versaoConfig
+        // Diferente, não só maior: se o banco foi refeito, o celular pode ter uma versão maior que a do servidor.
+        guardada && guardada.versao !== corpo.versaoConfig
           ? { ...(guardada.dados as ConfigEntrada), versao: guardada.versao }
           : null;
       return { novos: corpo.eventos.filter((e) => idsNovos.has(e.id)), config };

@@ -4,7 +4,9 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 
 import { AppModule } from '../src/app.module.js';
+import { type Auth, BETTER_AUTH } from '../src/auth/auth.js';
 import { DispositivoAtual, Papel, type DispositivoDaSessao } from '../src/auth/sessao.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
 import { limparModoResponsavel, novaSessao, novoDispositivo } from './ajuda.js';
 
 // Rota só de teste para o @Papel, até o pareamento (Task 8) existir.
@@ -50,6 +52,19 @@ describe('sessões e dispositivos (e2e)', () => {
 
   it('entrar com cabeçalhos Sec-Fetch (fetch do Node) funciona', async () => {
     await http().post('/api/auth/sign-in/anonymous').set('Sec-Fetch-Mode', 'cors').send({}).expect(200);
+  });
+
+  it('a sessão dura mais de um ano: quem fica dias sem abrir o app não perde o pareamento', async () => {
+    await novaSessao(app);
+    const sessao = await app.get(PrismaService).session.findFirstOrThrow();
+    const anos = (sessao.expiresAt.getTime() - Date.now()) / (365 * 24 * 3_600_000);
+    expect(anos).toBeGreaterThan(1);
+  });
+
+  it('falha ao conferir a sessão dá 500, não 401 (401 faria o app trocar de identidade)', async () => {
+    const { token } = await novoDispositivo(app, 'idoso');
+    vi.spyOn(app.get<Auth>(BETTER_AUTH).api, 'getSession').mockRejectedValueOnce(new Error('banco fora do ar'));
+    await http().get('/teste-papel').set('Authorization', `Bearer ${token}`).expect(500);
   });
 
   it('sem token dá 401', async () => {

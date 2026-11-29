@@ -34,10 +34,16 @@ export class PareamentosService {
     });
   }
 
-  /** Só diz se pareou: o apelido é do responsável e o idoso não o vê. */
+  /**
+   * `pareado`: o último código pedido já foi usado (não "tem alguém"), para a tela do código
+   * esperar o novo familiar mesmo quando outro já acompanha. Sem apelido: ele é do responsável.
+   */
   async atual(idosoId: string): Promise<{ pareado: boolean; totalResponsaveis: number }> {
-    const totalResponsaveis = await this.prisma.acompanhamento.count({ where: { idosoId } });
-    return { pareado: totalResponsaveis > 0, totalResponsaveis };
+    const [ultimo, totalResponsaveis] = await Promise.all([
+      this.prisma.pareamento.findFirst({ where: { idosoId }, orderBy: { criadoEm: 'desc' } }),
+      this.prisma.acompanhamento.count({ where: { idosoId } }),
+    ]);
+    return { pareado: !!ultimo?.usadoEm, totalResponsaveis };
   }
 
   async aceitar(responsavelId: string, codigo: string, apelido: string): Promise<{ idosoId: string }> {

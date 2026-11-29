@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { esquemaRegra } from '@sapos/contratos';
 import { z } from 'zod';
 
@@ -28,6 +29,9 @@ export class PareamentosController {
   }
 
   @Post(':codigo/aceitar')
+  // São só 1 milhão de códigos: limita as tentativas por IP para ninguém adivinhar um.
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Papel('responsavel')
   aceitar(@DispositivoAtual() responsavel: DispositivoDaSessao, @Param('codigo') codigo: string, @Body() corpo: unknown) {
     const lido = corpoAceitar.safeParse(corpo);
