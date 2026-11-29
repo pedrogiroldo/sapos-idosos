@@ -156,6 +156,15 @@ describe('plugin protecao-android', () => {
       );
     });
 
+    it('registra o AcoesLigacaoReceiver sem exportar, para os botões da notificação', () => {
+      const rec = ((app() as { receiver?: any[] }).receiver ?? []).filter(
+        (r) => r.$['android:name'] === 'com.saposidosos.protecao.AcoesLigacaoReceiver',
+      );
+      expect(rec).toHaveLength(1);
+      expect(rec[0].$['android:exported']).toBe('false');
+      expect(rec[0]['intent-filter']).toBeUndefined();
+    });
+
     it('põe os filtros DIAL na MainActivity e pede WAKE_LOCK', () => {
       const manifesto = aplicarManifesto(manifestoMinimo());
       const filtros = manifesto.manifest.application![0].activity![0]['intent-filter'] ?? [];
@@ -177,6 +186,7 @@ describe('plugin protecao-android', () => {
       expect(cont(a.service, 'com.saposidosos.protecao.SaposInCallService')).toBe(1);
       expect(cont(a.activity, 'com.saposidosos.protecao.ChamadaActivity')).toBe(1);
       expect(cont((a as any).receiver, 'com.saposidosos.protecao.PerdidasReceiver')).toBe(1);
+      expect(cont((a as any).receiver, 'com.saposidosos.protecao.AcoesLigacaoReceiver')).toBe(1);
       const dial = (a.activity![0]['intent-filter'] ?? []).filter((f) =>
         nomes(f.action).includes('android.intent.action.DIAL'),
       );

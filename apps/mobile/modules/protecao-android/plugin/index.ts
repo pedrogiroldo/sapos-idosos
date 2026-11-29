@@ -8,6 +8,7 @@ const SERVICO_TRIAGEM = 'com.saposidosos.protecao.TriagemService';
 const SERVICO_CHAMADA = 'com.saposidosos.protecao.SaposInCallService';
 const ATIVIDADE_CHAMADA = 'com.saposidosos.protecao.ChamadaActivity';
 const RECEIVER_PERDIDAS = 'com.saposidosos.protecao.PerdidasReceiver';
+const RECEIVER_ACOES = 'com.saposidosos.protecao.AcoesLigacaoReceiver';
 
 const PERMISSOES = [
   'android.permission.READ_PHONE_STATE',
@@ -74,11 +75,15 @@ export function aplicarManifesto(manifesto: Manifesto): Manifesto {
   };
   const dono = app as unknown as { receiver?: Receiver[] };
   dono.receiver = [
-    ...(dono.receiver ?? []).filter((r) => r.$['android:name'] !== RECEIVER_PERDIDAS),
+    ...(dono.receiver ?? []).filter(
+      (r) => r.$['android:name'] !== RECEIVER_PERDIDAS && r.$['android:name'] !== RECEIVER_ACOES,
+    ),
     {
       $: { 'android:name': RECEIVER_PERDIDAS, 'android:exported': 'true' },
       'intent-filter': [{ action: [nome('android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION')] }],
     },
+    // Botões Atender/Recusar da notificação: intent explícito, só o próprio app chama.
+    { $: { 'android:name': RECEIVER_ACOES, 'android:exported': 'false' } },
   ];
 
   const atividade = AndroidConfig.Manifest.getMainActivityOrThrow(manifesto);

@@ -20,4 +20,12 @@ class PodeAvisarTest {
 
   @Test fun canalDesligadoNaoAvisa() =
     assertFalse(podeAvisarCom(true, true, NotificationManager.IMPORTANCE_NONE))
+
+  @Test fun canalDeLigacaoDesligadoNaoAvisa() =
+    assertFalse(podeAvisarCom(true, true, NotificationManager.IMPORTANCE_HIGH, NotificationManager.IMPORTANCE_NONE))
+
+  @Test fun canalDeLigacaoAltoOuAindaNaoCriadoAvisa() {
+    assertTrue(podeAvisarCom(true, true, null, NotificationManager.IMPORTANCE_HIGH))
+    assertTrue(podeAvisarCom(true, true, null, null))
+  }
 }
