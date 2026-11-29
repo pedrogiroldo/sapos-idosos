@@ -163,6 +163,12 @@ Isso substitui a ideia de ler as notificações, que o João descartou. A lista 
 - **Abrir um app pausado:** o serviço manda para a tela inicial (`GLOBAL_ACTION_HOME`). Se o App família não for a tela inicial padrão, abre `saposidosos://inicio`.
 - **A tela inicial relê o bloqueio** ao voltar o foco e quando o app volta ao primeiro plano.
 
+### 3c-bis. Carência depois de liberar (pedido do João)
+
+- **O que grava:** `bloquear` grava o hash da conversa que causou o bloqueio. `liberar` grava essa conversa e a hora.
+- **Os 5 minutos seguintes (`CARENCIA_MS`):** um golpe das regras **na mesma conversa** não bloqueia. Em outra conversa, bloqueia normalmente.
+- **A notificação continua valendo**, com a regra dela de 1 por conversa a cada 10 min.
+
 ### 3d. TOTP (Kotlin, `Totp.kt`)
 
 - **Padrão:** RFC 6238, com HMAC-SHA1, 6 dígitos e período de 30 s. Aceita ±2 períodos (1 minuto) de diferença de relógio.

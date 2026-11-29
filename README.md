@@ -70,7 +70,8 @@ pnpm --filter api test && pnpm --filter api test:e2e   # e2e precisa do Postgres
 7. **Liberação pelo responsável:**
    - o código de 6 dígitos do **Google Authenticator** muda a cada 30 s (TOTP, RFC 6238) e é conferido no celular, sem internet;
    - anotar o código não adianta, e o idoso não tem como passá-lo ao golpista;
-   - 5 erros travam por 5 minutos.
+   - 5 erros travam por 5 minutos;
+   - depois de liberar, a conversa que causou o bloqueio fica **5 minutos sem bloquear de novo** (o aviso continua), para o idoso poder abrir e conferir com a família.
 
 ### Como ligar
 

@@ -80,4 +80,33 @@ class BloqueioTest {
     segredo = null
     assertFalse(novo().bloqueado())
   }
+
+  // Depois de liberar, a conversa que causou o bloqueio tem 5 min de carência: o responsável
+  // acabou de conferir, e o idoso precisa poder abrir a conversa sem ser bloqueado de novo.
+  @Test
+  fun mesmaConversaTemCarenciaDe5MinDepoisDeLiberar() {
+    val b = novo()
+    b.bloquear("m", "f", conversa = "conversa-golpe")
+    assertEquals(Bloqueio.Resultado.LIBERADO, b.liberar(codigoAtual()))
+    agoraMs += 4 * 60_000
+    assertFalse(novo().bloquear("m", "f", conversa = "conversa-golpe"))
+    assertFalse(novo().bloqueado())
+  }
+
+  @Test
+  fun outraConversaBloqueiaNaCarencia() {
+    val b = novo()
+    b.bloquear("m", "f", conversa = "conversa-golpe")
+    b.liberar(codigoAtual())
+    assertTrue(novo().bloquear("m", "f", conversa = "outra-conversa"))
+  }
+
+  @Test
+  fun depoisDe5MinAMesmaConversaBloqueia() {
+    val b = novo()
+    b.bloquear("m", "f", conversa = "conversa-golpe")
+    b.liberar(codigoAtual())
+    agoraMs += Bloqueio.CARENCIA_MS
+    assertTrue(novo().bloquear("m", "f", conversa = "conversa-golpe"))
+  }
 }

@@ -20,15 +20,27 @@ class Bloqueio(
   fun motivo(): String? = prefs.getString(MOTIVO, null)
   fun frase(): String? = prefs.getString(FRASE, null)
 
-  /** Sem chave cadastrada, ninguém conseguiria liberar: então não bloqueia. */
-  fun bloquear(motivo: String, frase: String): Boolean {
+  /**
+   * Sem chave cadastrada, ninguém conseguiria liberar: então não bloqueia.
+   * `conversa` é o hash do título da conversa (nunca o nome). Logo depois de uma liberação, a
+   * conversa que tinha causado o bloqueio tem 5 min de carência: o responsável acabou de conferir.
+   */
+  fun bloquear(motivo: String, frase: String, conversa: String = ""): Boolean {
     if (segredo() == null) return false
-    prefs.edit()
+    if (conversa.isNotEmpty() &&
+      conversa == prefs.getString(LIBERADA_CONVERSA, null) &&
+      agora() - prefs.getLong(LIBERADA_EM, Long.MIN_VALUE / 2) < CARENCIA_MS
+    ) {
+      return false
+    }
+    val edicao = prefs.edit()
       .putBoolean(BLOQUEADO, true)
       .putLong(DESDE, agora())
       .putString(MOTIVO, motivo)
       .putString(FRASE, frase)
-      .commit()
+    // Só o hash do título, e só quando ele existe.
+    if (conversa.isNotEmpty()) edicao.putString(CONVERSA, conversa) else edicao.remove(CONVERSA)
+    edicao.commit()
     return true
   }
 
@@ -52,6 +64,8 @@ class Bloqueio(
       .putBoolean(BLOQUEADO, false)
       .remove(MOTIVO)
       .remove(FRASE)
+      .putString(LIBERADA_CONVERSA, prefs.getString(CONVERSA, ""))
+      .putLong(LIBERADA_EM, agoraMs)
       .putInt(TENTATIVAS_ERRADAS, 0)
       .putLong(ULTIMO_PERIODO, periodo)
       .commit()
@@ -61,6 +75,10 @@ class Bloqueio(
   companion object {
     const val TENTATIVAS = 5
     const val TRAVA_MS = 5 * 60_000L
+    const val CARENCIA_MS = 5 * 60_000L
+    private const val CONVERSA = "conversa"
+    private const val LIBERADA_CONVERSA = "liberada_conversa"
+    private const val LIBERADA_EM = "liberada_em"
     private const val BLOQUEADO = "bloqueado"
     private const val DESDE = "desde"
     private const val MOTIVO = "motivo"

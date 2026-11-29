@@ -49,7 +49,12 @@ test('golpe das regras: bloqueia e notifica, sem fetch', async () => {
   const a = acoes(fetch);
   await analisarMensagens(novas(CASO_BASE), a);
   expect(fetch).not.toHaveBeenCalled();
-  expect(a.bloquear).toHaveBeenCalledWith(expect.objectContaining({ veredito: 'golpe', origem: 'regras' }), [CASO_BASE]);
+  // A conversa vai junto: depois de liberar, ela tem 5 min de carência no bloqueio.
+  expect(a.bloquear).toHaveBeenCalledWith(
+    expect.objectContaining({ veredito: 'golpe', origem: 'regras' }),
+    [CASO_BASE],
+    CONVERSA,
+  );
   expect(a.notificar).toHaveBeenCalledWith(expect.objectContaining({ veredito: 'golpe' }), CONVERSA);
 });
 
@@ -60,10 +65,11 @@ test('golpe dividido em duas mensagens: bloqueia', async () => {
     a,
   );
   // O contexto que causou o bloqueio vai junto: o leitor marca essas mensagens como tratadas.
-  expect(a.bloquear).toHaveBeenCalledWith(expect.anything(), [
-    'Oi mãe, troquei de número. Salva esse.',
-    'Consegue fazer um Pix de R$ 1.800 pra mim?',
-  ]);
+  expect(a.bloquear).toHaveBeenCalledWith(
+    expect.anything(),
+    ['Oi mãe, troquei de número. Salva esse.', 'Consegue fazer um Pix de R$ 1.800 pra mim?'],
+    CONVERSA,
+  );
   expect(a.notificar).toHaveBeenCalledTimes(1);
 });
 
