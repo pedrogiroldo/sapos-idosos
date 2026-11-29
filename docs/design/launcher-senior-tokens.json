@@ -1,0 +1,242 @@
+{
+  "name": "Launcher Sênior",
+  "version": 1,
+  "color": {
+    "themes": [
+      {
+        "id": "light",
+        "name": "Claro"
+      }
+    ],
+    "tokens": [
+      {
+        "name": "surface",
+        "value": "#F7F4EE",
+        "usage": "Fundo padrão das telas. Off-white quente: cansa menos que branco puro."
+      },
+      {
+        "name": "surface-raised",
+        "value": "#FFFFFF",
+        "usage": "Cartões sobre surface (contatos)."
+      },
+      {
+        "name": "surface-muted",
+        "value": "#E3DED3",
+        "usage": "Pílulas de status (bateria, sinal). Texto ink por cima."
+      },
+      {
+        "name": "border",
+        "value": "#D9D3C7",
+        "usage": "Contorno de cartões (2px). Decorativo; nunca o único sinal de que algo é tocável."
+      },
+      {
+        "name": "ink",
+        "value": "#1A1A1A",
+        "usage": "Texto principal e contorno de botões secundários (3px)."
+      },
+      {
+        "name": "ink-muted",
+        "value": "#4A463F",
+        "usage": "Texto de apoio (parentesco, instruções) sobre surface e surface-raised. Nunca abaixo de 18px."
+      },
+      {
+        "name": "ink-inverse",
+        "value": "#FFFFFF",
+        "usage": "Texto e ícones sobre qualquer cor de função, sos e call-surface."
+      },
+      {
+        "name": "fn-ligar",
+        "value": "#1E7A46",
+        "usage": "Ligar / Atender: toda ação positiva de confirmação. Branco por cima: 5.4:1."
+      },
+      {
+        "name": "fn-mensagens",
+        "value": "#1F4FB8",
+        "usage": "Função Mensagens. Branco por cima: 7.0:1."
+      },
+      {
+        "name": "fn-video",
+        "value": "#0F6E74",
+        "usage": "Função Vídeo-chamada. Branco por cima: 6.0:1."
+      },
+      {
+        "name": "fn-fotos",
+        "value": "#6B3FA0",
+        "usage": "Função Fotos. Branco por cima: 7.6:1."
+      },
+      {
+        "name": "fn-camera",
+        "value": "#2B2B2B",
+        "usage": "Função Câmera. Branco por cima: 14:1."
+      },
+      {
+        "name": "sos",
+        "value": "#C1121F",
+        "usage": "Exclusivo de emergência e Recusar chamada. Não usar para erros comuns. Branco por cima: 6.0:1."
+      },
+      {
+        "name": "sos-surface",
+        "value": "#FBEAEA",
+        "usage": "Fundo da tela de SOS."
+      },
+      {
+        "name": "sos-ink",
+        "value": "#8E0D17",
+        "usage": "Título da tela de SOS sobre sos-surface (8:1)."
+      },
+      {
+        "name": "sos-ring",
+        "value": "#F2B8BC",
+        "usage": "Anel em volta do botão SOS circular. Decorativo."
+      },
+      {
+        "name": "call-surface",
+        "value": "#141414",
+        "usage": "Fundo da chamada recebida: contraste máximo com os botões."
+      },
+      {
+        "name": "call-ink-muted",
+        "value": "#D6D6D6",
+        "usage": "Texto de apoio sobre call-surface (13:1)."
+      }
+    ]
+  },
+  "type": {
+    "fonts": [],
+    "families": {
+      "sans": "\"Atkinson Hyperlegible\", system-ui, sans-serif"
+    },
+    "groups": [
+      {
+        "name": "Texto",
+        "family": "sans",
+        "styles": [
+          {
+            "name": "clock",
+            "fontSize": "72px",
+            "lineHeight": 1,
+            "fontWeight": 700,
+            "sample": "10:29",
+            "usage": "Relógio da tela inicial."
+          },
+          {
+            "name": "display",
+            "fontSize": "44px",
+            "lineHeight": 1.1,
+            "fontWeight": 700,
+            "sample": "Ana",
+            "usage": "Nome de quem liga."
+          },
+          {
+            "name": "title",
+            "fontSize": "34px",
+            "lineHeight": 1.15,
+            "fontWeight": 700,
+            "sample": "Emergência",
+            "usage": "Título de tela. Um por tela."
+          },
+          {
+            "name": "action",
+            "fontSize": "30px",
+            "lineHeight": 1.15,
+            "fontWeight": 700,
+            "sample": "Atender",
+            "usage": "Rótulo de botão principal e do SOS."
+          },
+          {
+            "name": "label",
+            "fontSize": "26px",
+            "lineHeight": 1.2,
+            "fontWeight": 700,
+            "sample": "Ligar",
+            "usage": "Rótulo de bloco de função e nome de contato."
+          },
+          {
+            "name": "body",
+            "fontSize": "24px",
+            "lineHeight": 1.3,
+            "fontWeight": 400,
+            "sample": "Domingo, 29 de novembro",
+            "usage": "Texto corrido e data."
+          },
+          {
+            "name": "caption",
+            "fontSize": "18px",
+            "lineHeight": 1.4,
+            "fontWeight": 400,
+            "sample": "Filha",
+            "usage": "O MENOR texto permitido. Parentesco, dicas, status."
+          }
+        ]
+      }
+    ]
+  },
+  "spacing": {
+    "tokens": [
+      {
+        "name": "space-2",
+        "value": "8px",
+        "usage": "Entre ícone e rótulo dentro de um botão."
+      },
+      {
+        "name": "space-3",
+        "value": "14px",
+        "usage": "Entre blocos da grade e entre botões empilhados."
+      },
+      {
+        "name": "space-4",
+        "value": "20px",
+        "usage": "Margem lateral da tela e entre seções."
+      },
+      {
+        "name": "space-5",
+        "value": "24px",
+        "usage": "Padding interno de cartões grandes e topo da tela."
+      }
+    ]
+  },
+  "radius": {
+    "tokens": [
+      {
+        "name": "radius-md",
+        "value": "16px",
+        "usage": "Botão Voltar, pílulas pequenas."
+      },
+      {
+        "name": "radius-lg",
+        "value": "22px",
+        "usage": "Blocos de função, cartões, botões principais."
+      },
+      {
+        "name": "radius-full",
+        "value": "999px",
+        "usage": "Avatares, botão de ligar circular, SOS circular, pílulas de status."
+      }
+    ]
+  },
+  "size": {
+    "note": "Alvos de toque. Para este público o mínimo é bem acima dos 44px usuais.",
+    "tokens": [
+      {
+        "name": "target-min",
+        "value": "72px",
+        "usage": "Menor alvo tocável: botão secundário, botão de ligar no cartão."
+      },
+      {
+        "name": "target-primary",
+        "value": "96px",
+        "usage": "Ação principal de uma tela (Atender)."
+      },
+      {
+        "name": "tile-min",
+        "value": "124px",
+        "usage": "Altura mínima de um bloco de função na tela inicial."
+      },
+      {
+        "name": "avatar",
+        "value": "76px",
+        "usage": "Foto ou inicial do contato na lista."
+      }
+    ]
+  }
+}
