@@ -9,6 +9,7 @@ import { corDaPessoa, estilos, FaixaSemInternet, Inicial, Selo } from '../../src
 import { dataPorExtenso, estadoPainel, golpesHojeTexto, rotuloEstado, tempoDesde } from '../../src/familia/textos';
 import { useDados } from '../../src/familia/usoDados';
 import { escolherModo } from '../../src/modo';
+import { useRecomecar } from '../../src/recomecar';
 import { cores, texto } from '../../src/temaFamilia';
 
 const RECARREGA_MS = 30_000;
@@ -24,13 +25,14 @@ export default function Painel() {
     setAtualizando(false);
   };
 
+  const recomecar = useRecomecar();
   const [confirmandoTroca, setConfirmandoTroca] = useState(false);
   // Declarativo: router.replace num efeito pode rodar antes de o roteador estar pronto.
   if (dados && dados.length === 0) return <Redirect href="/familia/parear" />;
   const usarComoProtegido = async () => {
     setConfirmandoTroca(false);
     await escolherModo('idoso');
-    router.replace({ pathname: '/parear', params: { primeira: '1' } });
+    recomecar('parear-idoso');
   };
 
   return (

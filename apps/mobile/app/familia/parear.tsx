@@ -5,6 +5,7 @@ import { BackHandler, Pressable, ScrollView, Text, TextInput, View } from 'react
 
 import { ErroApi, SemInternet } from '../../src/api/cliente';
 import { aceitarPareamento } from '../../src/familia/api';
+import { useRecomecar } from '../../src/recomecar';
 import { estilos, Voltar } from '../../src/familia/componentes';
 import { alvo, canto, cores, espaco, texto } from '../../src/temaFamilia';
 
@@ -17,9 +18,10 @@ export default function ParearResponsavel() {
 
   // Só "Acompanhar outra pessoa" (painel com alguém) volta ao painel. Na primeira vez, voltar
   // leva à escolha do modo: o painel vazio mandaria de volta para cá e a pessoa ficaria presa.
+  const recomecar = useRecomecar();
   const { outra } = useLocalSearchParams<{ outra?: string }>();
   const deOutra = outra === '1';
-  const voltar = () => (deOutra && router.canGoBack() ? router.back() : router.replace('/modo'));
+  const voltar = () => (deOutra && router.canGoBack() ? router.back() : recomecar('modo'));
   useEffect(() => {
     const assinatura = BackHandler.addEventListener('hardwareBackPress', () => {
       voltar();

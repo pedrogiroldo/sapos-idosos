@@ -8,6 +8,8 @@ import { listarAcompanhados } from '../src/familia/api';
 import { escolherModo } from '../src/modo';
 
 const mockRedirect = jest.fn();
+const mockRecomecar = jest.fn();
+jest.mock('../src/recomecar', () => ({ useRecomecar: () => mockRecomecar }));
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), push: jest.fn() },
   Redirect: ({ href }: { href: string }) => {
@@ -94,6 +96,6 @@ describe('painel do responsável', () => {
     expect(screen.getByText(/parar de acompanhar todas as pessoas/)).toBeTruthy();
     await fireEvent.press(screen.getByText('Trocar'));
     expect(escolherModo).toHaveBeenCalledWith('idoso');
-    expect(router.replace).toHaveBeenCalledWith({ pathname: '/parear', params: { primeira: '1' } });
+    expect(mockRecomecar).toHaveBeenCalledWith('parear-idoso');
   });
 });

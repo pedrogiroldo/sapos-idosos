@@ -6,6 +6,8 @@ import Demo from '../app/demo';
 import * as nativo from '../modules/protecao-android';
 import { escolherModo, lerPareado } from '../src/modo';
 
+const mockRecomecar = jest.fn();
+jest.mock('../src/recomecar', () => ({ useRecomecar: () => mockRecomecar }));
 jest.mock('expo-router', () => ({ router: { replace: jest.fn(), push: jest.fn() } }));
 jest.mock('../src/modo', () => ({ lerPareado: jest.fn(), escolherModo: jest.fn(async () => undefined) }));
 jest.mock('../modules/protecao-android', () => ({
@@ -107,6 +109,6 @@ describe('painel de demo', () => {
     await fireEvent.press(screen.getByText('Usar como celular da família'));
     await fireEvent.press(screen.getByText('Trocar'));
     expect(escolherModo).toHaveBeenCalledWith('responsavel');
-    expect(router.replace).toHaveBeenCalledWith('/familia');
+    expect(mockRecomecar).toHaveBeenCalledWith('familia');
   });
 });

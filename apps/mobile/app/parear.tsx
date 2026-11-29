@@ -7,6 +7,7 @@ import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { regra } from '../modules/protecao-android';
 import { api, SemInternet } from '../src/api/cliente';
 import { marcarPareado } from '../src/modo';
+import { useRecomecar } from '../src/recomecar';
 import { alvo, canto, cores, espaco, textoIdoso } from '../src/temaFamilia';
 
 const CONSULTA_MS = 3_000;
@@ -31,11 +32,12 @@ export default function Parear() {
   const montado = useRef(true);
   // Na primeira vez (veio da escolha do modo), dá para voltar e escolher de novo. Depois, a tela
   // inicial do idoso não tem saída à vista (segurar o relógio abre a demonstração).
+  const recomecar = useRecomecar();
   const primeira = useLocalSearchParams<{ primeira?: string }>().primeira === '1';
   useEffect(() => {
     if (!primeira) return;
     const assinatura = BackHandler.addEventListener('hardwareBackPress', () => {
-      router.replace('/modo');
+      recomecar('modo');
       return true;
     });
     return () => assinatura.remove();
@@ -97,7 +99,7 @@ export default function Parear() {
   return (
     <View style={styles.tela}>
       {primeira ? (
-        <Pressable accessibilityRole="button" onPress={() => router.replace('/modo')} style={styles.voltar}>
+        <Pressable accessibilityRole="button" onPress={() => recomecar('modo')} style={styles.voltar}>
           <ChevronLeft size={28} color={cores.ink} strokeWidth={2.4} />
           <Text style={[textoIdoso.acao, styles.ink]}>Voltar</Text>
         </Pressable>

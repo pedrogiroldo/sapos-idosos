@@ -12,6 +12,7 @@ import {
 } from '../modules/protecao-android';
 import { usePermissoes } from '../src/estadoPermissoes';
 import { escolherModo, lerPareado } from '../src/modo';
+import { useRecomecar } from '../src/recomecar';
 import { radius, size, space, type } from '../src/theme';
 import { useTema } from '../src/useTema';
 
@@ -32,11 +33,12 @@ export default function Demo() {
       .catch(() => setPareado(false));
   }, []);
 
+  const recomecar = useRecomecar();
   const [confirmandoTroca, setConfirmandoTroca] = useState(false);
   const usarComoFamilia = async () => {
     setConfirmandoTroca(false);
     await escolherModo('responsavel');
-    router.replace('/familia');
+    recomecar('familia');
   };
 
   const outraRegra: Regra = regra === 'avisar' ? 'bloquear' : 'avisar';

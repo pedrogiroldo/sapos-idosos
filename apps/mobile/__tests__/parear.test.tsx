@@ -8,6 +8,8 @@ import { api, SemInternet } from '../src/api/cliente';
 import { marcarPareado } from '../src/modo';
 
 let mockParams: Record<string, string> = {};
+const mockRecomecar = jest.fn();
+jest.mock('../src/recomecar', () => ({ useRecomecar: () => mockRecomecar }));
 jest.mock('expo-router', () => ({ router: { replace: jest.fn() }, useLocalSearchParams: () => mockParams }));
 jest.mock('../modules/protecao-android', () => ({ regra: jest.fn(() => 'bloquear') }));
 jest.mock('../src/modo', () => ({ marcarPareado: jest.fn(async () => undefined) }));
@@ -89,7 +91,7 @@ describe('código no celular do idoso', () => {
     await render(<Parear />);
     await screen.findByText('482 915');
     await fireEvent.press(screen.getByText('Voltar'));
-    expect(router.replace).toHaveBeenCalledWith('/modo');
+    expect(mockRecomecar).toHaveBeenCalledWith('modo');
   });
 
   it('o botão voltar do Android também volta à escolha do modo na primeira vez', async () => {
@@ -100,7 +102,7 @@ describe('código no celular do idoso', () => {
     await screen.findByText('482 915');
     const aoVoltar = assinar.mock.calls.at(-1)?.[1] as () => boolean;
     expect(aoVoltar()).toBe(true);
-    expect(router.replace).toHaveBeenCalledWith('/modo');
+    expect(mockRecomecar).toHaveBeenCalledWith('modo');
   });
 
   it('aberto pela demonstração (não é a primeira vez), não mostra o "Voltar" para a escolha do modo', async () => {

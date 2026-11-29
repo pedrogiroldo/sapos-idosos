@@ -6,6 +6,8 @@ import EscolhaModo from '../app/modo';
 import { escolherModo, lerModo } from '../src/modo';
 
 const mockRedirect = jest.fn();
+const mockRecomecar = jest.fn();
+jest.mock('../src/recomecar', () => ({ useRecomecar: () => mockRecomecar }));
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn() },
   Redirect: ({ href }: { href: string }) => {
@@ -24,14 +26,14 @@ describe('escolha do modo', () => {
     await render(<EscolhaModo />);
     await fireEvent.press(screen.getByText('Este celular é de quem vou proteger'));
     expect(escolherModo).toHaveBeenCalledWith('idoso');
-    expect(router.replace).toHaveBeenCalledWith({ pathname: '/parear', params: { primeira: '1' } });
+    expect(mockRecomecar).toHaveBeenCalledWith('parear-idoso');
   });
 
   it('"acompanhar alguém" grava o modo responsável e vai parear', async () => {
     await render(<EscolhaModo />);
     await fireEvent.press(screen.getByText('Vou acompanhar alguém'));
     expect(escolherModo).toHaveBeenCalledWith('responsavel');
-    expect(router.replace).toHaveBeenCalledWith('/familia/parear');
+    expect(mockRecomecar).toHaveBeenCalledWith('familia');
   });
 });
 

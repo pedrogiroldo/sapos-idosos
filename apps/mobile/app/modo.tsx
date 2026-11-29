@@ -1,18 +1,19 @@
-import { router } from 'expo-router';
 import { ChevronRight, ShieldCheck, Smartphone, Users } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { escolherModo } from '../src/modo';
+import { useRecomecar } from '../src/recomecar';
 import { alvo, canto, cores, espaco, texto } from '../src/temaFamilia';
 
 export default function EscolhaModo() {
+  const recomecar = useRecomecar();
   const idoso = async () => {
     await escolherModo('idoso');
-    router.replace({ pathname: '/parear', params: { primeira: '1' } });
+    recomecar('parear-idoso');
   };
   const responsavel = async () => {
     await escolherModo('responsavel');
-    router.replace('/familia/parear');
+    recomecar('familia');
   };
 
   return (

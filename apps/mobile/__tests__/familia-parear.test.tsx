@@ -7,6 +7,8 @@ import { ErroApi } from '../src/api/cliente';
 import { aceitarPareamento } from '../src/familia/api';
 
 let mockParams: Record<string, string> = {};
+const mockRecomecar = jest.fn();
+jest.mock('../src/recomecar', () => ({ useRecomecar: () => mockRecomecar }));
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) },
   useLocalSearchParams: () => mockParams,
@@ -30,7 +32,7 @@ describe('responsável digita o código', () => {
   it('na primeira vez, "Voltar" leva à escolha do modo mesmo com tela na pilha (o painel vazio mandaria de volta)', async () => {
     await render(<ParearResponsavel />);
     await fireEvent.press(screen.getByText('Voltar'));
-    expect(router.replace).toHaveBeenCalledWith('/modo');
+    expect(mockRecomecar).toHaveBeenCalledWith('modo');
   });
 
   it('o botão voltar do Android também leva à escolha do modo', async () => {
@@ -38,7 +40,7 @@ describe('responsável digita o código', () => {
     await render(<ParearResponsavel />);
     const aoVoltar = assinar.mock.calls.at(-1)?.[1] as () => boolean;
     expect(aoVoltar()).toBe(true);
-    expect(router.replace).toHaveBeenCalledWith('/modo');
+    expect(mockRecomecar).toHaveBeenCalledWith('modo');
   });
 
   it('vindo do painel ("Acompanhar outra pessoa"), "Voltar" volta ao painel', async () => {
