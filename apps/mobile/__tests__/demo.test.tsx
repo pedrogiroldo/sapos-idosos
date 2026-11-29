@@ -5,7 +5,7 @@ import { PermissionsAndroid, StyleSheet } from 'react-native';
 import Demo from '../app/demo';
 import * as nativo from '../modules/protecao-android';
 
-jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { replace: jest.fn(), push: jest.fn() } }));
 jest.mock('../modules/protecao-android', () => ({
   ehTelaInicialPadrao: jest.fn(() => true),
   temPapelTriagem: jest.fn(() => false),
@@ -15,6 +15,10 @@ jest.mock('../modules/protecao-android', () => ({
   regra: jest.fn(() => 'avisar'),
   definirRegra: jest.fn(),
   adicionarNumeroTeste: jest.fn(),
+  temPapelDiscador: jest.fn(() => true),
+  assistenteLigada: jest.fn(() => false),
+  definirAssistente: jest.fn(),
+  devolverPapelDiscador: jest.fn(),
 }));
 
 const mock = (f: unknown) => f as jest.Mock;
@@ -23,6 +27,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   mock(nativo.totalNumeros).mockReturnValue(3);
   mock(nativo.regra).mockReturnValue('avisar');
+  mock(nativo.temPapelDiscador).mockReturnValue(true);
+  mock(nativo.assistenteLigada).mockReturnValue(false);
   jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(false);
 });
 
@@ -79,5 +85,32 @@ describe('painel de demo', () => {
     await render(<Demo />);
     await fireEvent.press(await screen.findByText('Voltar ao início'));
     expect(router.replace).toHaveBeenCalledWith('/inicio');
+  });
+
+  it('mostra o interruptor da assistente e ligar chama definirAssistente', async () => {
+    await render(<Demo />);
+    const chave = await screen.findByRole('switch', { name: 'Assistente atende desconhecidos' });
+    await fireEvent(chave, 'valueChange', true);
+    expect(nativo.definirAssistente).toHaveBeenCalledWith(expect.objectContaining({ ligada: true }));
+  });
+
+  it('sem papel de discador: interruptor desativado e explica', async () => {
+    mock(nativo.temPapelDiscador).mockReturnValue(false);
+    await render(<Demo />);
+    const chave = await screen.findByRole('switch', { name: 'Assistente atende desconhecidos' });
+    expect(chave.props.disabled || chave.props.accessibilityState?.disabled).toBeTruthy();
+    expect(screen.getByText('Falta virar o telefone padrão')).toBeTruthy();
+  });
+
+  it('"Ligações atendidas" navega', async () => {
+    await render(<Demo />);
+    await fireEvent.press(await screen.findByText('Ligações atendidas'));
+    expect(router.push).toHaveBeenCalledWith('/ligacoes-atendidas');
+  });
+
+  it('"Devolver o telefone ao aparelho" chama devolverPapelDiscador', async () => {
+    await render(<Demo />);
+    await fireEvent.press(await screen.findByText('Devolver o telefone ao aparelho'));
+    expect(nativo.devolverPapelDiscador).toHaveBeenCalledTimes(1);
   });
 });

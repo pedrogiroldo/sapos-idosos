@@ -1,4 +1,4 @@
-import { descreverTipo, formatarNumero, formatarTelefone } from '../src/textos';
+import { descreverAtendida, descreverTipo, formatarNumero, formatarTelefone } from '../src/textos';
 
 describe('formatarTelefone', () => {
   it('formata celular com 9 dígitos', () => {
@@ -36,5 +36,13 @@ describe('formatarNumero', () => {
   });
   it('devolve outros formatos como estão', () => {
     expect(formatarNumero('+14155550100')).toBe('+14155550100');
+  });
+});
+
+describe('descreverAtendida', () => {
+  it('descreve cada tipo', () => {
+    expect(descreverAtendida('golpe_barrado')).toBe('A assistente não deixou passar');
+    expect(descreverAtendida('ligacao_aprovada')).toBe('A assistente passou para você');
+    expect(descreverAtendida('desistiu')).toBe('Desligou antes de dizer quem era');
   });
 });

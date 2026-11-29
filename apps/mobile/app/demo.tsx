@@ -1,15 +1,19 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import {
   adicionarNumeroTeste,
+  assistenteLigada,
   definirRegra,
+  devolverPapelDiscador,
   regra as lerRegra,
+  temPapelDiscador,
   totalNumeros,
   versaoBase,
   type Regra,
 } from '../modules/protecao-android';
+import { alternarAssistente } from '../src/assistente';
 import { usePermissoes } from '../src/estadoPermissoes';
 import { radius, size, space, type } from '../src/theme';
 import { useTema } from '../src/useTema';
@@ -23,6 +27,13 @@ export default function Demo() {
   const [total, setTotal] = useState(() => totalNumeros());
   const [numero, setNumero] = useState('');
   const [invalido, setInvalido] = useState(false);
+  const [discador] = useState(() => temPapelDiscador());
+  const [assistente, setAssistente] = useState(() => assistenteLigada());
+
+  const mudarAssistente = (ligada: boolean) => {
+    alternarAssistente(ligada);
+    setAssistente(ligada);
+  };
 
   const outraRegra: Regra = regra === 'avisar' ? 'bloquear' : 'avisar';
   const trocarRegra = () => {
@@ -97,6 +108,33 @@ export default function Demo() {
         ) : null}
       </View>
 
+      <View style={styles.linha}>
+        <Text style={[type.fBody, styles.rotulo, { color: tema.ink }]}>Assistente atende desconhecidos</Text>
+        <Switch
+          accessibilityLabel="Assistente atende desconhecidos"
+          value={assistente}
+          onValueChange={mudarAssistente}
+          disabled={!discador}
+        />
+      </View>
+      {discador ? null : (
+        <Text style={[type.fBody, { color: tema.dangerInk }]}>Falta virar o telefone padrão</Text>
+      )}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/ligacoes-atendidas')}
+        style={[styles.botao, { backgroundColor: tema.brandSoft }]}
+      >
+        <Text style={[type.pAction, { color: tema.brandInk }]}>Ligações atendidas</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => devolverPapelDiscador()}
+        style={[styles.botao, { backgroundColor: tema.brandSoft }]}
+      >
+        <Text style={[type.pAction, { color: tema.brandInk }]}>Devolver o telefone ao aparelho</Text>
+      </Pressable>
+
       <Pressable
         accessibilityRole="button"
         onPress={() => router.replace('/inicio')}
@@ -111,6 +149,8 @@ export default function Demo() {
 const styles = StyleSheet.create({
   conteudo: { padding: space[5], paddingTop: space[12], paddingBottom: space[8], gap: space[3] },
   campo: { gap: space[3] },
+  linha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[3], minHeight: size.targetProtected },
+  rotulo: { flex: 1 },
   input: { minHeight: size.targetMin, borderRadius: radius.md, paddingHorizontal: space[4] },
   botao: {
     minHeight: size.targetProtected,
