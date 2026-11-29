@@ -7,13 +7,26 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { alvo, canto, cores, espaco, texto } from '../temaFamilia';
 import { hora } from './textos';
 
-export function FaixaSemInternet({ desde }: { desde: Date | null }) {
+/** `semDados`: nada chegou ainda, então não há "o que veio" para mostrar. */
+export function FaixaSemInternet({ desde, semDados = false }: { desde: Date | null; semDados?: boolean }) {
   if (!desde) return null;
   return (
     <View style={estilos.faixa}>
       <Text style={[texto.legenda, { color: cores.ink }]}>
-        {`Sem internet. Mostrando o que veio às ${hora(desde.toISOString())}.`}
+        {semDados ? 'Sem internet. Tentando de novo.' : `Sem internet. Mostrando o que veio às ${hora(desde.toISOString())}.`}
       </Text>
+    </View>
+  );
+}
+
+/** No lugar da tela em branco quando a API respondeu com erro e não há nada para mostrar. */
+export function FalhaAoCarregar({ aoTentar }: { aoTentar: () => void }) {
+  return (
+    <View style={[estilos.faixa, { gap: espaco[2] }]}>
+      <Text style={[texto.corpoForte, { color: cores.ink }]}>Não deu para carregar agora.</Text>
+      <Pressable accessibilityRole="button" onPress={aoTentar} style={estilos.botaoContorno}>
+        <Text style={[texto.secao, { color: cores.ink }]}>Tentar de novo</Text>
+      </Pressable>
     </View>
   );
 }

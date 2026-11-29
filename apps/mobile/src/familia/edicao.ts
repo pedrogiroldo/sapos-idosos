@@ -27,7 +27,7 @@ const semVersao = ({ versao: _versao, ...resto }: ConfigIdoso): ConfigEntrada =>
 export function useEdicaoConfig(idosoId: string) {
   const carregar = useCallback(() => lerConfig(idosoId), [idosoId]);
   // Recarrega para saber se a internet voltou; o rascunho não é sobrescrito.
-  const { dados: salva, semInternetDesde } = useDados(carregar, RECARREGA_MS);
+  const { dados: salva, semInternetDesde, erro: erroCarga, recarregar } = useDados(carregar, RECARREGA_MS);
   const [mudancas, setMudancas] = useState<Partial<ConfigEntrada>>({});
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -61,5 +61,5 @@ export function useEdicaoConfig(idosoId: string) {
     }
   };
 
-  return { salva, rascunho, mudar, mandar, enviando, erro, podeMandar, semInternetDesde };
+  return { salva, rascunho, mudar, mandar, enviando, erro, podeMandar, semInternetDesde, erroCarga, recarregar };
 }

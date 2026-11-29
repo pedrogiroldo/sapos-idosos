@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { listarAcompanhados } from '../../src/familia/api';
-import { corDaPessoa, estilos, FaixaSemInternet, Inicial, Selo } from '../../src/familia/componentes';
+import { corDaPessoa, estilos, FaixaSemInternet, FalhaAoCarregar, Inicial, Selo } from '../../src/familia/componentes';
 import { dataPorExtenso, estadoPainel, golpesHojeTexto, rotuloEstado, tempoDesde } from '../../src/familia/textos';
 import { useDados } from '../../src/familia/usoDados';
 import { escolherModo } from '../../src/modo';
@@ -15,7 +15,7 @@ import { cores, texto } from '../../src/temaFamilia';
 const RECARREGA_MS = 30_000;
 
 export default function Painel() {
-  const { dados, semInternetDesde, recarregar } = useDados(listarAcompanhados, RECARREGA_MS);
+  const { dados, semInternetDesde, erro, recarregar } = useDados(listarAcompanhados, RECARREGA_MS);
   const [atualizando, setAtualizando] = useState(false);
   const agora = new Date();
 
@@ -47,7 +47,8 @@ export default function Painel() {
           Quem você acompanha
         </Text>
       </View>
-      <FaixaSemInternet desde={semInternetDesde} />
+      <FaixaSemInternet desde={semInternetDesde} semDados={!dados} />
+      {!dados && erro ? <FalhaAoCarregar aoTentar={recarregar} /> : null}
 
       {(dados ?? []).map((a, i) => {
         const estado = estadoPainel(a, agora);

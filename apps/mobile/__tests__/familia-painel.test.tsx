@@ -3,7 +3,7 @@ import type { Acompanhado } from '@sapos/contratos';
 import { router } from 'expo-router';
 
 import Painel from '../app/familia/index';
-import { SemInternet } from '../src/api/cliente';
+import { ErroApi, SemInternet } from '../src/api/cliente';
 import { listarAcompanhados } from '../src/familia/api';
 import { escolherModo } from '../src/modo';
 
@@ -41,6 +41,23 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 describe('painel do responsável', () => {
+  it('sem internet antes de chegar qualquer coisa, não finge que há dados de antes', async () => {
+    m(listarAcompanhados).mockRejectedValue(new SemInternet());
+    await render(<Painel />);
+    expect(await screen.findByText('Sem internet. Tentando de novo.')).toBeTruthy();
+    expect(screen.queryByText(/Mostrando o que veio/)).toBeNull();
+  });
+
+  it('erro da API não deixa a tela em branco e dá para tentar de novo', async () => {
+    m(listarAcompanhados).mockRejectedValueOnce(new ErroApi(500, 'Não deu certo agora. Tente de novo.')).mockResolvedValue([mae]);
+    await render(<Painel />);
+    expect(await screen.findByText('Não deu para carregar agora.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Tentar de novo'));
+    expect(await screen.findByText('Mãe')).toBeTruthy();
+    expect(screen.queryByText('Não deu para carregar agora.')).toBeNull();
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
   it('sem ninguém acompanhado, vai parear', async () => {
     m(listarAcompanhados).mockResolvedValue([]);
     await render(<Painel />);

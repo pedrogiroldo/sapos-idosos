@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ConfigIdoso, DetalheAcompanhado } from '@sapos/contratos';
 
 import Funcoes from '../app/familia/[idosoId]/funcoes';
+import { ErroApi } from '../src/api/cliente';
 import { detalhe, gravarConfig, lerConfig } from '../src/familia/api';
 
 jest.mock('expo-router', () => ({
@@ -33,6 +34,14 @@ beforeEach(() => {
 });
 
 describe('funções da tela inicial', () => {
+  it('erro ao carregar a configuração mostra o aviso e tenta de novo', async () => {
+    m(lerConfig).mockRejectedValueOnce(new ErroApi(500, 'x'));
+    await render(<Funcoes />);
+    expect(await screen.findByText('Não deu para carregar agora.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Tentar de novo'));
+    expect(await screen.findByLabelText('Vídeo')).toBeTruthy();
+  });
+
   it('desligar "Vídeo" e mandar grava as outras, na ordem fixa', async () => {
     await render(<Funcoes />);
     await fireEvent.press(await screen.findByLabelText('Vídeo'));

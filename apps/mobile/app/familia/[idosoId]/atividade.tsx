@@ -5,7 +5,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { eventos } from '../../../src/familia/api';
-import { estilos, FaixaSemInternet, Voltar } from '../../../src/familia/componentes';
+import { estilos, FaixaSemInternet, FalhaAoCarregar, Voltar } from '../../../src/familia/componentes';
 import { agruparPorDia, descreverEventos, type Tom } from '../../../src/familia/textos';
 import { useDados } from '../../../src/familia/usoDados';
 import { alvo, cores, texto } from '../../../src/temaFamilia';
@@ -21,7 +21,7 @@ const COR_TOM: Record<Tom, string> = {
 export default function Atividade() {
   const { idosoId } = useLocalSearchParams<{ idosoId: string }>();
   const carregar = useCallback(() => eventos(idosoId), [idosoId]);
-  const { dados, semInternetDesde } = useDados(carregar);
+  const { dados, semInternetDesde, erro, recarregar } = useDados(carregar);
   const [antigos, setAntigos] = useState<Evento[]>([]);
   const [acabou, setAcabou] = useState(false);
 
@@ -51,7 +51,8 @@ export default function Atividade() {
       <Text style={[texto.corpo, estilos.muted]}>
         Você vê o tipo de golpe e a hora. O que foi dito ou escrito fica só com a pessoa.
       </Text>
-      <FaixaSemInternet desde={semInternetDesde} />
+      <FaixaSemInternet desde={semInternetDesde} semDados={!dados} />
+      {!dados && erro ? <FalhaAoCarregar aoTentar={recarregar} /> : null}
       {dados && todos.length === 0 ? <Text style={[texto.corpo, estilos.muted]}>Nada aconteceu ainda.</Text> : null}
       {grupos.map((g) => (
         <View key={g.dia} style={{ gap: 10 }}>

@@ -5,7 +5,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { detalhe } from '../../../src/familia/api';
-import { estilos, FaixaSemInternet, Inicial, Voltar } from '../../../src/familia/componentes';
+import { estilos, FaixaSemInternet, FalhaAoCarregar, Inicial, Voltar } from '../../../src/familia/componentes';
 import { DICA_PENDENCIA, descreverEventos, itensProtecao, tempoDesde } from '../../../src/familia/textos';
 import { useDados } from '../../../src/familia/usoDados';
 import { alvo, cores, espaco, texto } from '../../../src/temaFamilia';
@@ -22,7 +22,7 @@ const AJUSTES = [
 export default function Detalhe() {
   const { idosoId } = useLocalSearchParams<{ idosoId: string }>();
   const carregar = useCallback(() => detalhe(idosoId), [idosoId]);
-  const { dados, semInternetDesde, recarregar } = useDados(carregar, RECARREGA_MS);
+  const { dados, semInternetDesde, erro, recarregar } = useDados(carregar, RECARREGA_MS);
   const [atualizando, setAtualizando] = useState(false);
 
   const puxar = async () => {
@@ -38,7 +38,8 @@ export default function Detalhe() {
       refreshControl={<RefreshControl refreshing={atualizando} onRefresh={puxar} />}
     >
       <Voltar rotulo="Quem você acompanha" para="/familia" />
-      <FaixaSemInternet desde={semInternetDesde} />
+      <FaixaSemInternet desde={semInternetDesde} semDados={!dados} />
+      {!dados && erro ? <FalhaAoCarregar aoTentar={recarregar} /> : null}
       {dados ? (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>

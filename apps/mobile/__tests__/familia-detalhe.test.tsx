@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 
 import Detalhe from '../app/familia/[idosoId]/index';
 import Atividade from '../app/familia/[idosoId]/atividade';
+import { ErroApi } from '../src/api/cliente';
 import { detalhe, eventos } from '../src/familia/api';
 
 jest.mock('expo-router', () => ({
@@ -40,6 +41,20 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 describe('celular da pessoa acompanhada', () => {
+  it('erro ao carregar o detalhe mostra o aviso e tenta de novo', async () => {
+    m(detalhe).mockRejectedValueOnce(new ErroApi(500, 'x')).mockResolvedValue(dados);
+    await render(<Detalhe />);
+    expect(await screen.findByText('Não deu para carregar agora.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Tentar de novo'));
+    expect(await screen.findByText('Desligar golpista com um toque')).toBeTruthy();
+  });
+
+  it('erro ao carregar a atividade mostra o aviso', async () => {
+    m(eventos).mockRejectedValue(new ErroApi(500, 'x'));
+    await render(<Atividade />);
+    expect(await screen.findByText('Não deu para carregar agora.')).toBeTruthy();
+  });
+
   it('mostra o apelido, a pendência e nenhuma bateria', async () => {
     await render(<Detalhe />);
     expect(await screen.findByText('Mãe')).toBeTruthy();

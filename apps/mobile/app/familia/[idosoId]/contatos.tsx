@@ -6,7 +6,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { detalhe } from '../../../src/familia/api';
-import { BotaoMandar, estilos, FaixaSemInternet, Voltar } from '../../../src/familia/componentes';
+import { BotaoMandar, estilos, FaixaSemInternet, FalhaAoCarregar, Voltar } from '../../../src/familia/componentes';
 import { normalizarNumero, useEdicaoConfig } from '../../../src/familia/edicao';
 import { FUNCAO, ORDEM_FUNCOES } from '../../../src/familia/funcoes';
 import { useDados } from '../../../src/familia/usoDados';
@@ -35,7 +35,7 @@ export default function Contatos() {
   const { idosoId } = useLocalSearchParams<{ idosoId: string }>();
   const carregarDetalhe = useCallback(() => detalhe(idosoId), [idosoId]);
   const { dados: pessoa } = useDados(carregarDetalhe);
-  const { rascunho, mudar, mandar, erro, podeMandar, semInternetDesde } = useEdicaoConfig(idosoId);
+  const { rascunho, mudar, mandar, erro, podeMandar, semInternetDesde, erroCarga, recarregar } = useEdicaoConfig(idosoId);
   const [novo, setNovo] = useState<typeof VAZIO | null>(null);
   const [aviso, setAviso] = useState<'nome' | 'telefone' | null>(null);
 
@@ -65,7 +65,8 @@ export default function Contatos() {
           Aparecem na tela inicial da pessoa, até 5. Quem tem “Ajuda” recebe o pedido de ajuda.
         </Text>
       </View>
-      <FaixaSemInternet desde={semInternetDesde} />
+      <FaixaSemInternet desde={semInternetDesde} semDados={!rascunho} />
+      {!rascunho && erroCarga ? <FalhaAoCarregar aoTentar={recarregar} /> : null}
       {rascunho ? (
         <>
           <Text style={[texto.legenda, estilos.muted, { fontWeight: '700' }]}>

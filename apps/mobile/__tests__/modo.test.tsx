@@ -1,5 +1,4 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { router } from 'expo-router';
 
 import Index from '../app/index';
 import EscolhaModo from '../app/modo';

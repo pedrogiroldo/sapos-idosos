@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { detalhe } from '../../../src/familia/api';
-import { BotaoMandar, estilos, FaixaSemInternet, Voltar } from '../../../src/familia/componentes';
+import { BotaoMandar, estilos, FaixaSemInternet, FalhaAoCarregar, Voltar } from '../../../src/familia/componentes';
 import { useEdicaoConfig } from '../../../src/familia/edicao';
 import { alternarFuncao, FUNCAO, ORDEM_FUNCOES } from '../../../src/familia/funcoes';
 import { useDados } from '../../../src/familia/usoDados';
@@ -14,7 +14,7 @@ export default function Funcoes() {
   const { idosoId } = useLocalSearchParams<{ idosoId: string }>();
   const carregarDetalhe = useCallback(() => detalhe(idosoId), [idosoId]);
   const { dados: pessoa } = useDados(carregarDetalhe);
-  const { rascunho, mudar, mandar, erro, podeMandar, semInternetDesde } = useEdicaoConfig(idosoId);
+  const { rascunho, mudar, mandar, erro, podeMandar, semInternetDesde, erroCarga, recarregar } = useEdicaoConfig(idosoId);
 
   return (
     <ScrollView style={estilos.tela} contentContainerStyle={estilos.conteudo}>
@@ -27,7 +27,8 @@ export default function Funcoes() {
           O que ficar desligado some do celular da pessoa. A ordem nunca muda sozinha.
         </Text>
       </View>
-      <FaixaSemInternet desde={semInternetDesde} />
+      <FaixaSemInternet desde={semInternetDesde} semDados={!rascunho} />
+      {!rascunho && erroCarga ? <FalhaAoCarregar aoTentar={recarregar} /> : null}
       {rascunho ? (
         <>
           <View style={{ gap: espaco[2] }}>
