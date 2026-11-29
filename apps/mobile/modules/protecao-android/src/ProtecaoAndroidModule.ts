@@ -5,6 +5,9 @@ import type { Contato, NumeroGolpe, Regra, TipoGolpe } from './ProtecaoAndroid.t
 declare class ProtecaoAndroidModule extends NativeModule<{}> {
   temPapelTriagem(): boolean;
   pedirPapelTriagem(): Promise<boolean>;
+  ehTelefonePadrao(): boolean;
+  pedirPapelTelefone(): Promise<boolean>;
+  ligarComoTelefone(numero: string): boolean;
   ehTelaInicialPadrao(): boolean;
   abrirEscolhaTelaInicial(): void;
   podeAvisar(): boolean;

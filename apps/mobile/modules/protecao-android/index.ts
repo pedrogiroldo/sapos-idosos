@@ -6,6 +6,9 @@ export type { Contato, NumeroGolpe, Regra, TipoGolpe } from './src/ProtecaoAndro
 
 export const temPapelTriagem = (): boolean => Nativo.temPapelTriagem();
 export const pedirPapelTriagem = (): Promise<boolean> => Nativo.pedirPapelTriagem();
+export const ehTelefonePadrao = (): boolean => Nativo.ehTelefonePadrao();
+export const pedirPapelTelefone = (): Promise<boolean> => Nativo.pedirPapelTelefone();
+export const ligarComoTelefone = (numero: string): boolean => Nativo.ligarComoTelefone(numero);
 export const ehTelaInicialPadrao = (): boolean => Nativo.ehTelaInicialPadrao();
 export const abrirEscolhaTelaInicial = (): void => Nativo.abrirEscolhaTelaInicial();
 export const podeAvisar = (): boolean => Nativo.podeAvisar();

@@ -8,6 +8,8 @@ import android.content.pm.PackageManager
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.net.Uri
+import android.os.Bundle
 import android.provider.Settings
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
@@ -35,12 +37,15 @@ class ContatoRecord : Record {
 
 class ProtecaoAndroidModule : Module() {
   private var pedidoPapel: Promise? = null
+  private var pedidoTelefone: Promise? = null
 
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
   private val roleManager: RoleManager
     get() = context.getSystemService(RoleManager::class.java)
+
+  private fun temPapelTelefone() = roleManager.isRoleHeld(RoleManager.ROLE_DIALER)
 
   private fun base() = TriagemService.base(context)
 
@@ -65,10 +70,46 @@ class ProtecaoAndroidModule : Module() {
       )
     }.runOnQueue(Queues.MAIN) // pedidoPapel só é tocado na main thread (como OnActivityResult)
 
+    Function("ehTelefonePadrao") { temPapelTelefone() }
+
+    AsyncFunction("pedirPapelTelefone") { promise: Promise ->
+      if (temPapelTelefone()) {
+        promise.resolve(true)
+        return@AsyncFunction
+      }
+      val atividade = appContext.currentActivity ?: throw Exceptions.MissingActivity()
+      pedidoTelefone?.resolve(false)
+      pedidoTelefone = promise
+      atividade.startActivityForResult(
+        roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER),
+        PEDIDO_PAPEL_TELEFONE,
+      )
+    }.runOnQueue(Queues.MAIN)
+
+    // Liga pelo Telecom; como telefone padrão, a chamada cai na nossa tela. Nunca lança.
+    Function("ligarComoTelefone") { numero: String ->
+      if (!temPapelTelefone()) return@Function false
+      try {
+        context.getSystemService(TelecomManager::class.java)
+          .placeCall(Uri.fromParts("tel", numero, null), Bundle())
+        true
+      } catch (e: Exception) {
+        Log.w(TAG, "Não foi possível ligar", e)
+        false
+      }
+    }
+
     OnActivityResult { _, payload ->
-      if (payload.requestCode != PEDIDO_PAPEL_TRIAGEM) return@OnActivityResult
-      pedidoPapel?.resolve(temPapel())
-      pedidoPapel = null
+      when (payload.requestCode) {
+        PEDIDO_PAPEL_TRIAGEM -> {
+          pedidoPapel?.resolve(temPapel())
+          pedidoPapel = null
+        }
+        PEDIDO_PAPEL_TELEFONE -> {
+          pedidoTelefone?.resolve(temPapelTelefone())
+          pedidoTelefone = null
+        }
+      }
     }
 
     Function("ehTelaInicialPadrao") {
@@ -217,5 +258,6 @@ class ProtecaoAndroidModule : Module() {
   companion object {
     private const val TAG = "ProtecaoAndroid"
     private const val PEDIDO_PAPEL_TRIAGEM = 7301
+    private const val PEDIDO_PAPEL_TELEFONE = 7302
   }
 }

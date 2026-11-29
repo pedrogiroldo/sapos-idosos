@@ -5,7 +5,12 @@ type FiltroIntent = NonNullable<AndroidConfig.Manifest.ManifestActivity['intent-
 
 const SERVICO_TRIAGEM = 'com.saposidosos.protecao.TriagemService';
 
+const SERVICO_CHAMADA = 'com.saposidosos.protecao.SaposInCallService';
+const ATIVIDADE_CHAMADA = 'com.saposidosos.protecao.ChamadaActivity';
+const RECEIVER_PERDIDAS = 'com.saposidosos.protecao.PerdidasReceiver';
+
 const PERMISSOES = [
+  'android.permission.WAKE_LOCK',
   'android.permission.USE_FULL_SCREEN_INTENT',
   'android.permission.POST_NOTIFICATIONS',
   'android.permission.ANSWER_PHONE_CALLS',
@@ -19,7 +24,9 @@ export function aplicarManifesto(manifesto: Manifesto): Manifesto {
   AndroidConfig.Permissions.ensurePermissions(manifesto, PERMISSOES);
 
   const app = AndroidConfig.Manifest.getMainApplicationOrThrow(manifesto);
-  const servicos = (app.service ?? []).filter((s) => s.$['android:name'] !== SERVICO_TRIAGEM);
+  const servicos = (app.service ?? []).filter(
+    (s) => s.$['android:name'] !== SERVICO_TRIAGEM && s.$['android:name'] !== SERVICO_CHAMADA,
+  );
   servicos.push({
     $: {
       'android:name': SERVICO_TRIAGEM,
@@ -28,12 +35,64 @@ export function aplicarManifesto(manifesto: Manifesto): Manifesto {
     },
     'intent-filter': [{ action: [nome('android.telecom.CallScreeningService')] }],
   });
+  // UI de chamada do telefone padrão. Sem IN_CALL_SERVICE_RINGING: o Android continua tocando o toque.
+  servicos.push(
+    {
+      $: {
+        'android:name': SERVICO_CHAMADA,
+        'android:permission': 'android.permission.BIND_INCALL_SERVICE',
+        'android:exported': 'true',
+      },
+      'meta-data': [{ $: { 'android:name': 'android.telecom.IN_CALL_SERVICE_UI', 'android:value': 'true' } }],
+      'intent-filter': [{ action: [nome('android.telecom.InCallService')] }],
+    } as (typeof servicos)[number],
+  );
   app.service = servicos;
+
+  app.activity = [
+    ...(app.activity ?? []).filter((a) => a.$['android:name'] !== ATIVIDADE_CHAMADA),
+    {
+      $: {
+        'android:name': ATIVIDADE_CHAMADA,
+        'android:exported': 'false',
+        'android:showWhenLocked': 'true',
+        'android:turnScreenOn': 'true',
+        'android:launchMode': 'singleInstance',
+        'android:excludeFromRecents': 'true',
+        'android:taskAffinity': 'com.saposidosos.app.chamada',
+        'android:screenOrientation': 'portrait',
+      },
+    } as NonNullable<typeof app.activity>[number],
+  ];
+
+  // O sistema envia este broadcast ao discador padrão, então o receiver precisa ser exported.
+  const dono = app as unknown as { receiver?: { $: Record<string, string> }[] };
+  dono.receiver = [
+    ...(dono.receiver ?? []).filter((r) => r.$['android:name'] !== RECEIVER_PERDIDAS),
+    {
+      $: { 'android:name': RECEIVER_PERDIDAS, 'android:exported': 'true' },
+      'intent-filter': [{ action: [nome('android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION')] }],
+    } as never,
+  ];
 
   const atividade = AndroidConfig.Manifest.getMainActivityOrThrow(manifesto);
   const ehFiltroHome = (f: FiltroIntent) =>
     (f.category ?? []).some((c) => c.$['android:name'] === 'android.intent.category.HOME');
-  const filtros = (atividade['intent-filter'] ?? []).filter((f) => !ehFiltroHome(f));
+  const ehFiltroDial = (f: FiltroIntent) =>
+    (f.action ?? []).some((a) => a.$['android:name'] === 'android.intent.action.DIAL');
+  const filtros = (atividade['intent-filter'] ?? []).filter((f) => !ehFiltroHome(f) && !ehFiltroDial(f));
+  // Requisito do papel de Telefone: discar com e sem número (tel:).
+  filtros.push(
+    {
+      action: [nome('android.intent.action.DIAL')],
+      category: [nome('android.intent.category.DEFAULT')],
+    },
+    {
+      action: [nome('android.intent.action.DIAL')],
+      category: [nome('android.intent.category.DEFAULT')],
+      data: [{ $: { 'android:scheme': 'tel' } }],
+    } as FiltroIntent,
+  );
   filtros.push({
     action: [nome('android.intent.action.MAIN')],
     category: [nome('android.intent.category.HOME'), nome('android.intent.category.DEFAULT')],

@@ -81,7 +81,7 @@ describe('plugin protecao-android', () => {
   it('não duplica nada quando aplicado duas vezes', () => {
     const manifesto = aplicarManifesto(aplicarManifesto(manifestoMinimo()));
     const app = manifesto.manifest.application![0];
-    expect(app.service).toHaveLength(1);
+    expect(app.service!.filter((x) => x.$['android:name'].endsWith('TriagemService'))).toHaveLength(1);
     const permissoes = nomes(manifesto.manifest['uses-permission']);
     expect(new Set(permissoes).size).toBe(permissoes.length);
     const filtrosHome = (app.activity![0]['intent-filter'] ?? []).filter((f) =>
@@ -106,5 +106,79 @@ describe('plugin protecao-android', () => {
     expect(texto).not.toContain('VIDEO_CAMERA');
     expect(texto.match(/"android:name":"android\.intent\.action\.SHOW_ALARMS"/g)).toHaveLength(1);
     expect(texto).toContain('com.whatsapp');
+  });
+
+  describe('app como telefone padrão', () => {
+    const app = () => aplicarManifesto(manifestoMinimo()).manifest.application![0];
+
+    it('registra o SaposInCallService como UI de chamada, sem tocar o toque', () => {
+      const servicos = (app().service ?? []).filter(
+        (s) => s.$['android:name'] === 'com.saposidosos.protecao.SaposInCallService',
+      );
+      expect(servicos).toHaveLength(1);
+      const [servico] = servicos;
+      expect(servico.$['android:permission']).toBe('android.permission.BIND_INCALL_SERVICE');
+      expect(servico.$['android:exported']).toBe('true');
+      expect((servico['intent-filter'] ?? []).flatMap((f) => nomes(f.action))).toContain(
+        'android.telecom.InCallService',
+      );
+      const meta = ((servico as Record<string, unknown>)['meta-data'] ?? []) as { $: Record<string, string> }[];
+      expect(meta.find((m) => m.$['android:name'] === 'android.telecom.IN_CALL_SERVICE_UI')?.$['android:value']).toBe('true');
+      expect(JSON.stringify(aplicarManifesto(manifestoMinimo()))).not.toContain('IN_CALL_SERVICE_RINGING');
+    });
+
+    it('registra a ChamadaActivity sobre a tela de bloqueio, fora dos recentes', () => {
+      const ativ = (app().activity ?? []).filter(
+        (a) => a.$['android:name'] === 'com.saposidosos.protecao.ChamadaActivity',
+      );
+      expect(ativ).toHaveLength(1);
+      expect(ativ[0].$).toMatchObject({
+        'android:exported': 'false',
+        'android:showWhenLocked': 'true',
+        'android:turnScreenOn': 'true',
+        'android:launchMode': 'singleInstance',
+        'android:excludeFromRecents': 'true',
+        'android:taskAffinity': 'com.saposidosos.app.chamada',
+        'android:screenOrientation': 'portrait',
+      });
+    });
+
+    it('registra o PerdidasReceiver para o aviso de perdidas', () => {
+      const rec = ((app() as { receiver?: any[] }).receiver ?? []).filter(
+        (r) => r.$['android:name'] === 'com.saposidosos.protecao.PerdidasReceiver',
+      );
+      expect(rec).toHaveLength(1);
+      expect(rec[0].$['android:exported']).toBe('true');
+      expect(rec[0]['intent-filter'].flatMap((f: any) => nomes(f.action))).toContain(
+        'android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION',
+      );
+    });
+
+    it('põe os filtros DIAL na MainActivity e pede WAKE_LOCK', () => {
+      const manifesto = aplicarManifesto(manifestoMinimo());
+      const filtros = manifesto.manifest.application![0].activity![0]['intent-filter'] ?? [];
+      const dial = filtros.filter((f) => nomes(f.action).includes('android.intent.action.DIAL'));
+      expect(dial).toHaveLength(2);
+      dial.forEach((f) => expect(nomes(f.category)).toContain('android.intent.category.DEFAULT'));
+      const semDados = dial.filter((f) => !(f as any).data);
+      const comTel = dial.filter((f) => (f as any).data?.[0]?.$['android:scheme'] === 'tel');
+      expect(semDados).toHaveLength(1);
+      expect(comTel).toHaveLength(1);
+      expect(nomes(manifesto.manifest['uses-permission'])).toContain('android.permission.WAKE_LOCK');
+    });
+
+    it('não duplica serviço, activity, receiver nem filtros DIAL ao aplicar duas vezes', () => {
+      const m = aplicarManifesto(aplicarManifesto(manifestoMinimo()));
+      const a = m.manifest.application![0];
+      const cont = (lista: any[] | undefined, n: string) =>
+        (lista ?? []).filter((x) => x.$['android:name'] === n).length;
+      expect(cont(a.service, 'com.saposidosos.protecao.SaposInCallService')).toBe(1);
+      expect(cont(a.activity, 'com.saposidosos.protecao.ChamadaActivity')).toBe(1);
+      expect(cont((a as any).receiver, 'com.saposidosos.protecao.PerdidasReceiver')).toBe(1);
+      const dial = (a.activity![0]['intent-filter'] ?? []).filter((f) =>
+        nomes(f.action).includes('android.intent.action.DIAL'),
+      );
+      expect(dial).toHaveLength(2);
+    });
   });
 });
