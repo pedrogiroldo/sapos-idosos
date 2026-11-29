@@ -13,7 +13,7 @@ import {
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { z } from 'zod';
 
-import { ChamadasService, type EventoChamadaDados } from './chamadas.service.js';
+import { ChamadasService, type EventoChamadaDados, modoEntrada } from './chamadas.service.js';
 import { ChaveGuard } from './chave.guard.js';
 import { DispositivoId } from './dispositivo-id.decorator.js';
 import { normalizarTelefone } from './telefone.js';
@@ -70,6 +70,9 @@ export class ChamadasController {
       ...config,
       numeroAssistente: process.env.TWILIO_NUMERO,
       contaDeTeste: process.env.TWILIO_CONTA_DE_TESTE === 'true',
+      modo: modoEntrada(),
+      // O que o celular disca (pode ter 00 + operadora); TWILIO_NUMERO é o que aparece de volta.
+      numeroDiscagem: process.env.TWILIO_NUMERO_DISCAGEM || process.env.TWILIO_NUMERO,
     };
   }
 

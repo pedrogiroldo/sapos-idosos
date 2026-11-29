@@ -14,7 +14,7 @@ import { TELEFONIA } from '../src/chamadas/tipos.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { type Atendente, ATENDENTE, type RespostaAtendente } from '../src/voz/atendente.js';
 import { VOZ_TEMPOS } from '../src/voz/voz.gateway.js';
-import { criarDispositivo, limparChamadas } from './apoio-chamadas.js';
+import { criarDispositivo, doTeste, limparChamadas } from './apoio-chamadas.js';
 
 const TOKEN = 'token-de-teste';
 const URL_PUBLICA = 'https://api.exemplo.test';
@@ -105,6 +105,7 @@ describe('voz (e2e)', () => {
   const mesclar = (id: string) => request(app.getHttpServer()).post(`/chamadas/${id}/mesclada`).set(com()).expect(204);
 
   beforeAll(async () => {
+    process.env.ASSISTENTE_ENTRADA = 'receber';
     process.env.TWILIO_AUTH_TOKEN = TOKEN;
     process.env.URL_PUBLICA = URL_PUBLICA;
     const modulo = await Test.createTestingModule({ imports: [AppModule] })
@@ -130,9 +131,9 @@ describe('voz (e2e)', () => {
 
   beforeEach(async () => {
     respostas = [];
-    await prisma.eventoChamada.deleteMany();
-    await prisma.chamadaAssistida.deleteMany();
-    await prisma.configChamadas.deleteMany();
+    await prisma.eventoChamada.deleteMany({ where: doTeste() });
+    await prisma.chamadaAssistida.deleteMany({ where: doTeste() });
+    await prisma.configChamadas.deleteMany({ where: doTeste() });
   });
 
   // Deixa o servidor terminar de tratar o fechamento antes de o próximo teste apagar as tabelas.
@@ -204,6 +205,112 @@ describe('voz (e2e)', () => {
         .expect(200);
       expect(r.text).toContain('<Hangup/>');
       expect(r.text).not.toContain('ConversationRelay');
+    });
+  });
+
+  describe('POST /voz/entrada (o celular do idoso ligou para a assistente)', () => {
+    // A operadora entrega o From como +55DDNNNNNNNNN; a config é '(11) 90000-0001'.
+    const FROM = '+5511900000001';
+    const entrar = (corpo: Record<string, string>) =>
+      request(app.getHttpServer())
+        .post('/voz/entrada')
+        .set('X-Twilio-Signature', assinar('/voz/entrada', corpo))
+        .type('form')
+        .send(corpo);
+    beforeEach(() => {
+      process.env.ASSISTENTE_ENTRADA = 'ligar';
+    });
+    afterEach(() => {
+      process.env.ASSISTENTE_ENTRADA = 'receber';
+    });
+
+    it('sem assinatura ou com assinatura inválida dá 403', async () => {
+      await request(app.getHttpServer()).post('/voz/entrada').type('form').send({ From: FROM }).expect(403);
+      await request(app.getHttpServer())
+        .post('/voz/entrada')
+        .set('X-Twilio-Signature', 'invalida')
+        .type('form')
+        .send({ From: FROM })
+        .expect(403);
+    });
+
+    it('From casa com a config e há chamada pedida: o mesmo TwiML do ConversationRelay e grava o CallSid', async () => {
+      const id = await nova();
+      const r = await entrar({ From: FROM, CallSid: 'CA_ENTRADA_1' }).expect(200);
+      expect(r.headers['content-type']).toMatch(/text\/xml/);
+      expect(r.text).toContain('<ConversationRelay');
+      expect(r.text).toContain('url="wss://api.exemplo.test/voz/ws"');
+      expect(r.text).toContain(`<Parameter name="chamada" value="${id}"`);
+      expect(r.text).toContain(`action="${URL_PUBLICA}/voz/fim"`);
+      const chamada = await prisma.chamadaAssistida.findUniqueOrThrow({ where: { id } });
+      expect(chamada.sidTwilio).toBe('CA_ENTRADA_1');
+    });
+
+    it('From sem o 9 extra e sem +55 também casa', async () => {
+      const id = await nova();
+      const r = await entrar({ From: '1100000001', CallSid: 'CA_ENTRADA_2' }).expect(200);
+      expect(r.text).toContain(`<Parameter name="chamada" value="${id}"`);
+    });
+
+    it('depois, o /voz/status encerra a chamada pelo CallSid da entrada', async () => {
+      const id = await nova();
+      await entrar({ From: FROM, CallSid: 'CA_ENTRADA_3' }).expect(200);
+      const corpo = { CallSid: 'CA_ENTRADA_3', CallStatus: 'completed' };
+      await request(app.getHttpServer())
+        .post('/voz/status')
+        .set('X-Twilio-Signature', assinar('/voz/status', corpo))
+        .type('form')
+        .send(corpo)
+        .expect(204);
+      expect((await ver(id)).estado).toBe('encerrada');
+    });
+
+    it('From que não é de nenhum idoso: diz que não há nada e desliga', async () => {
+      await nova();
+      const r = await entrar({ From: '+5511900000002', CallSid: 'CA_ENTRADA_4' }).expect(200);
+      expect(r.text).toContain(
+        '<Say language="pt-BR">Este número é da assistente de proteção. Não há nada para atender agora.</Say><Hangup/>',
+      );
+      expect(r.text).not.toContain('ConversationRelay');
+    });
+
+    it('sem chamada pedida: diz que não há nada e desliga', async () => {
+      await request(app.getHttpServer())
+        .put('/chamadas/config')
+        .set(com())
+        .send({ telefone: '(11) 90000-0001', tratamento: 'dona Maria', ativa: true })
+        .expect(200);
+      const r = await entrar({ From: FROM, CallSid: 'CA_ENTRADA_5' }).expect(200);
+      expect(r.text).toContain('Não há nada para atender agora.');
+      expect(r.text).toContain('<Hangup/>');
+    });
+
+    it('chamada pedida há mais de 60 s não vale', async () => {
+      const id = await nova();
+      await prisma.chamadaAssistida.update({ where: { id }, data: { criadaEm: new Date(Date.now() - 2 * 60_000) } });
+      const r = await entrar({ From: FROM, CallSid: 'CA_ENTRADA_6' }).expect(200);
+      expect(r.text).toContain('Não há nada para atender agora.');
+      expect((await prisma.chamadaAssistida.findUniqueOrThrow({ where: { id } })).sidTwilio).toBeNull();
+    });
+
+    it('chamada que já não está "pedida" não vale', async () => {
+      const id = await nova();
+      await request(app.getHttpServer()).post(`/chamadas/${id}/resultado`).set(com()).send({ resultado: 'desistiu' }).expect(204);
+      const r = await entrar({ From: FROM, CallSid: 'CA_ENTRADA_7' }).expect(200);
+      expect(r.text).toContain('Não há nada para atender agora.');
+    });
+
+    it('várias pedidas: vale a mais recente e as mais antigas expiram, sem eventos', async () => {
+      const velha = await nova();
+      await prisma.chamadaAssistida.update({ where: { id: velha }, data: { criadaEm: new Date(Date.now() - 30_000) } });
+      const recente = await nova();
+      const r = await entrar({ From: FROM, CallSid: 'CA_ENTRADA_8' }).expect(200);
+      expect(r.text).toContain(`<Parameter name="chamada" value="${recente}"`);
+      expect((await ver(recente)).estado).toBe('pedida');
+      const antiga = await prisma.chamadaAssistida.findUniqueOrThrow({ where: { id: velha } });
+      expect(antiga.estado).toBe('encerrada');
+      expect(antiga.encerradaEm).not.toBeNull();
+      expect(await prisma.eventoChamada.count({ where: { dispositivoId: a.id } })).toBe(0);
     });
   });
 

@@ -14,6 +14,7 @@ import { EventEmitter } from 'node:events';
 
 import { PrismaService } from '../prisma/prisma.service.js';
 import { hashDaChave, novaChave } from './chaves.js';
+import { mesmoTelefone } from './telefone.js';
 import {
   type DecisaoAssistente,
   type EstadoChamada,
@@ -28,6 +29,16 @@ export const ATRASO_TESTE_MS = Symbol('ATRASO_TESTE_MS');
 
 const LIMITE_POR_HORA = 6;
 const UMA_HORA = 60 * 60 * 1000;
+// A ligação do celular para a assistente chega logo depois do POST /chamadas.
+const JANELA_ENTRADA_MS = 60 * 1000;
+
+export type ModoEntrada = 'ligar' | 'receber';
+
+// "ligar" (padrão): o celular do idoso liga para o número da assistente e junta com quem ligou.
+// "receber" (antigo): a Twilio liga para o celular do idoso.
+export function modoEntrada(): ModoEntrada {
+  return process.env.ASSISTENTE_ENTRADA === 'receber' ? 'receber' : 'ligar';
+}
 
 export type ConfigChamadasDados = { telefone: string; tratamento: string; ativa: boolean };
 export type EventoChamadaDados = { id: string; tipo: string; numeroOrigem: string | null; frase: string | null; criadoEm: Date };
@@ -80,6 +91,8 @@ export class ChamadasService extends EventEmitter implements OnModuleDestroy {
     const chamada = await this.prisma.chamadaAssistida.create({
       data: { dispositivoId, numeroOrigem: numeroOrigem ?? null, estado: 'pedida' satisfies EstadoChamada },
     });
+    // Modo "ligar": quem liga é o celular; a chamada espera em "pedida" pelo /voz/entrada.
+    if (modoEntrada() === 'ligar') return { id: chamada.id };
     let sid: string;
     try {
       ({ sid } = await this.telefonia.ligar({ para: config.telefone, chamadaId: chamada.id }));
@@ -103,6 +116,8 @@ export class ChamadasService extends EventEmitter implements OnModuleDestroy {
   async pedirTeste(dispositivoId: string): Promise<{ id: string }> {
     const config = await this.prisma.configChamadas.findUnique({ where: { dispositivoId } });
     if (!config) throw new ConflictException('Configure as ligações assistidas antes de testar.');
+    // O teste de conferência do modo "ligar" fica para depois: o app liga a assistente sem testar.
+    if (modoEntrada() === 'ligar') throw new ConflictException({ motivo: 'modo_ligar' });
     await this.conferirLimite(dispositivoId);
 
     const teste = await this.prisma.testeInstalacao.create({ data: { dispositivoId } });
@@ -197,6 +212,38 @@ export class ChamadasService extends EventEmitter implements OnModuleDestroy {
     const config = await this.prisma.configChamadas.findUnique({ where: { dispositivoId: chamada.dispositivoId } });
     if (!config) return null;
     return { id: chamada.id, dispositivoId: chamada.dispositivoId, tratamento: config.tratamento, estado: chamada.estado };
+  }
+
+  /**
+   * O celular de um idoso ligou para o número da assistente (From): a chamada "pedida" mais recente
+   * dele, criada há no máximo 60 s, recebe o CallSid desta ligação. As outras "pedidas" do mesmo
+   * aparelho expiram (encerradas, sem evento). null se o número não é de ninguém ou nada espera.
+   */
+  async chamadaDeEntrada(from: string | undefined, callSid: string | undefined): Promise<string | null> {
+    const digitos = (from ?? '').replace(/\D/g, '');
+    if (digitos.length < 8) return null;
+    // Os 8 últimos dígitos não mudam com +55, 0 + operadora ou o 9 extra; o resto confere em mesmoTelefone.
+    const configs = await this.prisma.configChamadas.findMany({
+      where: { telefone: { endsWith: digitos.slice(-8) } },
+      select: { dispositivoId: true, telefone: true },
+    });
+    const aparelhos = configs.filter((c) => mesmoTelefone(from, c.telefone)).map((c) => c.dispositivoId);
+    if (aparelhos.length === 0) return null;
+    const chamada = await this.prisma.chamadaAssistida.findFirst({
+      where: {
+        dispositivoId: { in: aparelhos },
+        estado: 'pedida',
+        criadaEm: { gte: new Date(Date.now() - JANELA_ENTRADA_MS) },
+      },
+      orderBy: { criadaEm: 'desc' },
+    });
+    if (!chamada) return null;
+    await this.prisma.chamadaAssistida.updateMany({
+      where: { dispositivoId: chamada.dispositivoId, estado: 'pedida', id: { not: chamada.id } },
+      data: { estado: 'encerrada' satisfies EstadoChamada, encerradaEm: new Date() },
+    });
+    if (callSid) await this.prisma.chamadaAssistida.update({ where: { id: chamada.id }, data: { sidTwilio: callSid } });
+    return chamada.id;
   }
 
   // A Twilio avisou que a ligação acabou: fecha a chamada se ainda estiver aberta.

@@ -7,7 +7,7 @@ import { ATRASO_TESTE_MS, ChamadasService } from '../src/chamadas/chamadas.servi
 import { TELEFONIA } from '../src/chamadas/tipos.js';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { criarDispositivo, limparChamadas } from './apoio-chamadas.js';
+import { criarDispositivo, doTeste, limparChamadas } from './apoio-chamadas.js';
 
 const TELEFONE = '+5511900000001';
 const ORIGEM = '+5511900000042';
@@ -50,6 +50,8 @@ describe('chamadas (e2e)', () => {
     }[];
 
   beforeAll(async () => {
+    // O modo antigo (a Twilio liga para o idoso); o modo "ligar" tem o seu bloco.
+    process.env.ASSISTENTE_ENTRADA = 'receber';
     ({ app, ligar } = await montarApp());
     prisma = app.get(PrismaService);
     servico = app.get(ChamadasService);
@@ -65,10 +67,10 @@ describe('chamadas (e2e)', () => {
 
   beforeEach(async () => {
     ligar.mockClear();
-    await prisma.testeInstalacao.deleteMany();
-    await prisma.eventoChamada.deleteMany();
-    await prisma.chamadaAssistida.deleteMany();
-    await prisma.configChamadas.deleteMany();
+    await prisma.testeInstalacao.deleteMany({ where: doTeste() });
+    await prisma.eventoChamada.deleteMany({ where: doTeste() });
+    await prisma.chamadaAssistida.deleteMany({ where: doTeste() });
+    await prisma.configChamadas.deleteMany({ where: doTeste() });
   });
 
   describe('chave do aparelho', () => {
@@ -99,6 +101,8 @@ describe('chamadas (e2e)', () => {
         ativa: true,
         numeroAssistente: process.env.TWILIO_NUMERO,
         contaDeTeste: process.env.TWILIO_CONTA_DE_TESTE === 'true',
+        modo: 'receber',
+        numeroDiscagem: process.env.TWILIO_NUMERO,
       });
     });
 
@@ -337,6 +341,65 @@ describe('chamadas (e2e)', () => {
       await duasLigacoes();
       await request(app.getHttpServer()).post(`/chamadas/teste/${id}/resultado`).set(com(b)).send({ passou: true }).expect(404);
       await request(app.getHttpServer()).post('/chamadas/teste/nao-existe/resultado').set(com(a)).send({ passou: true }).expect(404);
+    });
+  });
+
+  describe('modo ligar (o celular liga para a assistente)', () => {
+    const numeroAntes = process.env.TWILIO_NUMERO;
+    const discagemAntes = process.env.TWILIO_NUMERO_DISCAGEM;
+    beforeEach(() => {
+      process.env.ASSISTENTE_ENTRADA = 'ligar';
+      process.env.TWILIO_NUMERO = '+15550000099';
+      delete process.env.TWILIO_NUMERO_DISCAGEM;
+    });
+    afterEach(() => {
+      process.env.ASSISTENTE_ENTRADA = 'receber';
+      process.env.TWILIO_NUMERO = numeroAntes;
+      if (discagemAntes === undefined) delete process.env.TWILIO_NUMERO_DISCAGEM;
+      else process.env.TWILIO_NUMERO_DISCAGEM = discagemAntes;
+    });
+
+    it('POST /chamadas só cria a chamada "pedida", sem pedir à Twilio para ligar', async () => {
+      await configurar(a).expect(200);
+      const r = await pedir(a).expect(201);
+      expect(ligar).not.toHaveBeenCalled();
+      const chamada = await prisma.chamadaAssistida.findUniqueOrThrow({ where: { id: r.body.id } });
+      expect(chamada).toMatchObject({ estado: 'pedida', numeroOrigem: ORIGEM, sidTwilio: null });
+    });
+
+    it('o limite por hora continua valendo', async () => {
+      await configurar(b).expect(200);
+      for (let i = 0; i < 6; i++) await pedir(b).expect(201);
+      await pedir(b).expect(429);
+    });
+
+    it('GET /chamadas/config devolve modo e número a discar (TWILIO_NUMERO sem o de discagem)', async () => {
+      await configurar(a).expect(200);
+      const r = await request(app.getHttpServer()).get('/chamadas/config').set(com(a)).expect(200);
+      expect(r.body).toMatchObject({ modo: 'ligar', numeroAssistente: '+15550000099', numeroDiscagem: '+15550000099' });
+    });
+
+    it('TWILIO_NUMERO_DISCAGEM, se existir, é o número a discar', async () => {
+      process.env.TWILIO_NUMERO_DISCAGEM = '0015550000099';
+      await configurar(a).expect(200);
+      const r = await request(app.getHttpServer()).get('/chamadas/config').set(com(a)).expect(200);
+      expect(r.body).toMatchObject({ modo: 'ligar', numeroDiscagem: '0015550000099' });
+    });
+
+    it('sem ASSISTENTE_ENTRADA vale o modo ligar', async () => {
+      delete process.env.ASSISTENTE_ENTRADA;
+      await configurar(a).expect(200);
+      await pedir(a).expect(201);
+      expect(ligar).not.toHaveBeenCalled();
+      const r = await request(app.getHttpServer()).get('/chamadas/config').set(com(a)).expect(200);
+      expect(r.body.modo).toBe('ligar');
+    });
+
+    it('o teste de instalação fica para depois: 409 { motivo: "modo_ligar" } e não liga', async () => {
+      await configurar(a).expect(200);
+      const r = await request(app.getHttpServer()).post('/chamadas/teste').set(com(a)).send({}).expect(409);
+      expect(r.body).toMatchObject({ motivo: 'modo_ligar' });
+      expect(ligar).not.toHaveBeenCalled();
     });
   });
 });

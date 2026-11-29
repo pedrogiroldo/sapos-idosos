@@ -6,7 +6,7 @@ import { AppModule } from '../src/app.module.js';
 import { LimpezaChamadas } from '../src/chamadas/limpeza.js';
 import { TELEFONIA } from '../src/chamadas/tipos.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { criarDispositivo, limparChamadas } from './apoio-chamadas.js';
+import { criarDispositivo, doTeste, limparChamadas } from './apoio-chamadas.js';
 
 const DIA = 24 * 60 * 60 * 1000;
 
@@ -37,9 +37,9 @@ describe('LimpezaChamadas (e2e)', () => {
   });
 
   beforeEach(async () => {
-    await prisma.testeInstalacao.deleteMany();
-    await prisma.eventoChamada.deleteMany();
-    await prisma.chamadaAssistida.deleteMany();
+    await prisma.testeInstalacao.deleteMany({ where: doTeste() });
+    await prisma.eventoChamada.deleteMany({ where: doTeste() });
+    await prisma.chamadaAssistida.deleteMany({ where: doTeste() });
   });
 
   it('apaga o que tem mais de 30 dias e guarda o resto', async () => {
@@ -64,9 +64,9 @@ describe('LimpezaChamadas (e2e)', () => {
 
     expect(await limpeza.limpar(agora)).toEqual({ chamadas: 1, eventos: 1 });
 
-    expect((await prisma.chamadaAssistida.findMany()).map((c) => c.id)).toEqual(['nova']);
-    expect((await prisma.eventoChamada.findMany()).map((e) => e.id)).toEqual(['ev-novo']);
-    expect((await prisma.testeInstalacao.findMany()).map((t) => t.id)).toEqual(['te-novo']);
+    expect((await prisma.chamadaAssistida.findMany({ where: doTeste() })).map((c) => c.id)).toEqual(['nova']);
+    expect((await prisma.eventoChamada.findMany({ where: doTeste() })).map((e) => e.id)).toEqual(['ev-novo']);
+    expect((await prisma.testeInstalacao.findMany({ where: doTeste() })).map((t) => t.id)).toEqual(['te-novo']);
   });
 
   it('sem nada velho não apaga nada', async () => {

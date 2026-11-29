@@ -9,6 +9,17 @@ const STATUS_FINAIS = new Set(['completed', 'failed', 'busy', 'no-answer']);
 
 type Formulario = Record<string, string>;
 
+// Liga a ligação ao nosso WebSocket pelo ConversationRelay, com o id da chamada como parâmetro.
+function conversationRelay(chamada: string): string {
+  const resposta = new twilio.twiml.VoiceResponse();
+  const base = process.env.URL_PUBLICA ?? '';
+  const relay = resposta
+    .connect({ action: `${base}/voz/fim` })
+    .conversationRelay({ url: `${base.replace(/^http/, 'ws')}/voz/ws`, language: 'pt-BR' });
+  relay.parameter({ name: 'chamada', value: chamada });
+  return resposta.toString();
+}
+
 @Controller('voz')
 export class TwimlController {
   constructor(private readonly chamadas: ChamadasService) {}
@@ -25,16 +36,29 @@ export class TwimlController {
     @Query('chamada') chamada?: string,
   ): Promise<string> {
     validarAssinatura(assinatura, req.originalUrl, corpo);
-    const resposta = new twilio.twiml.VoiceResponse();
     if (typeof chamada !== 'string' || !(await this.chamadas.buscarParaVoz(chamada))) {
+      const resposta = new twilio.twiml.VoiceResponse();
       resposta.hangup();
       return resposta.toString();
     }
-    const base = process.env.URL_PUBLICA ?? '';
-    const relay = resposta
-      .connect({ action: `${base}/voz/fim` })
-      .conversationRelay({ url: `${base.replace(/^http/, 'ws')}/voz/ws`, language: 'pt-BR' });
-    relay.parameter({ name: 'chamada', value: chamada });
+    return conversationRelay(chamada);
+  }
+
+  // URL de voz do número da assistente: o celular do idoso ligou (modo "ligar"). From = idoso.
+  @Post('entrada')
+  @HttpCode(200)
+  @Header('content-type', 'text/xml')
+  async entrada(
+    @Headers('x-twilio-signature') assinatura: string | undefined,
+    @Req() req: Request,
+    @Body() corpo: Formulario,
+  ): Promise<string> {
+    validarAssinatura(assinatura, req.originalUrl, corpo);
+    const chamada = await this.chamadas.chamadaDeEntrada(corpo?.From, corpo?.CallSid);
+    if (chamada) return conversationRelay(chamada);
+    const resposta = new twilio.twiml.VoiceResponse();
+    resposta.say({ language: 'pt-BR' }, 'Este número é da assistente de proteção. Não há nada para atender agora.');
+    resposta.hangup();
     return resposta.toString();
   }
 
