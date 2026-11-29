@@ -23,6 +23,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.widget.FrameLayout
@@ -39,6 +40,8 @@ class ChamadaActivity : Activity() {
   private val principal = Handler(Looper.getMainLooper())
   private var pararDeObservar: (() -> Unit)? = null
   private var visivel = false
+  /** Esta instância está somada em `EstadoLigacao.telasVisiveis`. */
+  private var contada = false
   private var proximidade: PowerManager.WakeLock? = null
   private var textoTempo: TextView? = null
   private var raizAtual: Raiz? = null
@@ -71,11 +74,15 @@ class ChamadaActivity : Activity() {
   override fun onStart() {
     super.onStart()
     seguro("rebaixar a notificação de toque") {
-      if (!visivel) visiveis++
-      EstadoLigacao.telaVisivel = visiveis > 0
+      if (!contada) {
+        EstadoLigacao.telasVisiveis++
+        contada = true
+      }
       // A tela está à vista: a notificação de toque sai do canal de pop-up (fica a silenciosa, com os botões).
       val tela = EstadoLigacao.tela
-      if (tela is Tela.Tocando || tela is Tela.Golpe) NotificacaoLigacao.mostrar(this, tela, telaVisivel = true)
+      if (tela is Tela.Tocando || tela is Tela.Golpe) {
+        NotificacaoLigacao.mostrar(this, tela, TipoNotificacao.TOQUE_SILENCIOSO)
+      }
     }
     seguro("começar a observar") {
       visivel = true
@@ -90,14 +97,15 @@ class ChamadaActivity : Activity() {
 
   override fun onStop() {
     seguro("devolver a notificação de toque") {
-      if (visivel) visiveis = (visiveis - 1).coerceAtLeast(0)
-      EstadoLigacao.telaVisivel = visiveis > 0
-      // Saiu da frente ainda tocando (ex.: Home): volta a de alta importância, para achar a ligação.
+      if (contada) {
+        EstadoLigacao.telasVisiveis = (EstadoLigacao.telasVisiveis - 1).coerceAtLeast(0)
+        contada = false
+      }
+      // Saiu da frente ainda tocando (Home, ou a tela apagou): volta a de alta importância, para achar a ligação.
       val tela = EstadoLigacao.tela
       val acordado = getSystemService(PowerManager::class.java)?.isInteractive ?: true
-      if (!EstadoLigacao.telaVisivel && realertarAoSair(tela, acordado)) {
-        NotificacaoLigacao.mostrar(this, tela, telaVisivel = false)
-      }
+      val tipo = aoSairDaTela(tela, acordado)
+      if (!EstadoLigacao.telaVisivel && tipo != null) NotificacaoLigacao.mostrar(this, tela, tipo)
     }
     seguro("parar de observar") {
       visivel = false
@@ -167,6 +175,7 @@ class ChamadaActivity : Activity() {
     aplicarMargens(raiz)
     setContentView(raiz)
     pintarBarras(fundo)
+    manterTelaAcesa(tela is Tela.Tocando || tela is Tela.Golpe)
     atualizarProximidade(tela, rota)
     if (tela is Tela.EmLigacao && visivel) principal.post(relogio)
   }
@@ -454,6 +463,16 @@ class ChamadaActivity : Activity() {
     getDrawable(id)?.mutate()?.apply { setTint(cor) }
 
   // ---------- janela ----------
+
+  /** Enquanto toca, a tela não apaga sozinha por tempo (o botão liga/desliga ainda apaga). */
+  private fun manterTelaAcesa(manter: Boolean) {
+    try {
+      if (manter) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+      else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    } catch (e: Throwable) {
+      Log.w(TAG, "Falha ao manter a tela acesa", e)
+    }
+  }
 
   private fun configurarJanela() {
     // Fundo claro desde o primeiro quadro, mesmo com o aparelho no tema escuro.
@@ -780,8 +799,6 @@ class ChamadaActivity : Activity() {
   }
 
   private companion object {
-    // Instâncias entre onStart e onStop: a que fecha pode parar depois de a nova já ter aparecido.
-    var visiveis = 0
     const val TAG = "SaposLigacao"
     const val ESCALA_MAXIMA = 1.3f
     const val OPACIDADE_DESABILITADO = 0.6f

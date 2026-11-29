@@ -71,26 +71,51 @@ class NotificacaoToqueTest {
     assertEquals(setOf(toque, silenciosa, emCurso), idsACancelar(TipoNotificacao.NENHUMA))
   }
 
-  @Test fun aoSairDaTelaDeToqueComOAparelhoAcordadoVoltaAAlertar() {
-    assertTrue(realertarAoSair(tocando, aparelhoAcordado = true))
-    assertTrue(realertarAoSair(golpe, aparelhoAcordado = true))
+  @Test fun aoSairDaTelaDeToqueComOAparelhoAcordadoVoltaAAlertarComTelaCheia() {
+    assertEquals(TipoNotificacao.TOQUE_ALERTA, aoSairDaTela(tocando, aparelhoAcordado = true))
+    assertEquals(TipoNotificacao.TOQUE_ALERTA, aoSairDaTela(golpe, aparelhoAcordado = true))
   }
 
-  // Apagar a tela (botão liga/desliga) também para a activity; a tela cheia aí reacenderia o aparelho.
-  @Test fun aoApagarATelaNaoRealerta() {
-    assertFalse(realertarAoSair(tocando, aparelhoAcordado = false))
-    assertFalse(realertarAoSair(golpe, aparelhoAcordado = false))
+  // Aparelho apagado (por tempo ou pelo botão): volta a de alta importância, mas sem tela cheia, que o reacenderia.
+  @Test fun aoSairComOAparelhoApagadoAlertaSemTelaCheia() {
+    assertEquals(TipoNotificacao.TOQUE_ALERTA_SEM_TELA_CHEIA, aoSairDaTela(tocando, aparelhoAcordado = false))
+    assertEquals(TipoNotificacao.TOQUE_ALERTA_SEM_TELA_CHEIA, aoSairDaTela(golpe, aparelhoAcordado = false))
   }
 
-  @Test fun foraDoToqueNaoRealerta() {
-    for (tela in listOf(chamando, emLigacao, Tela.Fechar)) assertFalse(realertarAoSair(tela, aparelhoAcordado = true))
+  @Test fun foraDoToqueSairDaTelaNaoMudaANotificacao() {
+    for (tela in listOf(chamando, emLigacao, Tela.Fechar)) {
+      for (acordado in listOf(true, false)) assertNull(aoSairDaTela(tela, acordado))
+    }
   }
 
-  @Test fun telaVisivelComecaFalsaEVoltaAoReiniciar() {
+  @Test fun alertaSemTelaCheiaEADeAltaImportanciaSemTelaCheia() {
+    for (tela in listOf(tocando, golpe)) {
+      val alerta = conteudoNotificacao(tela, TipoNotificacao.TOQUE_ALERTA)!!
+      val semTelaCheia = conteudoNotificacao(tela, TipoNotificacao.TOQUE_ALERTA_SEM_TELA_CHEIA)!!
+      assertEquals(alerta.titulo, semTelaCheia.titulo)
+      assertEquals(alerta.texto, semTelaCheia.texto)
+      assertEquals(alerta.acoes, semTelaCheia.acoes)
+      assertFalse(semTelaCheia.telaCheia)
+      assertFalse(semTelaCheia.alertaUmaVez)
+      assertEquals(NotificacaoLigacao.CANAL, semTelaCheia.canal)
+      assertEquals(NotificacaoLigacao.ID_TOQUE, semTelaCheia.id)
+    }
+    assertEquals(setOf(NotificacaoLigacao.ID_TOQUE_SILENCIOSO), idsACancelar(TipoNotificacao.TOQUE_ALERTA_SEM_TELA_CHEIA))
+  }
+
+  @Test fun contagemDeTelasVisiveis() {
     EstadoLigacao.reiniciar()
     assertFalse(EstadoLigacao.telaVisivel)
-    EstadoLigacao.telaVisivel = true
+    EstadoLigacao.telasVisiveis = 2
+    assertTrue(EstadoLigacao.telaVisivel)
+    EstadoLigacao.telasVisiveis = 0
+    assertFalse(EstadoLigacao.telaVisivel)
+  }
+
+  @Test fun reiniciarZeraAContagem() {
+    EstadoLigacao.telasVisiveis = 1
     EstadoLigacao.reiniciar()
+    assertEquals(0, EstadoLigacao.telasVisiveis)
     assertFalse(EstadoLigacao.telaVisivel)
   }
 }

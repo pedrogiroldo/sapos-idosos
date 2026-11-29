@@ -43,8 +43,10 @@ object EstadoLigacao {
   /**
    * A `ChamadaActivity` está à vista (entre onStart e onStop). Com ela visível, a notificação de toque vai para o
    * canal silencioso: senão o Android a mostraria como pop-up por cima da própria tela.
+   * Contagem, não booleano: a instância que fecha pode parar depois de a nova já ter aparecido.
    */
-  var telaVisivel: Boolean = false
+  var telasVisiveis: Int = 0
+  val telaVisivel: Boolean get() = telasVisiveis > 0
 
   /** Relógio monotônico em ms (injetável nos testes). */
   var agora: () -> Long = { System.nanoTime() / 1_000_000 }
@@ -77,7 +79,7 @@ object EstadoLigacao {
     ouvintes.clear()
     ultimaVez.clear()
     controle = null
-    telaVisivel = false
+    telasVisiveis = 0
     aoErro = { _, _ -> }
     agora = { System.nanoTime() / 1_000_000 }
     tela = Tela.Fechar

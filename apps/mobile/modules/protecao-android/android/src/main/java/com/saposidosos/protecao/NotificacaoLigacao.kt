@@ -17,11 +17,13 @@ data class AcaoNotificacao(val acao: AcaoLigacao, val rotulo: String)
 /**
  * Qual notificação a ligação mostra:
  * - `TOQUE_ALERTA`: tocando/golpe sem a nossa tela à vista — alta importância, tela cheia (reserva e tela bloqueada);
+ * - `TOQUE_ALERTA_SEM_TELA_CHEIA`: a tela de toque saiu da frente com o aparelho apagado — alta importância (aparece
+ *   na tela de bloqueio, com os botões), mas sem tela cheia, que reacenderia o aparelho;
  * - `TOQUE_SILENCIOSO`: tocando/golpe com a `ChamadaActivity` visível — mesmos botões, sem pop-up por cima dela;
  * - `EM_CURSO`: chamando/em ligação, contínua e silenciosa;
  * - `NENHUMA`: ligação fechada.
  */
-enum class TipoNotificacao { TOQUE_ALERTA, TOQUE_SILENCIOSO, EM_CURSO, NENHUMA }
+enum class TipoNotificacao { TOQUE_ALERTA, TOQUE_ALERTA_SEM_TELA_CHEIA, TOQUE_SILENCIOSO, EM_CURSO, NENHUMA }
 
 /** Com a tela da ligação à vista o Android ainda mostraria a de alta importância como pop-up: ela desce de canal. */
 fun qualNotificacao(tela: Tela, telaVisivel: Boolean): TipoNotificacao = when (tela) {
@@ -32,7 +34,7 @@ fun qualNotificacao(tela: Tela, telaVisivel: Boolean): TipoNotificacao = when (t
 
 /** IDs que saem ao postar cada tipo. Uma segunda ligação tocando não tira a contínua. */
 fun idsACancelar(tipo: TipoNotificacao): Set<Int> = when (tipo) {
-  TipoNotificacao.TOQUE_ALERTA -> setOf(NotificacaoLigacao.ID_TOQUE_SILENCIOSO)
+  TipoNotificacao.TOQUE_ALERTA, TipoNotificacao.TOQUE_ALERTA_SEM_TELA_CHEIA -> setOf(NotificacaoLigacao.ID_TOQUE_SILENCIOSO)
   TipoNotificacao.TOQUE_SILENCIOSO -> setOf(NotificacaoLigacao.ID_TOQUE)
   TipoNotificacao.EM_CURSO -> setOf(NotificacaoLigacao.ID_TOQUE, NotificacaoLigacao.ID_TOQUE_SILENCIOSO)
   TipoNotificacao.NENHUMA ->
@@ -40,12 +42,16 @@ fun idsACancelar(tipo: TipoNotificacao): Set<Int> = when (tipo) {
 }
 
 /**
- * A tela de toque deixou de ser visível: volta a de alta importância (ex.: o idoso apertou Home), para ele achar a
- * ligação. Com o aparelho apagado (botão liga/desliga) não: a tela cheia reacenderia o aparelho, e a activity
- * continua por cima da tela de bloqueio quando ele acender.
+ * A tela de toque deixou de ser visível: volta a de alta importância, para a ligação não sumir. Acordado (ex.: o idoso
+ * apertou Home) com tela cheia; apagado (por tempo ou pelo botão) sem ela, que reacenderia o aparelho — a notificação
+ * fica na tela de bloqueio com Atender/Recusar, mesmo que a activity não volte por cima dela.
+ * `null`: fora do toque, nada muda.
  */
-fun realertarAoSair(tela: Tela, aparelhoAcordado: Boolean): Boolean =
-  aparelhoAcordado && qualNotificacao(tela, telaVisivel = false) == TipoNotificacao.TOQUE_ALERTA
+fun aoSairDaTela(tela: Tela, aparelhoAcordado: Boolean): TipoNotificacao? = when (tela) {
+  is Tela.Tocando, is Tela.Golpe ->
+    if (aparelhoAcordado) TipoNotificacao.TOQUE_ALERTA else TipoNotificacao.TOQUE_ALERTA_SEM_TELA_CHEIA
+  else -> null
+}
 
 data class ConteudoNotificacao(
   val titulo: String,
@@ -54,19 +60,25 @@ data class ConteudoNotificacao(
   val tipo: TipoNotificacao,
 ) {
   val telaCheia: Boolean get() = tipo == TipoNotificacao.TOQUE_ALERTA
-  val canal: String get() = if (telaCheia) NotificacaoLigacao.CANAL else NotificacaoLigacao.CANAL_EM_CURSO
+  /** Canal `ligacao`, de alta importância (com ou sem tela cheia). */
+  val altaImportancia: Boolean
+    get() = tipo == TipoNotificacao.TOQUE_ALERTA || tipo == TipoNotificacao.TOQUE_ALERTA_SEM_TELA_CHEIA
+  val canal: String get() = if (altaImportancia) NotificacaoLigacao.CANAL else NotificacaoLigacao.CANAL_EM_CURSO
   val id: Int get() = when (tipo) {
-    TipoNotificacao.TOQUE_ALERTA -> NotificacaoLigacao.ID_TOQUE
+    TipoNotificacao.TOQUE_ALERTA, TipoNotificacao.TOQUE_ALERTA_SEM_TELA_CHEIA -> NotificacaoLigacao.ID_TOQUE
     TipoNotificacao.TOQUE_SILENCIOSO -> NotificacaoLigacao.ID_TOQUE_SILENCIOSO
     else -> NotificacaoLigacao.ID_EM_CURSO
   }
   // Só a de alta importância alerta a cada vez: ela precisa alertar (e abrir em tela cheia) a cada ligação.
-  val alertaUmaVez: Boolean get() = !telaCheia
+  val alertaUmaVez: Boolean get() = !altaImportancia
 }
 
 /** Dados da notificação de cada tela (puro, testável na JVM); `null` em `Fechar`. */
-fun conteudoNotificacao(tela: Tela, telaVisivel: Boolean = false): ConteudoNotificacao? {
-  val tipo = qualNotificacao(tela, telaVisivel)
+fun conteudoNotificacao(tela: Tela, telaVisivel: Boolean = false): ConteudoNotificacao? =
+  conteudoNotificacao(tela, qualNotificacao(tela, telaVisivel))
+
+/** Conteúdo com o tipo já escolhido (ex.: `aoSairDaTela`). */
+fun conteudoNotificacao(tela: Tela, tipo: TipoNotificacao): ConteudoNotificacao? {
   return when (tela) {
     is Tela.Tocando -> ConteudoNotificacao(
       "Estão ligando para você",
@@ -116,9 +128,9 @@ object NotificacaoLigacao {
   private const val TAG = "SaposLigacao"
 
   @SuppressLint("MissingPermission") // sem permissão o Android só não mostra; a activity abre direto
-  fun mostrar(context: Context, tela: Tela, telaVisivel: Boolean = EstadoLigacao.telaVisivel) {
+  fun mostrar(context: Context, tela: Tela, tipo: TipoNotificacao = qualNotificacao(tela, EstadoLigacao.telaVisivel)) {
     try {
-      val conteudo = conteudoNotificacao(tela, telaVisivel) ?: return cancelar(context)
+      val conteudo = conteudoNotificacao(tela, tipo) ?: return cancelar(context)
       criarCanais(context)
       val abrirTela = PendingIntent.getActivity(
         context,
@@ -135,8 +147,9 @@ object NotificacaoLigacao {
         .setOngoing(true)
         .setOnlyAlertOnce(conteudo.alertaUmaVez)
         .setContentIntent(abrirTela)
-      if (conteudo.telaCheia) {
-        builder.setPriority(NotificationCompat.PRIORITY_MAX).setFullScreenIntent(abrirTela, true)
+      if (conteudo.altaImportancia) {
+        builder.setPriority(NotificationCompat.PRIORITY_MAX)
+        if (conteudo.telaCheia) builder.setFullScreenIntent(abrirTela, true)
       } else {
         builder.setPriority(NotificationCompat.PRIORITY_LOW).setSilent(true)
       }
