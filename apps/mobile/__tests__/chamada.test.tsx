@@ -121,6 +121,22 @@ describe('tela de chamada', () => {
     expect(enviarTecla).toHaveBeenCalledWith('5');
   });
 
+  it('com o teclado aberto, "Desligar" continua na tela e desliga', async () => {
+    estado.mockReturnValue(base);
+    await render(<Chamada />);
+    await fireEvent.press(screen.getByText('Teclado'));
+    await fireEvent.press(screen.getByText('Desligar'));
+    expect(desligar).toHaveBeenCalledTimes(1);
+  });
+
+  it('relê o estado depois de assinar, para não perder um evento', async () => {
+    estado.mockReset();
+    estado.mockReturnValueOnce({ ...base, recebendo: true }).mockReturnValue(base);
+    await render(<Chamada />);
+    expect(screen.getByText('Desligar')).toBeTruthy();
+    expect(screen.queryByText('Atender')).toBeNull();
+  });
+
   it('para de ouvir ao sair', async () => {
     const { unmount } = await render(<Chamada />);
     await unmount();

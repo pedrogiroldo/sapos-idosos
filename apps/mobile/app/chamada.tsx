@@ -26,6 +26,8 @@ export default function Chamada() {
 
   useEffect(() => {
     const assinatura = aoMudarChamada(setEstado);
+    // Pode ter havido mudança entre o estado inicial e a assinatura.
+    setEstado(estadoChamada());
     return () => assinatura.remove();
   }, []);
 
@@ -126,15 +128,17 @@ export default function Chamada() {
               <Text style={[type.pLabel, { color: tema.ink }]}>Teclado</Text>
             </Pressable>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={desligar}
-            style={[styles.botao, styles.desligar, { backgroundColor: tema.danger }]}
-          >
-            <Text style={[type.pAction, styles.textoDesligar, { color: tema.onDanger }]}>Desligar</Text>
-          </Pressable>
         </View>
       )}
+      {!estado.recebendo ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={desligar}
+          style={[styles.botao, styles.desligar, { backgroundColor: tema.danger }]}
+        >
+          <Text style={[type.pAction, styles.textoDesligar, { color: tema.onDanger }]}>Desligar</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
