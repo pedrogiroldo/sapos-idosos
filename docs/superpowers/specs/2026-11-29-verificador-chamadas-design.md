@@ -93,6 +93,7 @@ Fontes de preço (lidas em 29/11/2026): https://www.twilio.com/en-us/voice/prici
 - O plano é para execução imediata.
 - Começar na conta de teste da Twilio que o time já tem (com número); pôr crédito só se a medição pedir.
 - Design aprovado pelo Pedro em 29/11.
+- **Uma pergunta só** (29/11, durante a execução): a assistente não conversa com quem liga. Faz uma pergunta ("quem fala e o que deseja?"), ouve uma resposta e decide, como a triagem de chamadas do iPhone. Onde este documento fala em "conversa", "até 4 falas" ou "90 s", vale: uma resposta, 30 s de espera.
 - Sem CNPJ; nada de número com análise de documentos.
 - Operadora: Claro ou TIM; a funcionalidade vale só onde funcionar, por enquanto.
 - Twilio no começo; trocar por servidor próprio depois, se escalar.

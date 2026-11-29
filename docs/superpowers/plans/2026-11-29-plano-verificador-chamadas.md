@@ -51,6 +51,8 @@ Rulings do executor, registrados aqui porque mudam o que as tarefas dizem:
 3. **Motor de verificação:** usa as regras de `@sapos/regras` direto, mais as regras de telefone (Task 5). Não grava a fala.
 4. **Fase 0** depende de uma pessoa com o aparelho. As tarefas que não dependem dela (3, 4, 5, 7, 8, 10, 11, 12) andam antes; a Task 9 é escrita conforme a documentação do Android e ajustada com o que o Teste 0.4 medir.
 
+5. **Uma pergunta só (pedido do Pedro, 29/11, durante a execução):** a assistente não conversa. Faz a pergunta de abertura, ouve **uma** resposta e decide (legítimo → toca com o resumo; golpe → despede e desliga; não deu para saber → toca com cuidado). Sai o limite de 4 falas (vira 1), a espera pela resposta cai de 90 s para 30 s na API, e o agente só classifica (não produz fala de continuação; `continuar` vira `sem_certeza`). Vale sobre o texto das Tasks 4 e 5 e das Global Constraints.
+
 Cada tarefa afetada traz um bloco "Ajuste de execução" que vale sobre o texto original dela.
 
 ---
@@ -331,6 +333,8 @@ export class ConversaVoz {
 - [ ] **Step 9: Commit** — `feat(api): voz da assistente pelo ConversationRelay`
 
 ### Task 5: Agente atendente (Mastra) e motor de verificação provisório
+
+> **Mudança de requisito (29/11): uma pergunta só.** A assistente não conversa: ouve uma única resposta e decide. O agente recebe a fala de abertura e a única fala de quem ligou e devolve só a classificação: schema `{ decisao: 'legitimo' | 'golpe' | 'sem_certeza'; quem?: string; motivo?: string; frase?: string }` (sem `fala`, sem `continuar`). Resposta vaga, só "alô", silêncio ou ruído → `sem_certeza`. No `experimentar.ts`, o caso `"alô? quem é?"` espera `sem_certeza`. O prompt não fala em "uma pergunta por vez" nem em conduzir conversa.
 
 > **Ajuste de execução (29/11).** A API já existe (branch `feat/motor-golpe-whatsapp` do João, mesclada nesta branch): NestJS 12 em ESM (imports com `.js`), Prisma 7 (`src/generated/prisma`, `PrismaService` em `src/prisma/`), **vitest** (unitários `src/**/*.spec.ts` com `pnpm --filter api test <padrão>`; e2e `test/*.e2e-spec.ts` com `pnpm --filter api test:e2e <padrão>`, contra o Postgres do `docker-compose.yml` e `apps/api/.env`), `@nestjs/throttler`, `twilio`, `@mastra/core`, `@sapos/regras`. **Não há Better Auth nem sessão.** Siga os padrões desses arquivos (veja `src/whatsapp/` e `src/verificacao/`). Onde este texto disser jest, `SessaoGuard`, `@UsuarioId()` ou `usuarioId`, vale o que está neste ajuste.
 >
