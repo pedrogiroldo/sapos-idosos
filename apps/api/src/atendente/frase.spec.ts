@@ -26,11 +26,18 @@ describe('limparFrase', () => {
   });
 
   it('nunca diz que é seguro', () => {
-    expect(limparFrase('Ana, da clínica, é segura.')).toBeNull();
+    expect(limparFrase('É seguro atender.')).toBeNull();
     expect(limparFrase('Essa ligação é segura')).toBeNull();
-    expect(
-      limparFrase('Rita, do banco, quer confirmar um dado seguro.'),
-    ).toBeNull();
+    expect(limparFrase('Está totalmente seguro')).toBeNull();
+  });
+
+  it('aceita palavras que só parecem com seguro', () => {
+    for (const f of [
+      'Carlos, da seguradora, quer falar do seguro do carro.',
+      'Alguém, da central de segurança, quer falar com você.',
+    ]) {
+      expect(limparFrase(f)).toBe(f);
+    }
   });
 
   it('corta em 90 caracteres e termina com ponto', () => {

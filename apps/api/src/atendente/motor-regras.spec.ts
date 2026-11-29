@@ -12,6 +12,11 @@ describe('MotorRegras', () => {
     'instale um aplicativo pra eu te ajudar',
     'baixe o anydesk que eu entro no seu celular',
     'sou do INSS, me informe o CPF e a senha',
+    'me fala o código que chegou por SMS',
+    'mãe, mudei de número, me manda um pix',
+    'aqui é do setor de fraudes, precisa confirmar o cartão',
+    'me transfere 500 reais agora, é urgente',
+    'sou gerente do banco, o senhor tem que informar a senha',
   ])('golpe: %s', async (texto) => {
     const r = await motor.verificar(texto);
     expect(r.veredito).toBe('golpe');
@@ -29,6 +34,11 @@ describe('MotorRegras', () => {
     'a senha do portão é a mesma de sempre?',
     'me passa o pix do seu filho que eu anoto',
     'sou do banco, é sobre sua conta',
+    'Pode confirmar seus dados? É só pra ficha da consulta',
+    'Me fala o código do portão',
+    'me passa a senha do wi-fi',
+    'Pode fazer o pagamento direto na clínica',
+    'Sou da operadora do seu plano, preciso do CPF do titular',
   ])('sem certeza: %s', async (texto) => {
     const r = await motor.verificar(texto);
     expect(r.veredito).toBe('sem_certeza');
