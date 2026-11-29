@@ -137,6 +137,9 @@ class ProtecaoAndroidModule : Module() {
 
     Function("cancelarAlerta") { AlertaNotificacao.cancelar(context) }
 
+    // Tira o aviso de ligação perdida e marca as perdidas como vistas (se for o Telefone padrão).
+    Function("cancelarAvisoPerdidas") { NotificacaoPerdidas.cancelar(context) }
+
     // Abre outro app pelo pacote (tela inicial dele). Devolve false se não estiver instalado.
     Function("abrirApp") { pacote: String ->
       val intent = context.packageManager.getLaunchIntentForPackage(pacote) ?: return@Function false
