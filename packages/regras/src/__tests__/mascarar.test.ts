@@ -18,6 +18,15 @@ describe('mascarar', () => {
     },
   );
 
+  test.each(['98765-4321', '987654321', '3456-7890'])('mascara telefone sem DDD %s', (telefone) => {
+    expect(mascarar(`me liga no ${telefone} agora`)).toBe('me liga no *** agora');
+  });
+
+  test('não confunde CEP, 0800 e valores grandes com telefone', () => {
+    const texto = 'CEP 01310-100, ligue 0800 123 4567, total R$ 1.234.567,89';
+    expect(mascarar(texto)).toBe(texto);
+  });
+
   test('mascara e-mail', () => {
     expect(mascarar('manda para ana.souza@exemplo.com.br hoje')).toBe('manda para *** hoje');
   });

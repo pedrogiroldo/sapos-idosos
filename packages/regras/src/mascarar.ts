@@ -6,6 +6,8 @@ const CPF = /(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/g;
 // +55 opcional, DDD com ou sem parênteses, 8 ou 9 dígitos. Os limites impedem
 // que um pedaço de uma sequência maior de números vire telefone.
 const TELEFONE = /(?<![\d\w])(?<!\d[ -])(?:\+?55[ -]?)?\(?\d{2}\)?[ -]?9?\d{4}[ -]?\d{4}(?!\d)(?![ -]\d)/g;
+// Sem DDD (muito comum): 8 ou 9 dígitos. Não pega pedaços de valores (1.234.567) nem de sequências maiores.
+const TELEFONE_SEM_DDD = /(?<![\d\w.,])(?<!\d[ -])9?\d{4}[ -]?\d{4}(?![\d.,]\d)(?!\d)(?![ -]\d)/g;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 
 function passaNoLuhn(digitos: string): boolean {
@@ -27,5 +29,6 @@ export function mascarar(texto: string): string {
     .replace(CARTAO, (trecho) => (passaNoLuhn(trecho.replace(/\D/g, '')) ? MASCARA : trecho))
     .replace(EMAIL, MASCARA)
     .replace(CPF, MASCARA)
-    .replace(TELEFONE, MASCARA);
+    .replace(TELEFONE, MASCARA)
+    .replace(TELEFONE_SEM_DDD, MASCARA);
 }
