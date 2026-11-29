@@ -1,6 +1,6 @@
 // Celular da pessoa acompanhada (mockup Idoso.dc.html). Sem bateria, por decisão do time.
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronRight, TriangleAlert } from 'lucide-react-native';
+import { Check, ChevronRight, LayoutGrid, PhoneOff, TriangleAlert, Users } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
@@ -12,10 +12,11 @@ import { alvo, cores, espaco, texto } from '../../../src/temaFamilia';
 
 const RECARREGA_MS = 30_000;
 
+// Em destaque e antes de "Hoje": é o que o familiar mais procura fazer.
 const AJUSTES = [
-  ['Ligações suspeitas', 'ligacoes'],
-  ['Funções da tela inicial', 'funcoes'],
-  ['Contatos', 'contatos'],
+  { rotulo: 'Ligações suspeitas', detalhe: 'Avisar ou barrar ligações de golpe', rota: 'ligacoes', Icone: PhoneOff, cor: cores.fnLigar },
+  { rotulo: 'Funções da tela inicial', detalhe: 'Quais botões aparecem para a pessoa', rota: 'funcoes', Icone: LayoutGrid, cor: cores.fnFotos },
+  { rotulo: 'Contatos', detalhe: 'Quem aparece para ligar e pedir ajuda', rota: 'contatos', Icone: Users, cor: cores.fnMensagens },
 ] as const;
 
 export default function Detalhe() {
@@ -75,6 +76,36 @@ export default function Detalhe() {
             )}
           </View>
 
+          <View style={{ gap: espaco[2] }}>
+            <Text style={[texto.secao, estilos.ink]}>Ajustar o celular</Text>
+            {AJUSTES.map(({ rotulo, detalhe: frase, rota, Icone, cor }) => (
+              <Pressable
+                key={rota}
+                accessibilityRole="button"
+                onPress={() => router.push(`/familia/${idosoId}/${rota}`)}
+                style={[estilos.cartao, { flexDirection: 'row', alignItems: 'center', minHeight: alvo.principal + 16 }]}
+              >
+                <View
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: 14,
+                    backgroundColor: cor,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icone size={26} color={cores.inkInverse} strokeWidth={2.2} />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[texto.destaque, estilos.ink]}>{rotulo}</Text>
+                  <Text style={[texto.legenda, estilos.muted]}>{frase}</Text>
+                </View>
+                <ChevronRight size={24} color={cores.ink} strokeWidth={2.4} />
+              </Pressable>
+            ))}
+          </View>
+
           <View style={estilos.cartao}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={[texto.secao, estilos.ink]}>Hoje</Text>
@@ -97,21 +128,6 @@ export default function Detalhe() {
             {dados.eventosHoje.length === 0 ? (
               <Text style={[texto.corpo, estilos.muted]}>Nada aconteceu hoje.</Text>
             ) : null}
-          </View>
-
-          <View style={estilos.cartao}>
-            <Text style={[texto.secao, estilos.ink]}>Ajustar o celular</Text>
-            {AJUSTES.map(([rotulo, rota]) => (
-              <Pressable
-                key={rota}
-                accessibilityRole="button"
-                onPress={() => router.push(`/familia/${idosoId}/${rota}`)}
-                style={{ minHeight: alvo.secundario, flexDirection: 'row', alignItems: 'center' }}
-              >
-                <Text style={[texto.corpoForte, estilos.ink, { flex: 1 }]}>{rotulo}</Text>
-                <ChevronRight size={22} color={cores.inkMuted} strokeWidth={2.4} />
-              </Pressable>
-            ))}
           </View>
         </>
       ) : null}

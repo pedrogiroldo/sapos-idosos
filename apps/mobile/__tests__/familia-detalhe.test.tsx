@@ -55,6 +55,22 @@ describe('celular da pessoa acompanhada', () => {
     expect(router.push).toHaveBeenCalledWith('/familia/idoso-1/atividade');
   });
 
+  it('os ajustes vêm em destaque, com uma frase do que fazem, antes de "Hoje"', async () => {
+    await render(<Detalhe />);
+    expect(await screen.findByText('Avisar ou barrar ligações de golpe')).toBeTruthy();
+    expect(screen.getByText('Quais botões aparecem para a pessoa')).toBeTruthy();
+    expect(screen.getByText('Quem aparece para ligar e pedir ajuda')).toBeTruthy();
+    const textos: string[] = [];
+    const juntar = (no: unknown): void => {
+      if (typeof no === 'string') textos.push(no);
+      else if (Array.isArray(no)) no.forEach(juntar);
+      else if (no && typeof no === 'object' && 'children' in no) juntar((no as { children: unknown }).children);
+    };
+    juntar(screen.toJSON());
+    expect(textos.indexOf('Ajustar o celular')).toBeGreaterThan(-1);
+    expect(textos.indexOf('Ajustar o celular')).toBeLessThan(textos.indexOf('Hoje'));
+  });
+
   it('"Funções da tela inicial" e "Contatos" abrem os ajustes', async () => {
     await render(<Detalhe />);
     await fireEvent.press(await screen.findByText('Funções da tela inicial'));

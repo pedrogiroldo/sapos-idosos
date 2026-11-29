@@ -1,6 +1,5 @@
 // Funções da tela inicial, ajustadas à distância (mockup AjusteTelaInicial.dc.html).
 import { useLocalSearchParams } from 'expo-router';
-import { ShieldCheck } from 'lucide-react-native';
 import { useCallback } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -16,7 +15,6 @@ export default function Funcoes() {
   const carregarDetalhe = useCallback(() => detalhe(idosoId), [idosoId]);
   const { dados: pessoa } = useDados(carregarDetalhe);
   const { rascunho, mudar, mandar, erro, podeMandar, semInternetDesde } = useEdicaoConfig(idosoId);
-  const ligadas = rascunho ? ORDEM_FUNCOES.filter((f) => rascunho.funcoes.includes(f)) : [];
 
   return (
     <ScrollView style={estilos.tela} contentContainerStyle={estilos.conteudo}>
@@ -64,54 +62,6 @@ export default function Funcoes() {
                 </Pressable>
               );
             })}
-            <View
-              style={[
-                estilos.cartao,
-                {
-                  minHeight: alvo.secundario,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  paddingVertical: 8,
-                  borderStyle: 'dashed',
-                },
-              ]}
-            >
-              <ShieldCheck size={22} color={cores.fnLigar} strokeWidth={2.4} />
-              <Text style={[texto.corpoForte, estilos.ink]}>“Isso é golpe?” fica sempre</Text>
-            </View>
-          </View>
-
-          <View style={{ gap: espaco[1] }}>
-            <Text style={[texto.legenda, estilos.muted, { fontWeight: '700' }]}>Como vai ficar no celular</Text>
-            {/* Duas colunas; com número ímpar, a última ocupa a linha toda (como no mockup). */}
-            <View
-              style={{
-                backgroundColor: cores.surfaceMuted,
-                borderRadius: canto.md,
-                padding: 10,
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                justifyContent: 'space-between',
-                rowGap: 6,
-              }}
-            >
-              {ligadas.map((f, i) => (
-                <View
-                  key={f}
-                  testID={`previa-${f}`}
-                  style={{
-                    width: ligadas.length % 2 === 1 && i === ligadas.length - 1 ? '100%' : '48.8%',
-                    height: 34,
-                    borderRadius: 8,
-                    backgroundColor: FUNCAO[f].cor,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Text style={{ color: cores.inkInverse, fontSize: 13, fontWeight: '700' }}>{FUNCAO[f].rotulo}</Text>
-                </View>
-              ))}
-            </View>
           </View>
 
           <BotaoMandar pode={podeMandar} aoTocar={mandar} erro={erro} />

@@ -1,6 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ConfigIdoso, DetalheAcompanhado } from '@sapos/contratos';
-import { StyleSheet } from 'react-native';
 
 import Funcoes from '../app/familia/[idosoId]/funcoes';
 import { detalhe, gravarConfig, lerConfig } from '../src/familia/api';
@@ -60,21 +59,12 @@ describe('funções da tela inicial', () => {
     expect(screen.getByLabelText('Vídeo').props.accessibilityState).toEqual({ checked: false });
   });
 
-  it('prévia em duas colunas: com 3 funções, a terceira ocupa a linha toda', async () => {
-    comFuncoes(['ligar', 'fotos', 'camera']);
+  it('só os interruptores: sem prévia nem a linha fixa do "Isso é golpe?"', async () => {
     await render(<Funcoes />);
-    const largura = (id: string) => StyleSheet.flatten(screen.getByTestId(`previa-${id}`).props.style).width;
-    await screen.findByTestId('previa-ligar');
-    expect(largura('ligar')).not.toBe('100%');
-    expect(largura('fotos')).not.toBe('100%');
-    expect(largura('camera')).toBe('100%');
-    expect(screen.queryByTestId('previa-video')).toBeNull();
-  });
-
-  it('"Isso é golpe?" fica sempre e não tem interruptor', async () => {
-    await render(<Funcoes />);
-    expect(await screen.findByText('“Isso é golpe?” fica sempre')).toBeTruthy();
-    expect(screen.queryByLabelText('Isso é golpe?')).toBeNull();
+    await screen.findByLabelText('Vídeo');
+    expect(screen.queryByText('Como vai ficar no celular')).toBeNull();
+    expect(screen.queryByTestId('previa-ligar')).toBeNull();
+    expect(screen.queryByText(/Isso é golpe/)).toBeNull();
   });
 
   it('sem mudança, não deixa mandar', async () => {
