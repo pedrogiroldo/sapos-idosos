@@ -13,6 +13,9 @@ jest.mock('../modules/protecao-android', () => ({
   ehTelaInicialPadrao: () => true,
   temPapelTriagem: () => true,
   podeAvisar: () => true,
+  leitorAtivo: () => true,
+  temTotp: () => true,
+  estadoBloqueio: () => ({ bloqueado: false, motivo: null, frase: null }),
   abrirEscolhaTelaInicial: jest.fn(),
   pedirPapelTriagem: jest.fn(),
 }));

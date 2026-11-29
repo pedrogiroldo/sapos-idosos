@@ -30,6 +30,8 @@ jest.mock('../modules/protecao-android', () => ({
   pedirPapelTriagem: jest.fn(),
   abrirApp: jest.fn(),
   estadoBloqueio: jest.fn(() => ({ bloqueado: false, motivo: null, frase: null })),
+  leitorAtivo: jest.fn(),
+  temTotp: jest.fn(),
 }));
 
 const mock = (f: unknown) => f as jest.Mock;
@@ -38,6 +40,8 @@ function tudoConcedido(concedido: boolean) {
   mock(nativo.ehTelaInicialPadrao).mockReturnValue(concedido);
   mock(nativo.temPapelTriagem).mockReturnValue(concedido);
   mock(nativo.podeAvisar).mockReturnValue(concedido);
+  mock(nativo.leitorAtivo).mockReturnValue(concedido);
+  mock(nativo.temTotp).mockReturnValue(concedido);
   jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(concedido);
 }
 

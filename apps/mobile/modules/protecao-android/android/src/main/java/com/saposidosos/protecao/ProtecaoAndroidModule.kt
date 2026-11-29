@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.provider.Settings
 import android.telecom.TelecomManager
 import android.util.Log
+import java.security.SecureRandom
 import androidx.core.content.ContextCompat
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
@@ -25,6 +26,7 @@ class NumeroGolpe : Record {
 
 class ProtecaoAndroidModule : Module() {
   private var pedidoPapel: Promise? = null
+  private var segredoPendente: ByteArray? = null
 
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
@@ -188,6 +190,21 @@ class ProtecaoAndroidModule : Module() {
     }
 
     Function("temTotp") { Segredo.existe(context) }
+
+    // A chave pendente fica só na memória do módulo até o primeiro código confirmar.
+    Function("gerarSegredoTotp") {
+      val novo = ByteArray(20).also { SecureRandom().nextBytes(it) }
+      segredoPendente = novo
+      Base32.codificar(novo)
+    }
+
+    Function("confirmarTotp") { codigo: String ->
+      val pendente = segredoPendente ?: return@Function false
+      if (Totp.periodoValido(pendente, codigo, System.currentTimeMillis() / 1000, -1) == null) return@Function false
+      Segredo.gravar(context, pendente)
+      segredoPendente = null
+      true
+    }
 
     Function("encerrarChamada") {
       val permitido = ContextCompat.checkSelfPermission(context, Manifest.permission.ANSWER_PHONE_CALLS) ==

@@ -26,6 +26,8 @@ declare class ProtecaoAndroidModule extends NativeModule<{}> {
   estadoBloqueio(): EstadoBloqueio;
   liberar(codigo: string): ResultadoLiberar;
   temTotp(): boolean;
+  gerarSegredoTotp(): string;
+  confirmarTotp(codigo: string): boolean;
 }
 
 export default requireNativeModule<ProtecaoAndroidModule>('ProtecaoAndroid');

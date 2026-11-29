@@ -37,3 +37,6 @@ export const bloquear = (r: ResultadoVerificacao): boolean => Nativo.bloquear(r.
 export const estadoBloqueio = (): EstadoBloqueio => Nativo.estadoBloqueio();
 export const liberar = (codigo: string): ResultadoLiberar => Nativo.liberar(codigo);
 export const temTotp = (): boolean => Nativo.temTotp();
+// Configuração do responsável: a chave (base32) só existe até o primeiro código confirmar.
+export const gerarSegredoTotp = (): string => Nativo.gerarSegredoTotp();
+export const confirmarTotp = (codigo: string): boolean => Nativo.confirmarTotp(codigo);
