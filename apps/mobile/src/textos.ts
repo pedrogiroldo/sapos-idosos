@@ -23,3 +23,7 @@ export function formatarTelefone(e164: string): string {
   if (fixo) return `(${fixo[1]}) ${fixo[2]}-${fixo[3]}`;
   return e164;
 }
+
+// Número que aparece na tela de chamada: sem número, a pessoa lê "Número oculto".
+export const formatarNumero = (numero: string | null): string =>
+  numero === null ? 'Número oculto' : formatarTelefone(numero);
