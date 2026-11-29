@@ -34,7 +34,8 @@ export function reiniciarEstadoDaExecucao() {
   negacoesTelefone = 0;
 }
 
-const ORDEM: Passo[] = ['telaInicial', 'telefone', 'triagem', 'avisar', 'encerrar'];
+// `telefone` fica por último: recusá-lo não pode travar os passos anti-golpe.
+const ORDEM: Passo[] = ['telaInicial', 'triagem', 'avisar', 'encerrar', 'telefone'];
 const TUDO_PENDENTE: EstadoPermissoes = {
   telaInicial: false,
   telefone: false,
@@ -58,11 +59,12 @@ async function abrirConfiguracao(acao: string, params?: IntentLauncher.IntentLau
 }
 
 export async function estadoPermissoes(): Promise<EstadoPermissoes> {
+  const telefone = ehTelefonePadrao();
   return {
     telaInicial: ehTelaInicialPadrao(),
-    telefone: ehTelefonePadrao(),
+    telefone,
     // Quem é o Telefone padrão também recebe a triagem de chamadas.
-    triagem: temPapelTriagem() || ehTelefonePadrao(),
+    triagem: temPapelTriagem() || telefone,
     avisar: podeAvisar(),
     encerrar: await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ANSWER_PHONE_CALLS),
   };

@@ -71,6 +71,16 @@ describe('confirmação antes de ligar', () => {
     expect(screen.queryByText(/Chamando/)).toBeNull();
   });
 
+  it('com o papel, ligar rejeitando mostra a falha, sem Chamando nem dismissTo', async () => {
+    mock(nativo.ehTelefonePadrao).mockReturnValue(true);
+    mock(ligar).mockRejectedValueOnce(new Error('nao-ligou'));
+    await abrir('+5511987654321');
+    await fireEvent.press(screen.getByText('Sim, ligar'));
+    expect(screen.getByText('Não deu para ligar. Tente de novo.')).toBeTruthy();
+    expect(screen.queryByText(/Chamando/)).toBeNull();
+    expect(router.dismissTo).not.toHaveBeenCalled();
+  });
+
   it('Não, voltar volta', async () => {
     await abrir('+5511987654321');
     await fireEvent.press(screen.getByText('Não, voltar'));

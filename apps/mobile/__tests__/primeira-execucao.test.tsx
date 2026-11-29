@@ -32,10 +32,7 @@ const todos = { telaInicial: true, telefone: true, triagem: true, avisar: true, 
 
 function definir(e: typeof todos) {
   mock(nativo.ehTelaInicialPadrao).mockReturnValue(e.telaInicial);
-  // O estado lê ehTelefonePadrao duas vezes (telefone, depois triagem). Para exercitar o passo de
-  // triagem pendente, a segunda leitura devolve false enquanto a primeira diz que já é o Telefone.
-  let leituras = 0;
-  mock(nativo.ehTelefonePadrao).mockImplementation(() => (leituras++ % 2 === 0 ? e.telefone : e.telefone && e.triagem));
+  mock(nativo.ehTelefonePadrao).mockReturnValue(e.telefone);
   mock(nativo.temPapelTriagem).mockReturnValue(e.triagem);
   mock(nativo.podeAvisar).mockReturnValue(e.avisar);
   jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(e.encerrar);
@@ -52,12 +49,12 @@ beforeEach(() => {
 });
 
 describe('proximaPendente', () => {
-  it('segue a ordem tela inicial, telefone, triagem, avisar, encerrar', () => {
+  it('segue a ordem tela inicial, triagem, avisar, encerrar, telefone', () => {
     expect(proximaPendente({ telaInicial: false, telefone: false, triagem: false, avisar: false, encerrar: false })).toBe('telaInicial');
-    expect(proximaPendente({ ...todos, telefone: false, triagem: false, avisar: false, encerrar: false })).toBe('telefone');
-    expect(proximaPendente({ ...todos, triagem: false, avisar: false, encerrar: false })).toBe('triagem');
+    expect(proximaPendente({ ...todos, triagem: false, avisar: false, encerrar: false, telefone: false })).toBe('triagem');
     expect(proximaPendente({ ...todos, avisar: false, encerrar: false })).toBe('avisar');
-    expect(proximaPendente({ ...todos, encerrar: false })).toBe('encerrar');
+    expect(proximaPendente({ ...todos, encerrar: false, telefone: false })).toBe('encerrar');
+    expect(proximaPendente({ ...todos, telefone: false })).toBe('telefone');
     expect(proximaPendente(todos)).toBeNull();
   });
 });
@@ -65,12 +62,13 @@ describe('proximaPendente', () => {
 describe('primeira execução', () => {
   it.each([
     ['telaInicial', 'Usar como tela inicial'],
-    ['telefone', 'Ativar'],
     ['triagem', 'Ativar aviso de golpe'],
     ['avisar', 'Permitir avisos'],
     ['encerrar', 'Permitir desligar golpista'],
+    ['telefone', 'Ativar'],
   ] as const)('passo %s mostra o botão "%s"', async (passo, botao) => {
-    definir({ ...todos, [passo]: false });
+    // Com o papel de Telefone a triagem conta como feita, então ela só pende sem o papel.
+    definir({ ...todos, [passo]: false, ...(passo === 'triagem' ? { telefone: false } : {}) });
     await render(<PrimeiraExecucao />);
     expect(await screen.findByText(botao)).toBeTruthy();
   });
@@ -87,7 +85,7 @@ describe('primeira execução', () => {
     expect(nativo.abrirEscolhaTelaInicial).toHaveBeenCalled();
   });
 
-  it('telefone: mostra a frase e vem depois da tela inicial', async () => {
+  it('telefone: mostra a frase quando é o único pendente', async () => {
     definir({ ...todos, telefone: false });
     await render(<PrimeiraExecucao />);
     expect(await screen.findByText('Usar este app para as ligações')).toBeTruthy();
@@ -115,13 +113,13 @@ describe('primeira execução', () => {
   });
 
   it('telefone padrão conta o passo de triagem como feito', async () => {
-    definir({ ...todos, triagem: false });
+    definir({ ...todos, triagem: false, telefone: false });
     mock(nativo.ehTelefonePadrao).mockReturnValue(true);
     expect(await estadoPermissoes()).toMatchObject({ telefone: true, triagem: true });
   });
 
   it('triagem: pede o papel de triagem', async () => {
-    definir({ ...todos, triagem: false });
+    definir({ ...todos, triagem: false, telefone: false });
     mock(nativo.pedirPapelTriagem).mockResolvedValue(true);
     await render(<PrimeiraExecucao />);
     await fireEvent.press(await screen.findByText('Ativar aviso de golpe'));
@@ -169,13 +167,13 @@ describe('primeira execução', () => {
     definir({ ...todos, telaInicial: false });
     await render(<PrimeiraExecucao />);
     await screen.findByText('Usar como tela inicial');
-    definir({ ...todos, triagem: false });
+    definir({ ...todos, triagem: false, telefone: false });
     await act(async () => aoMudar('active'));
     expect(await screen.findByText('Ativar aviso de golpe')).toBeTruthy();
   });
 
   it('"Fazer isso depois" vai para /inicio', async () => {
-    definir({ ...todos, triagem: false });
+    definir({ ...todos, triagem: false, telefone: false });
     await render(<PrimeiraExecucao />);
     await fireEvent.press(await screen.findByText('Fazer isso depois'));
     expect(router.replace).toHaveBeenCalledWith('/inicio');
@@ -203,7 +201,7 @@ describe('primeira execução', () => {
   });
 
   it('triagem: negado uma vez, o toque seguinte pede de novo', async () => {
-    definir({ ...todos, triagem: false });
+    definir({ ...todos, triagem: false, telefone: false });
     mock(nativo.pedirPapelTriagem).mockResolvedValue(false);
     const abrir = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
     await render(<PrimeiraExecucao />);
@@ -216,7 +214,7 @@ describe('primeira execução', () => {
   });
 
   it('triagem: negado duas vezes, abre os apps padrão e não pede mais', async () => {
-    definir({ ...todos, triagem: false });
+    definir({ ...todos, triagem: false, telefone: false });
     mock(nativo.pedirPapelTriagem).mockResolvedValue(false);
     await render(<PrimeiraExecucao />);
     await fireEvent.press(await screen.findByText('Ativar aviso de golpe'));
@@ -228,7 +226,7 @@ describe('primeira execução', () => {
   });
 
   it('triagem: sem a tela de apps padrão, abre as configurações do app', async () => {
-    definir({ ...todos, triagem: false });
+    definir({ ...todos, triagem: false, telefone: false });
     mock(nativo.pedirPapelTriagem).mockResolvedValue(false);
     abrirIntent.mockRejectedValue(new Error('sem activity'));
     const abrir = jest.spyOn(Linking, 'openSettings').mockResolvedValue();

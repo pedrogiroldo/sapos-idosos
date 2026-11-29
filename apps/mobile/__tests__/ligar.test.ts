@@ -52,6 +52,20 @@ describe('ligar como Telefone padrão', () => {
     expect(nativo.ligarComoTelefone).toHaveBeenCalledWith('11987654321');
   });
 
+  it('com CALL_PHONE negada ainda chama ligarComoTelefone', async () => {
+    verificar.mockResolvedValue(false);
+    pedir.mockResolvedValue('denied');
+    await ligar('11987654321');
+    expect(nativo.ligarComoTelefone).toHaveBeenCalledWith('11987654321');
+  });
+
+  it('com CALL_PHONE negada e ligarComoTelefone devolvendo false rejeita', async () => {
+    verificar.mockResolvedValue(false);
+    pedir.mockResolvedValue('denied');
+    (nativo.ligarComoTelefone as jest.Mock).mockReturnValue(false);
+    await expect(ligar('11987654321')).rejects.toThrow('nao-ligou');
+  });
+
   it('telefone padrão que não liga rejeita', async () => {
     verificar.mockResolvedValue(true);
     (nativo.ligarComoTelefone as jest.Mock).mockReturnValue(false);

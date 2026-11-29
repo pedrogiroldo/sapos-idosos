@@ -21,7 +21,8 @@ async function temPermissaoDeLigar(): Promise<boolean> {
  * O número é limpo antes: só ficam dígitos, `*`, `#` e `+`. A emergência é checada nos
  * dígitos puros, então "(190)" e " 190 " também vão para o discador.
  *
- * Só rejeita se o próprio discador do sistema falhar; quem chama deve tratar o erro.
+ * Só rejeita se o próprio discador do sistema falhar ou, sendo o Telefone padrão, se o Android
+ * não aceitar a ligação (`nao-ligou`); quem chama deve tratar o erro.
  */
 export async function ligar(numero: string): Promise<void> {
   const limpo = numero.replace(/[^\d*#+]/g, '');
