@@ -15,6 +15,9 @@ export function criarAuth(prisma: PrismaService) {
     basePath: '/api/auth',
     database: prismaAdapter(prisma, { provider: 'postgresql' }),
     plugins: [anonymous(), bearer()],
+    // Liga a checagem de origem também nos testes (o Better Auth a desliga com NODE_ENV=test),
+    // para os testes verem o mesmo que a produção.
+    advanced: { disableOriginCheck: false },
   });
 }
 

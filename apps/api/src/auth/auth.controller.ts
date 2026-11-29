@@ -6,6 +6,11 @@ import { type Auth, BETTER_AUTH } from './auth.js';
 
 // Repassa /api/auth/* ao Better Auth. O Nest já leu o corpo JSON; montamos um Request
 // novo com ele, em vez de deixar o Better Auth ler o stream de novo.
+//
+// O app se autentica só pelo token (plugin bearer). Por isso a ponte não repassa cookies
+// nem cabeçalhos Sec-Fetch e não devolve set-cookie: o Android guarda cookies sozinho, e um
+// cookie antigo (ou o Sec-Fetch do fetch do Node) faz o Better Auth exigir um Origin que um
+// app não tem, e a renovação da sessão passaria a dar 403.
 @Controller('api/auth')
 export class AuthController {
   constructor(@Inject(BETTER_AUTH) private readonly auth: Auth) {}
@@ -15,6 +20,8 @@ export class AuthController {
     const url = new URL(pedido.originalUrl, `${pedido.protocol}://${pedido.get('host') ?? 'localhost'}`);
     const headers = fromNodeHeaders(pedido.headers);
     headers.delete('content-length');
+    headers.delete('cookie');
+    for (const nome of [...headers.keys()]) if (nome.startsWith('sec-fetch-')) headers.delete(nome);
     const temCorpo = pedido.method !== 'GET' && pedido.method !== 'HEAD';
     if (temCorpo) headers.set('content-type', 'application/json');
     const r = await this.auth.handler(
@@ -28,8 +35,6 @@ export class AuthController {
     r.headers.forEach((valor, nome) => {
       if (nome !== 'set-cookie') resposta.setHeader(nome, valor);
     });
-    const cookies = r.headers.getSetCookie();
-    if (cookies.length) resposta.setHeader('set-cookie', cookies);
     resposta.send(Buffer.from(await r.arrayBuffer()));
   }
 }

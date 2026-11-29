@@ -35,7 +35,10 @@ export class SessaoGuard implements CanActivate {
 
   async canActivate(contexto: ExecutionContext): Promise<boolean> {
     const pedido = contexto.switchToHttp().getRequest<PedidoComSessao>();
-    const sessao = await this.auth.api.getSession({ headers: fromNodeHeaders(pedido.headers) }).catch(() => null);
+    // Só o token conta: um cookie nunca autentica (a API não emite cookies; ver auth.controller.ts).
+    const headers = fromNodeHeaders(pedido.headers);
+    headers.delete('cookie');
+    const sessao = await this.auth.api.getSession({ headers }).catch(() => null);
     if (!sessao) throw erroApi(401, 'Sessão vencida. Abra o app de novo.');
     pedido.usuarioId = sessao.user.id;
 

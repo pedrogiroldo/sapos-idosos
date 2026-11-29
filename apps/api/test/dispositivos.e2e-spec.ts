@@ -33,8 +33,36 @@ describe('sessões e dispositivos (e2e)', () => {
     expect(await novaSessao(app)).toMatch(/.+/);
   });
 
+  it('a entrada não devolve cookie: o app usa só o token', async () => {
+    const r = await http().post('/api/auth/sign-in/anonymous').send({}).expect(200);
+    expect(r.headers['set-cookie']).toBeUndefined();
+    expect(r.headers['set-auth-token']).toEqual(expect.any(String));
+  });
+
+  it('entrar de novo com um cookie antigo funciona (o Android guarda cookies)', async () => {
+    const r = await http()
+      .post('/api/auth/sign-in/anonymous')
+      .set('Cookie', 'better-auth.session_token=antigo.assinatura')
+      .send({})
+      .expect(200);
+    expect(r.headers['set-auth-token']).toEqual(expect.any(String));
+  });
+
+  it('entrar com cabeçalhos Sec-Fetch (fetch do Node) funciona', async () => {
+    await http().post('/api/auth/sign-in/anonymous').set('Sec-Fetch-Mode', 'cors').send({}).expect(200);
+  });
+
   it('sem token dá 401', async () => {
     await http().post('/dispositivos').send({ papel: 'idoso' }).expect(401);
+  });
+
+  it('cookie sem o cabeçalho Authorization não autentica', async () => {
+    const token = await novaSessao(app);
+    await http()
+      .post('/dispositivos')
+      .set('Cookie', `better-auth.session_token=${encodeURIComponent(token)}`)
+      .send({ papel: 'idoso' })
+      .expect(401);
   });
 
   it('token inventado dá 401', async () => {
