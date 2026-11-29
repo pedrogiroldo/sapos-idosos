@@ -77,6 +77,16 @@ describe('VerificacaoService', () => {
     expect(r.frase).toBe(FRASE_SEM_CERTEZA);
   });
 
+  it.each([
+    [{ ...PARECE_SEGURO, frase: 'É seguro, pode clicar.' }],
+    [{ ...PARECE_SEGURO, motivos: ['Não parece phishing'] }],
+    [{ veredito: 'golpe', tipo: 'outro', frase: 'Isso é spam.', motivos: ['Fraude'] }],
+  ])('IA com "é seguro" ou jargão vira sem_certeza (%#)', async (resposta) => {
+    const { service } = montar(async () => resposta);
+    const r = await service.verificar('Bom dia, mãe! Já cheguei.', 'app');
+    expect(r).toEqual({ veredito: 'sem_certeza', frase: FRASE_SEM_CERTEZA, motivos: [], origem: 'ia' });
+  });
+
   it('grava só o texto mascarado, com o canal', async () => {
     const { service, prisma } = montar(async () => PARECE_SEGURO);
     await service.verificar(DUVIDA_COM_CPF, 'whatsapp');

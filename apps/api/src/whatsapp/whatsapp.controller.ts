@@ -44,7 +44,9 @@ export class WhatsappController {
     } catch (erro) {
       // O número nunca vai para o log: só um resumo com sal.
       const quem = createHash('sha256').update(`${process.env.HASH_SALT ?? ''}${para}`).digest('hex').slice(0, 12);
-      this.log.error(`Não respondeu ${quem}: ${(erro as Error).message}`);
+      // A mensagem de erro da Twilio pode citar o número: no log vai só o código.
+      const codigo = (erro as { code?: unknown }).code ?? (erro as Error).name;
+      this.log.error(`Não respondeu ${quem}: erro ${String(codigo)}`);
     }
   }
 }

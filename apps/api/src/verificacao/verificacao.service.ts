@@ -3,6 +3,7 @@ import {
   comoResultado,
   FRASE_SEM_CERTEZA,
   mascarar,
+  normalizar,
   respostaIaSchema,
   type ResultadoVerificacao,
   verificarDeterministico,
@@ -21,6 +22,11 @@ const SEM_CERTEZA_IA: ResultadoVerificacao = {
   motivos: [],
   origem: 'ia',
 };
+
+// O prompt pede, mas só esta checagem garante: nada de "é seguro" nem jargão na tela do idoso.
+const PROIBIDO = /(?<!nao )\b(e|esta) (totalmente |100% |completamente )?segur[oa]\b|phishing|\bspam\b|fraude|malware|\bscam\b|malicios/;
+const temTextoProibido = (r: { frase: string; motivos: string[] }) =>
+  [r.frase, ...r.motivos].some((t) => PROIBIDO.test(normalizar(t)));
 
 // Único caminho de verificação, usado pelo app e pelo WhatsApp.
 @Injectable()
@@ -59,7 +65,7 @@ export class VerificacaoService {
         }),
       ]);
       const validada = respostaIaSchema.safeParse(resposta);
-      if (!validada.success) return SEM_CERTEZA_IA;
+      if (!validada.success || temTextoProibido(validada.data)) return SEM_CERTEZA_IA;
       // Trava: se as regras viram algo suspeito, a IA não pode dizer "parece seguro".
       if (validada.data.veredito === 'parece_seguro' && sinais.length > 0) {
         return { ...validada.data, veredito: 'sem_certeza', frase: FRASE_SEM_CERTEZA, origem: 'ia' };
