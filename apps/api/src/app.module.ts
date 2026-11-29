@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { AcompanhadosModule } from './acompanhados/acompanhados.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DispositivosModule } from './dispositivos/dispositivos.module.js';
 import { PareamentosModule } from './pareamentos/pareamentos.module.js';
@@ -11,6 +12,6 @@ import { VerificacaoModule } from './verificacao/verificacao.module.js';
 import { WhatsappModule } from './whatsapp/whatsapp.module.js';
 
 @Module({
-  imports: [PrismaModule, AuthModule, PushModule, NumerosModule, VerificacaoModule, WhatsappModule, DispositivosModule, PareamentosModule, SincronizacaoModule],
+  imports: [PrismaModule, AuthModule, PushModule, NumerosModule, VerificacaoModule, WhatsappModule, DispositivosModule, PareamentosModule, SincronizacaoModule, AcompanhadosModule],
 })
 export class AppModule {}
