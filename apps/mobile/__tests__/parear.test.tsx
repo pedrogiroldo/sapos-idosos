@@ -57,19 +57,25 @@ describe('código no celular do idoso', () => {
     expect(router.replace).toHaveBeenCalledWith('/inicio');
   });
 
-  it('pede outro código quando o primeiro vence', async () => {
+  it('pede outro código 10 minutos depois de receber, mesmo com o relógio do celular adiantado', async () => {
     let pedidos = 0;
     m(api).mockImplementation(async (caminho: string) => {
       if (caminho === '/pareamentos') {
         pedidos += 1;
-        return { codigo: pedidos === 1 ? '111111' : '222222', expiraEm: daqui(pedidos === 1 ? 0.04 : 10) };
+        // O servidor diz "vale até daqui a 10 min" no relógio dele; o do celular está 1 h adiantado.
+        return { codigo: pedidos === 1 ? '111111' : '222222', expiraEm: daqui(10 - 60) };
       }
       return { pareado: false, totalResponsaveis: 0 };
     });
     await render(<Parear />);
     await screen.findByText('111 111');
     await act(async () => {
-      await jest.advanceTimersByTimeAsync(3_000);
+      await jest.advanceTimersByTimeAsync(9_000);
+    });
+    expect(screen.getByText('111 111')).toBeTruthy();
+    expect(pedidos).toBe(1);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10 * 60_000);
     });
     expect(await screen.findByText('222 222')).toBeTruthy();
   });

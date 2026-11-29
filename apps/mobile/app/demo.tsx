@@ -32,7 +32,9 @@ export default function Demo() {
       .catch(() => setPareado(false));
   }, []);
 
+  const [confirmandoTroca, setConfirmandoTroca] = useState(false);
   const usarComoFamilia = async () => {
+    setConfirmandoTroca(false);
     await escolherModo('responsavel');
     router.replace('/familia');
   };
@@ -124,11 +126,29 @@ export default function Demo() {
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        onPress={usarComoFamilia}
+        onPress={() => setConfirmandoTroca(true)}
         style={[styles.botao, { backgroundColor: tema.fill }]}
       >
         <Text style={[type.pAction, { color: tema.ink }]}>Usar como celular da família</Text>
       </Pressable>
+      {confirmandoTroca ? (
+        // Trocar o modo desfaz os pareamentos na API: só depois de confirmar.
+        <View style={{ gap: 8 }}>
+          <Text style={[type.fBody, { color: tema.ink }]}>
+            Este celular deixa de ser protegido e a família para de acompanhar. Trocar mesmo assim?
+          </Text>
+          <Pressable accessibilityRole="button" onPress={usarComoFamilia} style={[styles.botao, { backgroundColor: tema.brandSoft }]}>
+            <Text style={[type.pAction, { color: tema.brandInk }]}>Trocar</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setConfirmandoTroca(false)}
+            style={[styles.botao, { backgroundColor: tema.fill }]}
+          >
+            <Text style={[type.pAction, { color: tema.ink }]}>Cancelar</Text>
+          </Pressable>
+        </View>
+      ) : null}
       <Pressable
         accessibilityRole="button"
         onPress={() => router.replace('/inicio')}

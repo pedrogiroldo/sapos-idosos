@@ -74,6 +74,9 @@ describe('painel do responsável', () => {
     m(listarAcompanhados).mockResolvedValue([mae]);
     await render(<Painel />);
     await fireEvent.press(await screen.findByText('Usar este celular como o da pessoa protegida'));
+    expect(escolherModo).not.toHaveBeenCalled();
+    expect(screen.getByText(/parar de acompanhar todas as pessoas/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Trocar'));
     expect(escolherModo).toHaveBeenCalledWith('idoso');
     expect(router.replace).toHaveBeenCalledWith({ pathname: '/parear', params: { primeira: '1' } });
   });

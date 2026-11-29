@@ -28,7 +28,9 @@ export default function Painel() {
     setAtualizando(false);
   };
 
+  const [confirmandoTroca, setConfirmandoTroca] = useState(false);
   const usarComoProtegido = async () => {
+    setConfirmandoTroca(false);
     await escolherModo('idoso');
     router.replace({ pathname: '/parear', params: { primeira: '1' } });
   };
@@ -80,11 +82,36 @@ export default function Painel() {
         <Text style={[texto.secao, estilos.ink]}>Acompanhar outra pessoa</Text>
       </Pressable>
 
-      <Pressable accessibilityRole="button" onPress={usarComoProtegido} style={{ minHeight: 48, justifyContent: 'center' }}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setConfirmandoTroca(true)}
+        style={{ minHeight: 48, justifyContent: 'center' }}
+      >
         <Text style={[texto.legenda, estilos.muted, { textAlign: 'center', textDecorationLine: 'underline' }]}>
           Usar este celular como o da pessoa protegida
         </Text>
       </Pressable>
+      {confirmandoTroca ? (
+        // Trocar o modo desfaz os pareamentos na API: só depois de confirmar.
+        <View style={[estilos.cartao, { borderColor: cores.atencao }]}>
+          <Text style={[texto.corpo, estilos.ink]}>
+            Você vai parar de acompanhar todas as pessoas daqui. Para voltar, precisa parear de novo no celular de
+            cada uma. Trocar mesmo assim?
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Pressable accessibilityRole="button" onPress={usarComoProtegido} style={[estilos.botaoContorno, { flex: 1 }]}>
+              <Text style={[texto.secao, { color: cores.atencao }]}>Trocar</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setConfirmandoTroca(false)}
+              style={[estilos.botaoContorno, { flex: 1 }]}
+            >
+              <Text style={[texto.secao, estilos.ink]}>Cancelar</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
     </ScrollView>
   );
 }

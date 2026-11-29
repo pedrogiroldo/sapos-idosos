@@ -97,9 +97,15 @@ describe('painel de demo', () => {
     expect(router.push).toHaveBeenCalledWith('/parear');
   });
 
-  it('"Usar como celular da família" troca o modo e abre o painel', async () => {
+  it('"Usar como celular da família" pede confirmação antes de trocar o modo', async () => {
     await render(<Demo />);
     await fireEvent.press(await screen.findByText('Usar como celular da família'));
+    expect(escolherModo).not.toHaveBeenCalled();
+    expect(screen.getByText(/a família para de acompanhar/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Cancelar'));
+    expect(screen.queryByText(/a família para de acompanhar/)).toBeNull();
+    await fireEvent.press(screen.getByText('Usar como celular da família'));
+    await fireEvent.press(screen.getByText('Trocar'));
     expect(escolherModo).toHaveBeenCalledWith('responsavel');
     expect(router.replace).toHaveBeenCalledWith('/familia');
   });

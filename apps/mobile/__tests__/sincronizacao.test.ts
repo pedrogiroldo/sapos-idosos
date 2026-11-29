@@ -97,6 +97,16 @@ describe('sincronizar', () => {
     await expect(lerConfigLocal()).resolves.toEqual(config2);
   });
 
+  it('evento inválido não trava a fila: vai só o válido e o inválido é descartado', async () => {
+    await marcarPareado();
+    const invalido = { id: 'ruim', tipo: 'ligacao_avisada', ocorridoEm: 'ontem', dados: { tipoGolpe: 'inventado' } };
+    m(nativo.eventosPendentes).mockReturnValue([evento, invalido]);
+    await expect(sincronizar()).resolves.toBe('ok');
+    expect(m(api).mock.calls[0][1].corpo.eventos).toEqual([evento]);
+    expect(nativo.confirmarEventos).toHaveBeenCalledWith(['ruim']);
+    expect(nativo.confirmarEventos).toHaveBeenCalledWith(['e1']);
+  });
+
   it('falha de rede não confirma eventos nem mexe na regra', async () => {
     await marcarPareado();
     m(api).mockRejectedValue(new SemInternet());

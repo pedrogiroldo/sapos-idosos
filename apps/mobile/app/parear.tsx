@@ -12,11 +12,14 @@ const CONSULTA_MS = 3_000;
 const PRONTO_MS = 3_000;
 
 type Codigo = { codigo: string; expiraEm: string };
+// O relógio do celular pode estar errado: a validade conta a partir de quando o código chegou.
+type CodigoRecebido = Codigo & { venceEm: number };
+const VALIDADE_MS = 10 * 60_000;
 // O apelido é do responsável ("Só você vê esse nome"): a API não o manda ao idoso.
 type Atual = { pareado: boolean; totalResponsaveis: number };
 type Estado =
   | { tipo: 'carregando' }
-  | { tipo: 'codigo'; codigo: Codigo }
+  | { tipo: 'codigo'; codigo: CodigoRecebido }
   | { tipo: 'pronto' }
   | { tipo: 'falhou'; semInternet: boolean };
 
@@ -29,7 +32,7 @@ export default function Parear() {
   const pedirCodigo = useCallback(async () => {
     try {
       const codigo = await api<Codigo>('/pareamentos', { metodo: 'POST', corpo: { regra: regra() } });
-      if (montado.current) setEstado({ tipo: 'codigo', codigo });
+      if (montado.current) setEstado({ tipo: 'codigo', codigo: { ...codigo, venceEm: Date.now() + VALIDADE_MS } });
     } catch (e) {
       if (montado.current) setEstado({ tipo: 'falhou', semInternet: e instanceof SemInternet });
     }
@@ -47,7 +50,7 @@ export default function Parear() {
   useEffect(() => {
     if (!codigo) return;
     const consulta = setInterval(async () => {
-      if (Date.parse(codigo.expiraEm) <= Date.now()) {
+      if (codigo.venceEm <= Date.now()) {
         clearInterval(consulta);
         pedirCodigo();
         return;

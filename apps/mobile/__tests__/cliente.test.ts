@@ -69,6 +69,28 @@ describe('cliente da API', () => {
     expect(chamada(2).init.headers.Authorization).toBe('Bearer novo');
   });
 
+  it('trocar de sessão apaga o pareamento e a configuração guardados (é outro celular para a API)', async () => {
+    dadosSeguros.set('sessao_token', 'velho');
+    await AsyncStorage.setItem('pareado', 'sim');
+    await AsyncStorage.setItem('config_idoso', '{"versao":5}');
+    fetchMock
+      .mockResolvedValueOnce(resposta({ status: 401 }))
+      .mockResolvedValueOnce(resposta({ status: 200, corpo: {}, token: 'novo' }))
+      .mockResolvedValueOnce(resposta({ status: 200, corpo: [] }));
+    await api('/acompanhados');
+    await expect(AsyncStorage.getItem('pareado')).resolves.toBeNull();
+    await expect(AsyncStorage.getItem('config_idoso')).resolves.toBeNull();
+  });
+
+  it('a primeira sessão não apaga nada', async () => {
+    await AsyncStorage.setItem('modo', 'idoso');
+    fetchMock
+      .mockResolvedValueOnce(resposta({ status: 200, corpo: {}, token: 'tok1' }))
+      .mockResolvedValueOnce(resposta({ status: 200, corpo: [] }));
+    await api('/acompanhados');
+    await expect(AsyncStorage.getItem('modo')).resolves.toBe('idoso');
+  });
+
   it('401 de novo vira ErroApi 401', async () => {
     dadosSeguros.set('sessao_token', 'velho');
     fetchMock

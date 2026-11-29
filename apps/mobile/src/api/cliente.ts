@@ -78,6 +78,9 @@ export async function api<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
     if (r.status === 401 && !renovou) {
       renovou = true;
       await SecureStore.deleteItemAsync(CHAVE_TOKEN);
+      // Sessão nova = outro celular para a API: o pareamento e a configuração antigos não valem mais.
+      // (Chaves de src/modo.ts e src/configLocal.ts, apagadas aqui para não importar os dois.)
+      await AsyncStorage.multiRemove(['pareado', 'config_idoso']);
       continue;
     }
     if (r.status === 409 && !registrou) {
