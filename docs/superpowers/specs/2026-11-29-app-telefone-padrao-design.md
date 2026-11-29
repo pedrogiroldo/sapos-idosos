@@ -190,3 +190,16 @@ Novo passo **"Ser o telefone do celular"** (`telefone`), logo depois de "Tela in
 - Como `EstadoLigacao` avisa a activity (listener, `LiveData`, `StateFlow`).
 - IDs de notificação e nomes de canal.
 - A ordem exata dos commits dentro de cada tarefa.
+
+## Adendo (29/11, teste no aparelho): ligação perdida na tela inicial
+
+No teste no Samsung, o aviso de ligação perdida foi parar só na barra de notificações, que o idoso dificilmente abre. Decisão da Ingridy (mockup `1b · Início`, Tweaks › aviso):
+
+- A faixa "Protegida" **sai** da tela inicial. No lugar dela fica uma **faixa de aviso**, que só existe quando há algo a mostrar:
+  1. **proteção pendente:** "Ativar a proteção" (como hoje). Tem prioridade;
+  2. **ligação perdida de um contato da lista:** inicial do contato, "{nome} ligou", embaixo "Você perdeu uma ligação" (ou "Você perdeu {n} ligações", contando só as de contatos da lista), e o botão verde "Ligar de volta", que abre a confirmação `/ligar?numero=<número do contato>`;
+  3. **nada:** a faixa não existe e os blocos ocupam o espaço.
+- Só contatos da lista do app geram a faixa. Números fora da lista continuam só com o aviso na barra de notificações. Golpe não gera nada.
+- Mostra o contato da perdida mais recente.
+- A faixa some quando as perdidas são marcadas como vistas: ao abrir a confirmação, que já chama `cancelarAvisoPerdidas()`, ou quando o Android as marca como vistas.
+- A tela inicial relê a faixa ao ganhar foco e quando o app volta ao primeiro plano.
