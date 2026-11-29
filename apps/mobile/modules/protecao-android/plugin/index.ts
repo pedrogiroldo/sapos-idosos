@@ -10,6 +10,8 @@ const ATIVIDADE_CHAMADA = 'com.saposidosos.protecao.ChamadaActivity';
 const RECEIVER_PERDIDAS = 'com.saposidosos.protecao.PerdidasReceiver';
 
 const PERMISSOES = [
+  'android.permission.READ_PHONE_STATE',
+  'android.permission.READ_CALL_LOG',
   'android.permission.WAKE_LOCK',
   'android.permission.USE_FULL_SCREEN_INTENT',
   'android.permission.POST_NOTIFICATIONS',
@@ -65,14 +67,18 @@ export function aplicarManifesto(manifesto: Manifesto): Manifesto {
     } as NonNullable<typeof app.activity>[number],
   ];
 
-  // O sistema envia este broadcast ao discador padrão, então o receiver precisa ser exported.
-  const dono = app as unknown as { receiver?: { $: Record<string, string> }[] };
+  // Exported porque o Telecom envia; os extras não são confiáveis: PerdidasReceiver confere no CallLog.
+  type Receiver = {
+    $: Record<string, string>;
+    'intent-filter'?: { action: { $: { 'android:name': string } }[] }[];
+  };
+  const dono = app as unknown as { receiver?: Receiver[] };
   dono.receiver = [
     ...(dono.receiver ?? []).filter((r) => r.$['android:name'] !== RECEIVER_PERDIDAS),
     {
       $: { 'android:name': RECEIVER_PERDIDAS, 'android:exported': 'true' },
       'intent-filter': [{ action: [nome('android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION')] }],
-    } as never,
+    },
   ];
 
   const atividade = AndroidConfig.Manifest.getMainActivityOrThrow(manifesto);

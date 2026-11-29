@@ -62,12 +62,11 @@ class ProtecaoAndroidModule : Module() {
         return@AsyncFunction
       }
       val atividade = appContext.currentActivity ?: throw Exceptions.MissingActivity()
+      val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)
       pedidoPapel?.resolve(false)
-      pedidoPapel = promise
-      atividade.startActivityForResult(
-        roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING),
-        PEDIDO_PAPEL_TRIAGEM,
-      )
+      pedidoPapel = null
+      atividade.startActivityForResult(intent, PEDIDO_PAPEL_TRIAGEM)
+      pedidoPapel = promise // só guarda depois de iniciar: se a activity falhar, nada fica pendurado
     }.runOnQueue(Queues.MAIN) // pedidoPapel só é tocado na main thread (como OnActivityResult)
 
     Function("ehTelefonePadrao") { temPapelTelefone() }
@@ -78,18 +77,17 @@ class ProtecaoAndroidModule : Module() {
         return@AsyncFunction
       }
       val atividade = appContext.currentActivity ?: throw Exceptions.MissingActivity()
+      val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER)
       pedidoTelefone?.resolve(false)
-      pedidoTelefone = promise
-      atividade.startActivityForResult(
-        roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER),
-        PEDIDO_PAPEL_TELEFONE,
-      )
+      pedidoTelefone = null
+      atividade.startActivityForResult(intent, PEDIDO_PAPEL_TELEFONE)
+      pedidoTelefone = promise // só guarda depois de iniciar: se a activity falhar, nada fica pendurado
     }.runOnQueue(Queues.MAIN)
 
     // Liga pelo Telecom; como telefone padrão, a chamada cai na nossa tela. Nunca lança.
     Function("ligarComoTelefone") { numero: String ->
-      if (!temPapelTelefone()) return@Function false
       try {
+        if (!temPapelTelefone()) return@Function false
         context.getSystemService(TelecomManager::class.java)
           .placeCall(Uri.fromParts("tel", numero, null), Bundle())
         true

@@ -55,6 +55,8 @@ describe('plugin protecao-android', () => {
         'android.permission.POST_NOTIFICATIONS',
         'android.permission.ANSWER_PHONE_CALLS',
         'android.permission.CALL_PHONE',
+        'android.permission.READ_PHONE_STATE',
+        'android.permission.READ_CALL_LOG',
       ]),
     );
   });
