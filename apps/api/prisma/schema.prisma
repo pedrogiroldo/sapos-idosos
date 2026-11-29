@@ -76,3 +76,14 @@ model EventoChamada {
 
   @@index([dispositivoId, criadoEm])
 }
+
+// Teste de instalação: o app pede duas ligações para ver se o chip junta a conferência.
+// Só guarda se passou; apagado após 30 dias.
+model TesteInstalacao {
+  id            String   @id @default(cuid())
+  dispositivoId String
+  passou        Boolean?
+  criadoEm      DateTime @default(now())
+
+  @@index([dispositivoId, criadoEm])
+}

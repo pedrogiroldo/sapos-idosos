@@ -143,6 +143,24 @@ describe('voz (e2e)', () => {
     await new Promise((r) => setTimeout(r, 100));
   });
 
+  describe('POST /voz/twiml-teste', () => {
+    it('sem assinatura dá 403', async () => {
+      await request(app.getHttpServer()).post('/voz/twiml-teste').type('form').send({}).expect(403);
+    });
+
+    it('com assinatura válida só diz a frase e espera, sem ConversationRelay', async () => {
+      const r = await request(app.getHttpServer())
+        .post('/voz/twiml-teste')
+        .set('X-Twilio-Signature', assinar('/voz/twiml-teste'))
+        .type('form')
+        .send({})
+        .expect(200);
+      expect(r.headers['content-type']).toMatch(/text\/xml/);
+      expect(r.text).toContain('<Say language="pt-BR">Teste da assistente.</Say><Pause length="20"/>');
+      expect(r.text).not.toContain('ConversationRelay');
+    });
+  });
+
   describe('POST /voz/twiml', () => {
     it('sem assinatura dá 403', async () => {
       await request(app.getHttpServer()).post('/voz/twiml?chamada=x').type('form').send({}).expect(403);

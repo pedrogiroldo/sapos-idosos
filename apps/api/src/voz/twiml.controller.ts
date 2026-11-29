@@ -38,6 +38,22 @@ export class TwimlController {
     return resposta.toString();
   }
 
+  // Roteiro do teste de instalação: só fala e espera, sem ConversationRelay.
+  @Post('twiml-teste')
+  @HttpCode(200)
+  @Header('content-type', 'text/xml')
+  twimlTeste(
+    @Headers('x-twilio-signature') assinatura: string | undefined,
+    @Req() req: Request,
+    @Body() corpo: Formulario,
+  ): string {
+    validarAssinatura(assinatura, req.originalUrl, corpo);
+    const resposta = new twilio.twiml.VoiceResponse();
+    resposta.say({ language: 'pt-BR' }, 'Teste da assistente.');
+    resposta.pause({ length: 20 });
+    return resposta.toString();
+  }
+
   // A Twilio pede esta URL quando o ConversationRelay termina (nós mandamos `end`).
   @Post('fim')
   @HttpCode(200)

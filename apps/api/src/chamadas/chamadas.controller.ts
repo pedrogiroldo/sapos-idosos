@@ -30,6 +30,8 @@ const configSchema = z.object({
 const pedidoSchema = z.object({ numeroOrigem: z.string().trim().min(1).max(40).optional() });
 const resultadoSchema = z.object({ resultado: z.enum(['atendeu', 'recusou', 'desistiu', 'falhou']) });
 
+const testeSchema = z.object({ passou: z.boolean() });
+
 function ler<T>(schema: z.ZodType<T>, corpo: unknown, mensagem: string): T {
   const lido = schema.safeParse(corpo ?? {});
   if (!lido.success) throw new BadRequestException(mensagem);
@@ -75,6 +77,19 @@ export class ChamadasController {
   pedir(@DispositivoId() dispositivoId: string, @Body() corpo: unknown): Promise<{ id: string }> {
     const { numeroOrigem } = ler(pedidoSchema, corpo, 'Mande { numeroOrigem? } como texto.');
     return this.chamadas.pedir(dispositivoId, numeroOrigem);
+  }
+
+  // Antes de ":id", para "teste" não ser tomado por um id.
+  @Post('teste')
+  pedirTeste(@DispositivoId() dispositivoId: string): Promise<{ id: string }> {
+    return this.chamadas.pedirTeste(dispositivoId);
+  }
+
+  @Post('teste/:id/resultado')
+  @HttpCode(204)
+  resultadoTeste(@DispositivoId() dispositivoId: string, @Param('id') id: string, @Body() corpo: unknown): Promise<void> {
+    const { passou } = ler(testeSchema, corpo, 'Mande { passou: true | false }.');
+    return this.chamadas.resultadoTeste(dispositivoId, id, passou);
   }
 
   // Antes de ":id", para "eventos" não ser tomado por um id.

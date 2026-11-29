@@ -13,13 +13,24 @@ export class TelefoniaTwilio implements Telefonia {
     return (this.cliente ??= twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN));
   }
 
-  async ligar({ para, chamadaId }: { para: string; chamadaId: string }): Promise<{ sid: string }> {
+  async ligar({
+    para,
+    chamadaId,
+    twiml = 'voz',
+  }: {
+    para: string;
+    chamadaId: string;
+    twiml?: 'voz' | 'teste';
+  }): Promise<{ sid: string }> {
+    const teste = twiml === 'teste';
     const chamada = await this.twilio().calls.create({
       to: para,
       from: process.env.TWILIO_NUMERO ?? '',
-      url: `${process.env.URL_PUBLICA}/voz/twiml?chamada=${encodeURIComponent(chamadaId)}`,
-      statusCallback: `${process.env.URL_PUBLICA}/voz/status`,
-      timeLimit: 180,
+      url: teste
+        ? `${process.env.URL_PUBLICA}/voz/twiml-teste`
+        : `${process.env.URL_PUBLICA}/voz/twiml?chamada=${encodeURIComponent(chamadaId)}`,
+      ...(!teste && { statusCallback: `${process.env.URL_PUBLICA}/voz/status` }),
+      timeLimit: teste ? 60 : 180,
     });
     return { sid: chamada.sid };
   }

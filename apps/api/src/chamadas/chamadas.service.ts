@@ -7,6 +7,8 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  OnModuleDestroy,
+  Optional,
 } from '@nestjs/common';
 import { EventEmitter } from 'node:events';
 
@@ -21,6 +23,9 @@ import {
   type TipoEvento,
 } from './tipos.js';
 
+// Pausa entre as duas ligações do teste de instalação (injetável para os testes não esperarem).
+export const ATRASO_TESTE_MS = Symbol('ATRASO_TESTE_MS');
+
 const LIMITE_POR_HORA = 6;
 const UMA_HORA = 60 * 60 * 1000;
 
@@ -29,14 +34,21 @@ export type EventoChamadaDados = { id: string; tipo: string; numeroOrigem: strin
 
 // Emite 'mesclada' (id) e 'resultado' (id, resultado) para a camada de voz.
 @Injectable()
-export class ChamadasService extends EventEmitter {
+export class ChamadasService extends EventEmitter implements OnModuleDestroy {
   private readonly log = new Logger(ChamadasService.name);
+  private readonly segundasLigacoes = new Set<NodeJS.Timeout>();
 
   constructor(
     private readonly prisma: PrismaService,
     @Inject(TELEFONIA) private readonly telefonia: Telefonia,
+    @Optional() @Inject(ATRASO_TESTE_MS) private readonly atrasoTesteMs: number = 6000,
   ) {
     super();
+  }
+
+  onModuleDestroy(): void {
+    for (const t of this.segundasLigacoes) clearTimeout(t);
+    this.segundasLigacoes.clear();
   }
 
   async registrarDispositivo(): Promise<{ id: string; chave: string }> {
@@ -63,12 +75,7 @@ export class ChamadasService extends EventEmitter {
     const config = await this.prisma.configChamadas.findUnique({ where: { dispositivoId } });
     if (!config?.ativa) throw new ConflictException('Ligações assistidas não estão ativas.');
 
-    const recentes = await this.prisma.chamadaAssistida.count({
-      where: { dispositivoId, criadaEm: { gte: new Date(Date.now() - UMA_HORA) } },
-    });
-    if (recentes >= LIMITE_POR_HORA) {
-      throw new HttpException('Muitas ligações na última hora.', HttpStatus.TOO_MANY_REQUESTS);
-    }
+    await this.conferirLimite(dispositivoId);
 
     const chamada = await this.prisma.chamadaAssistida.create({
       data: { dispositivoId, numeroOrigem: numeroOrigem ?? null, estado: 'pedida' satisfies EstadoChamada },
@@ -89,6 +96,37 @@ export class ChamadasService extends EventEmitter {
       .update({ where: { id: chamada.id }, data: { sidTwilio: sid } })
       .catch((erro: unknown) => this.log.error(`Não gravou o sid (chamada ${chamada.id}): ${(erro as Error).name}`));
     return { id: chamada.id };
+  }
+
+  // Duas ligações seguidas para o telefone do idoso, sem a assistente: o app tenta juntá-las
+  // e depois informa o resultado. As duas contam como um uso no limite por hora.
+  async pedirTeste(dispositivoId: string): Promise<{ id: string }> {
+    const config = await this.prisma.configChamadas.findUnique({ where: { dispositivoId } });
+    if (!config) throw new ConflictException('Configure as ligações assistidas antes de testar.');
+    await this.conferirLimite(dispositivoId);
+
+    const teste = await this.prisma.testeInstalacao.create({ data: { dispositivoId } });
+    try {
+      await this.telefonia.ligar({ para: config.telefone, chamadaId: teste.id, twiml: 'teste' });
+    } catch (erro) {
+      const codigo = (erro as { code?: unknown }).code ?? (erro as Error).name;
+      this.log.error(`Não ligou (teste ${teste.id}): erro ${String(codigo)}`);
+      throw new BadGatewayException('Não foi possível ligar agora.');
+    }
+    const timer = setTimeout(() => {
+      this.segundasLigacoes.delete(timer);
+      this.telefonia.ligar({ para: config.telefone, chamadaId: teste.id, twiml: 'teste' }).catch((erro: unknown) => {
+        const codigo = (erro as { code?: unknown }).code ?? (erro as Error).name;
+        this.log.error(`Não ligou a 2ª do teste ${teste.id}: erro ${String(codigo)}`);
+      });
+    }, this.atrasoTesteMs);
+    this.segundasLigacoes.add(timer);
+    return { id: teste.id };
+  }
+
+  async resultadoTeste(dispositivoId: string, id: string, passou: boolean): Promise<void> {
+    const { count } = await this.prisma.testeInstalacao.updateMany({ where: { id, dispositivoId }, data: { passou } });
+    if (count === 0) throw new NotFoundException();
   }
 
   async buscar(dispositivoId: string, id: string): Promise<{ estado: string; decisao?: string; frase?: string }> {
@@ -178,6 +216,17 @@ export class ChamadasService extends EventEmitter {
   }
 
   // --- internos ---
+
+  private async conferirLimite(dispositivoId: string): Promise<void> {
+    const desde = { gte: new Date(Date.now() - UMA_HORA) };
+    const [chamadas, testes] = await Promise.all([
+      this.prisma.chamadaAssistida.count({ where: { dispositivoId, criadaEm: desde } }),
+      this.prisma.testeInstalacao.count({ where: { dispositivoId, criadoEm: desde } }),
+    ]);
+    if (chamadas + testes >= LIMITE_POR_HORA) {
+      throw new HttpException('Muitas ligações na última hora.', HttpStatus.TOO_MANY_REQUESTS);
+    }
+  }
 
   private async daqui(dispositivoId: string, id: string) {
     const chamada = await this.prisma.chamadaAssistida.findFirst({ where: { id, dispositivoId } });

@@ -3,7 +3,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 
-import { ChamadasService } from '../src/chamadas/chamadas.service.js';
+import { ATRASO_TESTE_MS, ChamadasService } from '../src/chamadas/chamadas.service.js';
 import { TELEFONIA } from '../src/chamadas/tipos.js';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -20,6 +20,8 @@ async function montarApp() {
   const modulo = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(TELEFONIA)
     .useValue({ ligar, desligar })
+    .overrideProvider(ATRASO_TESTE_MS)
+    .useValue(0)
     .compile();
   const app = modulo.createNestApplication<INestApplication<App>>();
   await app.init();
@@ -63,6 +65,7 @@ describe('chamadas (e2e)', () => {
 
   beforeEach(async () => {
     ligar.mockClear();
+    await prisma.testeInstalacao.deleteMany();
     await prisma.eventoChamada.deleteMany();
     await prisma.chamadaAssistida.deleteMany();
     await prisma.configChamadas.deleteMany();
@@ -286,6 +289,54 @@ describe('chamadas (e2e)', () => {
       expect(r.body.map((e: { frase: string }) => e.frase)).toEqual(['golpe 2']);
       await request(app.getHttpServer()).get('/chamadas/eventos?desde=ontem').set(com(a)).expect(400);
       expect(await eventos(b)).toEqual([]);
+    });
+  });
+
+  describe('teste de instalação', () => {
+    const testar = (aparelho: { chave: string }) => request(app.getHttpServer()).post('/chamadas/teste').set(com(aparelho)).send({});
+    const duasLigacoes = () => vi.waitFor(() => expect(ligar).toHaveBeenCalledTimes(2));
+
+    it('sem chave dá 401', async () => {
+      await request(app.getHttpServer()).post('/chamadas/teste').send({}).expect(401);
+      await request(app.getHttpServer()).post('/chamadas/teste/x/resultado').send({ passou: true }).expect(401);
+    });
+
+    it('sem config dá 409 e não liga', async () => {
+      await testar(a).expect(409);
+      expect(ligar).not.toHaveBeenCalled();
+    });
+
+    it('liga duas vezes para o telefone da config com o TwiML de teste', async () => {
+      await configurar(a).expect(200);
+      const r = await testar(a).expect(201);
+      expect(r.body.id).toEqual(expect.any(String));
+      await duasLigacoes();
+      for (const [pedido] of ligar.mock.calls) expect(pedido).toMatchObject({ para: TELEFONE, twiml: 'teste' });
+    });
+
+    it('conta como um uso no limite de 6 por hora', async () => {
+      await configurar(a).expect(200);
+      for (let i = 0; i < 5; i++) await pedir(a).expect(201);
+      await testar(a).expect(201);
+      await pedir(a).expect(429);
+      await testar(a).expect(429);
+    });
+
+    it('o resultado fica guardado', async () => {
+      await configurar(a).expect(200);
+      const { id } = (await testar(a).expect(201)).body as { id: string };
+      await duasLigacoes();
+      await request(app.getHttpServer()).post(`/chamadas/teste/${id}/resultado`).set(com(a)).send({ passou: true }).expect(204);
+      expect((await prisma.testeInstalacao.findUniqueOrThrow({ where: { id } })).passou).toBe(true);
+      await request(app.getHttpServer()).post(`/chamadas/teste/${id}/resultado`).set(com(a)).send({ passou: 'sim' }).expect(400);
+    });
+
+    it('resultado de teste de outro aparelho ou inexistente dá 404', async () => {
+      await configurar(a).expect(200);
+      const { id } = (await testar(a).expect(201)).body as { id: string };
+      await duasLigacoes();
+      await request(app.getHttpServer()).post(`/chamadas/teste/${id}/resultado`).set(com(b)).send({ passou: true }).expect(404);
+      await request(app.getHttpServer()).post('/chamadas/teste/nao-existe/resultado').set(com(a)).send({ passou: true }).expect(404);
     });
   });
 });

@@ -11,6 +11,7 @@ export async function criarDispositivo(app: INestApplication<App>): Promise<{ id
 
 // Os testes dividem o banco de desenvolvimento: limpa só as tabelas das chamadas.
 export async function limparChamadas(prisma: PrismaService): Promise<void> {
+  await prisma.testeInstalacao.deleteMany();
   await prisma.eventoChamada.deleteMany();
   await prisma.chamadaAssistida.deleteMany();
   await prisma.configChamadas.deleteMany();
