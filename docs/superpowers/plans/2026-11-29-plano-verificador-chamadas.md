@@ -42,6 +42,19 @@ Também coberto em tarefa: configuração ausente (sem telefone cadastrado) → 
 
 ---
 
+## Adendo de execução (29/11, depois do "pode implementar")
+
+Rulings do executor, registrados aqui porque mudam o que as tarefas dizem:
+
+1. **A API já existia.** A branch `feat/motor-golpe-whatsapp` (issue #2, João) tem `apps/api` (NestJS, Prisma, Mastra, Twilio, vitest) e `packages/regras`. Foi mesclada em `issue-4`. Task 1 pulada; Task 2 pulada na API. Custo se errado: o PR desta issue passa a depender do PR da #2.
+2. **Sem Better Auth:** a identidade é uma chave por aparelho (Task 3). Quando a issue #5 trouxer sessão/pareamento, `Dispositivo` se liga à conta. Custo se errado: uma migração.
+3. **Motor de verificação:** usa as regras de `@sapos/regras` direto, mais as regras de telefone (Task 5). Não grava a fala.
+4. **Fase 0** depende de uma pessoa com o aparelho. As tarefas que não dependem dela (3, 4, 5, 7, 8, 10, 11, 12) andam antes; a Task 9 é escrita conforme a documentação do Android e ajustada com o que o Teste 0.4 medir.
+
+Cada tarefa afetada traz um bloco "Ajuste de execução" que vale sobre o texto original dela.
+
+---
+
 ## Alternativas comparadas (resumo; detalhes e fontes no spec)
 
 | Decisão | Opções | Custo | Escolha |
@@ -161,6 +174,8 @@ docs/roteiro-teste-aparelho.md (modifica)
 
 ### Task 1: Esqueleto mínimo de `apps/api` (pular se já existir)
 
+> **Ajuste de execução (29/11): TAREFA PULADA.** O esqueleto já existe (branch do João, mesclada). O que faltava dele (identidade do aparelho, WebSocket) foi para as Tasks 3 e 4.
+
 **Files:**
 - Create: `apps/api/package.json`, `tsconfig.json`, `nest-cli.json`, `src/main.ts`, `src/app.module.ts`, `src/saude.controller.ts`, `src/prisma.service.ts`, `src/auth/auth.ts`, `src/auth/sessao.guard.ts`, `src/auth/usuario-id.decorator.ts`, `prisma/schema.prisma`, `.env.example`, `test/saude.e2e-spec.ts`, `test/apoio.ts`
 - Create: `docker-compose.yml` (raiz, Postgres 16, bancos `sapos` e `sapos_teste`)
@@ -183,6 +198,8 @@ docs/roteiro-teste-aparelho.md (modifica)
 
 ### Task 2: Base de números denunciados na API
 
+> **Ajuste de execução (29/11): TAREFA PULADA na API.** `GET /numeros-denunciados?desde=` já existe em `apps/api/src/numeros/` e devolve `{ versao, numeros }` (lista vazia quando `desde` é a versão atual; sem a chave `alterada`; sem sessão). O app se adapta a esse formato na Task 12.
+
 **Files:**
 - Create: `apps/api/src/numeros-denunciados/numeros-denunciados.module.ts`, `.controller.ts`, `.service.ts`, `apps/api/prisma/seed.ts`, `apps/api/prisma/numeros.sinteticos.json`
 - Modify: `apps/api/prisma/schema.prisma`, `apps/api/src/app.module.ts`
@@ -202,6 +219,10 @@ docs/roteiro-teste-aparelho.md (modifica)
 - [ ] **Step 5: Commit** — `feat(api): rota da base de números denunciados com seed sintético`
 
 ### Task 3: Chamadas na API (registro, Twilio, decisão, eventos)
+
+> **Ajuste de execução (29/11).** A API já existe (branch `feat/motor-golpe-whatsapp` do João, mesclada nesta branch): NestJS 12 em ESM (imports com `.js`), Prisma 7 (`src/generated/prisma`, `PrismaService` em `src/prisma/`), **vitest** (unitários `src/**/*.spec.ts` com `pnpm --filter api test <padrão>`; e2e `test/*.e2e-spec.ts` com `pnpm --filter api test:e2e <padrão>`, contra o Postgres do `docker-compose.yml` e `apps/api/.env`), `@nestjs/throttler`, `twilio`, `@mastra/core`, `@sapos/regras`. **Não há Better Auth nem sessão.** Siga os padrões desses arquivos (veja `src/whatsapp/` e `src/verificacao/`). Onde este texto disser jest, `SessaoGuard`, `@UsuarioId()` ou `usuarioId`, vale o que está neste ajuste.
+>
+> **Identidade do aparelho (substitui a sessão):** modelo `Dispositivo { id (cuid); chaveHash String @unique; criadoEm }`. `POST /chamadas/dispositivos` (sem autenticação, limitado a 5 por hora por IP com o throttler) → 201 `{ id, chave }`, onde `chave` são 32 bytes aleatórios em hex e só o `sha256(HASH_SALT + chave)` é gravado. Todas as outras rotas `/chamadas/*` exigem `Authorization: Bearer <chave>` por um `ChaveGuard` (401 sem chave válida) e recebem o id pelo decorator `@DispositivoId()`. Arquivos: `src/chamadas/chave.guard.ts`, `dispositivo-id.decorator.ts`. Em todos os modelos e tipos desta tarefa, `usuarioId` vira `dispositivoId`. Nos testes, um auxiliar `test/apoio-chamadas.ts` com `criarDispositivo(app): Promise<{ id: string; chave: string }>` e limpeza das tabelas desta tarefa. Variáveis novas no `.env.example`: `TWILIO_NUMERO`, `URL_PUBLICA`, `TWILIO_CONTA_DE_TESTE=true`. A migração é criada com `pnpm --filter api db:migrate --name chamadas`. Acrescente testes: sem `Authorization` → 401; chave errada → 401.
 
 **Files:**
 - Create: `apps/api/src/chamadas/chamadas.module.ts`, `chamadas.controller.ts`, `chamadas.service.ts`, `telefonia.ts`, `telefonia-twilio.ts`, `tipos.ts`
@@ -249,6 +270,10 @@ export interface Telefonia {
 - [ ] **Step 5: Commit** — `feat(api): chamadas assistidas com Twilio, decisão e eventos`
 
 ### Task 4: Voz (TwiML, WebSocket do ConversationRelay, conversa)
+
+> **Ajuste de execução (29/11).** A API já existe (branch `feat/motor-golpe-whatsapp` do João, mesclada nesta branch): NestJS 12 em ESM (imports com `.js`), Prisma 7 (`src/generated/prisma`, `PrismaService` em `src/prisma/`), **vitest** (unitários `src/**/*.spec.ts` com `pnpm --filter api test <padrão>`; e2e `test/*.e2e-spec.ts` com `pnpm --filter api test:e2e <padrão>`, contra o Postgres do `docker-compose.yml` e `apps/api/.env`), `@nestjs/throttler`, `twilio`, `@mastra/core`, `@sapos/regras`. **Não há Better Auth nem sessão.** Siga os padrões desses arquivos (veja `src/whatsapp/` e `src/verificacao/`). Onde este texto disser jest, `SessaoGuard`, `@UsuarioId()` ou `usuarioId`, vale o que está neste ajuste.
+>
+> O WebSocket é novo no projeto: instale `ws` (e `@nestjs/websockets` + `@nestjs/platform-ws` se usar gateway do Nest; anexar um `WebSocketServer` do `ws` ao servidor HTTP no caminho `/voz/ws` também serve) e ajuste `src/main.ts` e a criação do app nos testes e2e do mesmo jeito. A assinatura dos webhooks segue o padrão de `src/whatsapp/whatsapp.controller.ts` (`twilio.validateRequest` com `TWILIO_AUTH_TOKEN`), usando `URL_PUBLICA` + caminho + query como URL assinada. `buscarParaVoz` devolve `dispositivoId` no lugar de `usuarioId`.
 
 **Files:**
 - Create: `apps/api/src/voz/voz.module.ts`, `twiml.controller.ts`, `voz.gateway.ts`, `conversa-voz.ts`, `assinatura-twilio.ts`
@@ -307,6 +332,10 @@ export class ConversaVoz {
 
 ### Task 5: Agente atendente (Mastra) e motor de verificação provisório
 
+> **Ajuste de execução (29/11).** A API já existe (branch `feat/motor-golpe-whatsapp` do João, mesclada nesta branch): NestJS 12 em ESM (imports com `.js`), Prisma 7 (`src/generated/prisma`, `PrismaService` em `src/prisma/`), **vitest** (unitários `src/**/*.spec.ts` com `pnpm --filter api test <padrão>`; e2e `test/*.e2e-spec.ts` com `pnpm --filter api test:e2e <padrão>`, contra o Postgres do `docker-compose.yml` e `apps/api/.env`), `@nestjs/throttler`, `twilio`, `@mastra/core`, `@sapos/regras`. **Não há Better Auth nem sessão.** Siga os padrões desses arquivos (veja `src/whatsapp/` e `src/verificacao/`). Onde este texto disser jest, `SessaoGuard`, `@UsuarioId()` ou `usuarioId`, vale o que está neste ajuste.
+>
+> O motor do João já existe em `@sapos/regras`. Então: `MotorVerificacao` continua sendo a interface; a implementação passa a se chamar `MotorRegras` (arquivo `motor-regras.ts`, no lugar de `motor-verificacao-provisorio.ts`) e devolve `golpe` quando **`verificarDeterministico(mascarar(texto))` der `golpe` OU as regras de telefone descritas abaixo para o provisório baterem**; senão `sem_certeza`. Não use `VerificacaoService.verificar` (ele grava o texto no banco, e a fala da ligação não pode ser guardada). `limparFrase` usa `mascarar` de `@sapos/regras` para CPF/telefone/cartão em vez de expressões próprias, e mantém as demais regras. O agente segue o padrão de `src/verificacao/mastra-classificador.ts` (`new Agent({ model: 'anthropic/claude-haiku-5-5' })`, `structuredOutput`), atrás de uma interface injetável para o teste trocar por um falso. O script do Step 5 roda com `pnpm --filter api exec tsx src/atendente/experimentar.ts` e só é executado se `ANTHROPIC_API_KEY` existir no `.env`; sem a chave, registre no relatório que ficou pendente.
+
 **Files:**
 - Create: `apps/api/src/atendente/atendente.module.ts`, `atendente-mastra.ts`, `motor-verificacao.ts`, `motor-verificacao-provisorio.ts`, `frase.ts`, `prompt.ts`
 - Modify: `apps/api/src/voz/voz.module.ts` (provedor `ATENDENTE` → `AtendenteMastra`), `apps/api/.env.example` (`ANTHROPIC_API_KEY`)
@@ -339,6 +368,8 @@ export class AtendenteMastra implements Atendente { /* responder(historico, ctx)
 - [ ] **Step 6: Commit** — `feat(api): agente atendente com motor de verificação provisório`
 
 ### Task 6: Limpeza de 30 dias e teste de instalação
+
+> **Ajuste de execução (29/11).** A API já existe (branch `feat/motor-golpe-whatsapp` do João, mesclada nesta branch): NestJS 12 em ESM (imports com `.js`), Prisma 7 (`src/generated/prisma`, `PrismaService` em `src/prisma/`), **vitest** (unitários `src/**/*.spec.ts` com `pnpm --filter api test <padrão>`; e2e `test/*.e2e-spec.ts` com `pnpm --filter api test:e2e <padrão>`, contra o Postgres do `docker-compose.yml` e `apps/api/.env`), `@nestjs/throttler`, `twilio`, `@mastra/core`, `@sapos/regras`. **Não há Better Auth nem sessão.** Siga os padrões desses arquivos (veja `src/whatsapp/` e `src/verificacao/`). Onde este texto disser jest, `SessaoGuard`, `@UsuarioId()` ou `usuarioId`, vale o que está neste ajuste. Use `dispositivoId` e o `ChaveGuard` da Task 3.
 
 **Files:**
 - Create: `apps/api/src/chamadas/limpeza.ts`
@@ -594,6 +625,8 @@ export const aoMudarChamada: (ouvinte: (e: EstadoChamada) => void) => { remove: 
 - [ ] **Step 5: Commit** — `feat(mobile): resumo da assistente, lista de atendidas e controles no painel de demo`
 
 ### Task 12: Conexão com a API, sincronização da base e passo da assistente
+
+> **Ajuste de execução (29/11).** Não há sessão: `api.ts` exporta `dispositivo(): Promise<{ url: string; chave: string } | null>` no lugar de `sessao()`: na primeira vez faz `POST /chamadas/dispositivos`, guarda `chave` no SecureStore e chama `definirConexao(url, chave)`. A URL da API vem do mesmo lugar que `apps/mobile/src/verificador.ts` já usa (reaproveite a função/variável dele, sem duplicar). `GET /numeros-denunciados` já existe e responde `{ versao, numeros }` sem `alterada`: `sincronizarBase` devolve `'igual'` quando `versao === versaoBase()`, `'atualizada'` quando a versão é outra (grava a lista, mesmo vazia), `'falhou'` em erro ou schema inválido (valide com `tipoGolpeSchema` de `@sapos/regras`). Ajuste os testes do Step 1 a esse formato.
 
 **Files:**
 - Create: `apps/mobile/src/api.ts`, `apps/mobile/src/sincronizarBase.ts`, `apps/mobile/src/configurarAssistente.ts`
