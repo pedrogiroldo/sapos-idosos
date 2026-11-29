@@ -153,7 +153,7 @@ describe('tela inicial', () => {
     await waitFor(() =>
       expect(router.push).toHaveBeenCalledWith({
         pathname: '/nao-abriu',
-        params: { app: 'Alarmes' },
+        params: { app: 'o relógio' },
       }),
     );
   });
@@ -189,7 +189,7 @@ describe('tela inicial', () => {
     await waitFor(() =>
       expect(router.push).toHaveBeenCalledWith({
         pathname: '/nao-abriu',
-        params: { app: 'Ligar' },
+        params: { app: 'os contatos' },
       }),
     );
   });

@@ -27,6 +27,17 @@ it('tem os seis atalhos na ordem, com rótulos e cores', () => {
   ]);
 });
 
+it('cada atalho tem o nome para o aviso', () => {
+  expect(atalhos.map((a) => [a.id, a.nomeNoAviso])).toEqual([
+    ['ligar', 'os contatos'],
+    ['whatsapp', 'o WhatsApp'],
+    ['foto', 'a câmera'],
+    ['video', 'a câmera'],
+    ['galeria', 'a galeria'],
+    ['alarmes', 'o relógio'],
+  ]);
+});
+
 it('vídeo abre a câmera de vídeo', async () => {
   startActivityAsync.mockResolvedValue({});
   expect(await abrir('video')).toBe(true);

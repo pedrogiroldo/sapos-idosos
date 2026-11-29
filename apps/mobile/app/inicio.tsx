@@ -121,13 +121,13 @@ export default function Inicio() {
   const semInternet = celular.internet === 'nenhuma';
   const abrirMeuCelular = () => router.push('/meu-celular');
 
-  const abrirAtalho = async (id: AtalhoId, rotulo: string) => {
+  const abrirAtalho = async (id: AtalhoId) => {
     if (abrindo.current) return; // ignora toque duplo enquanto abre
     abrindo.current = true;
     try {
       const atalho = atalhos.find((a) => a.id === id)!;
       const abriu = await atalho.abrir().catch(() => false);
-      if (!abriu) router.push({ pathname: '/nao-abriu', params: { app: rotulo } });
+      if (!abriu) router.push({ pathname: '/nao-abriu', params: { app: atalho.nomeNoAviso } });
     } finally {
       abrindo.current = false;
     }
@@ -192,7 +192,7 @@ export default function Inicio() {
                   <Pressable
                     key={atalho.id}
                     accessibilityRole="button"
-                    onPress={() => abrirAtalho(atalho.id, atalho.rotulo)}
+                    onPress={() => abrirAtalho(atalho.id)}
                     style={[styles.bloco, { backgroundColor: cor[atalho.cor] }]}
                   >
                     <IconeAtalho size={44} color={cor.inkInverse} strokeWidth={2.2} />

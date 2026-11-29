@@ -9,6 +9,8 @@ export type AtalhoId = 'ligar' | 'whatsapp' | 'foto' | 'video' | 'galeria' | 'al
 export type Atalho = {
   id: AtalhoId;
   rotulo: string;
+  /** Como o aviso "Não deu para abrir …" chama o app (com artigo). */
+  nomeNoAviso: string;
   cor: keyof typeof senior.cor;
   /** Devolve false quando nada abriu; nunca lança. */
   abrir(): Promise<boolean>;
@@ -39,13 +41,15 @@ export const atalhos: Atalho[] = [
   {
     id: 'ligar',
     rotulo: 'Ligar',
+    nomeNoAviso: 'os contatos',
     cor: 'fnLigar',
     abrir: seguro(() => router.push('/contatos')),
   },
-  { id: 'whatsapp', rotulo: 'WhatsApp', cor: 'fnMensagens', abrir: seguro(abrirWhatsapp) },
+  { id: 'whatsapp', rotulo: 'WhatsApp', nomeNoAviso: 'o WhatsApp', cor: 'fnMensagens', abrir: seguro(abrirWhatsapp) },
   {
     id: 'foto',
     rotulo: 'Tirar foto',
+    nomeNoAviso: 'a câmera',
     cor: 'fnCamera',
     abrir: seguro(async () => {
       await IntentLauncher.startActivityAsync('android.media.action.STILL_IMAGE_CAMERA');
@@ -54,6 +58,7 @@ export const atalhos: Atalho[] = [
   {
     id: 'video',
     rotulo: 'Gravar vídeo',
+    nomeNoAviso: 'a câmera',
     cor: 'fnVideo',
     abrir: seguro(async () => {
       await IntentLauncher.startActivityAsync('android.media.action.VIDEO_CAMERA');
@@ -62,6 +67,7 @@ export const atalhos: Atalho[] = [
   {
     id: 'galeria',
     rotulo: 'Ver fotos',
+    nomeNoAviso: 'a galeria',
     cor: 'fnFotos',
     // ACTION_MAIN + APP_GALLERY abre o app de galeria do aparelho (VIEW image/* sem dado não abre nada).
     abrir: seguro(async () => {
@@ -73,6 +79,7 @@ export const atalhos: Atalho[] = [
   {
     id: 'alarmes',
     rotulo: 'Alarmes',
+    nomeNoAviso: 'o relógio',
     cor: 'fnAlarmes',
     abrir: seguro(async () => {
       await IntentLauncher.startActivityAsync('android.intent.action.SHOW_ALARMS');

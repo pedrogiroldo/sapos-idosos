@@ -6,7 +6,7 @@ import { senior } from '../src/temaSenior';
 
 export default function NaoAbriu() {
   const { app } = useLocalSearchParams<{ app?: string }>();
-  const nome = (app ?? '').toLowerCase();
+  const nome = app ?? '';
   return (
     <View style={styles.tela}>
       <View style={styles.texto}>
