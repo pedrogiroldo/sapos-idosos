@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/.env*
+!**/.env.example
+.git
+.superpowers
+apps/mobile/android
+apps/mobile/ios
+apps/api/src/generated
+*.apk
