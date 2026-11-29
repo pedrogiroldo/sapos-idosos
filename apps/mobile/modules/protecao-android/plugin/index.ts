@@ -50,7 +50,7 @@ export function aplicarManifesto(manifesto: Manifesto): Manifesto {
     consultas[0].package = [...(consultas[0].package ?? []), { $: { 'android:name': 'com.whatsapp' } }];
   }
   // Para o app descobrir a câmera de vídeo e o app de alarmes (Android 11+).
-  for (const acao of ['android.media.action.VIDEO_CAMERA', 'android.intent.action.SHOW_ALARMS']) {
+  for (const acao of ['android.media.action.VIDEO_CAPTURE', 'android.intent.action.SHOW_ALARMS']) {
     const jaTemAcao = consultas.some((q) =>
       (q.intent ?? []).some((i) => (i.action ?? []).some((a) => a.$['android:name'] === acao)),
     );

@@ -38,10 +38,16 @@ it('cada atalho tem o nome para o aviso', () => {
   ]);
 });
 
+it('foto abre a câmera em modo foto', async () => {
+  startActivityAsync.mockResolvedValue({});
+  expect(await abrir('foto')).toBe(true);
+  expect(startActivityAsync).toHaveBeenCalledWith('android.media.action.STILL_IMAGE_CAMERA');
+});
+
 it('vídeo abre a câmera de vídeo', async () => {
   startActivityAsync.mockResolvedValue({});
   expect(await abrir('video')).toBe(true);
-  expect(startActivityAsync).toHaveBeenCalledWith('android.media.action.VIDEO_CAMERA');
+  expect(startActivityAsync).toHaveBeenCalledWith('android.media.action.VIDEO_CAPTURE');
 });
 
 it('alarmes abre a lista de alarmes', async () => {

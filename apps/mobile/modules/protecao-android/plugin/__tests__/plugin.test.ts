@@ -102,7 +102,8 @@ describe('plugin protecao-android', () => {
     const uma = aplicarManifesto(manifestoMinimo());
     const duas = aplicarManifesto(uma);
     const texto = JSON.stringify((duas.manifest as unknown as { queries: unknown[] }).queries);
-    expect(texto.match(/"android:name":"android\.media\.action\.VIDEO_CAMERA"/g)).toHaveLength(1);
+    expect(texto.match(/"android:name":"android\.media\.action\.VIDEO_CAPTURE"/g)).toHaveLength(1);
+    expect(texto).not.toContain('VIDEO_CAMERA');
     expect(texto.match(/"android:name":"android\.intent\.action\.SHOW_ALARMS"/g)).toHaveLength(1);
     expect(texto).toContain('com.whatsapp');
   });

@@ -61,7 +61,8 @@ export const atalhos: Atalho[] = [
     nomeNoAviso: 'a câmera',
     cor: 'fnVideo',
     abrir: seguro(async () => {
-      await IntentLauncher.startActivityAsync('android.media.action.VIDEO_CAMERA');
+      // VIDEO_CAPTURE, não VIDEO_CAMERA: no Samsung o VIDEO_CAMERA abre a câmera em modo foto.
+      await IntentLauncher.startActivityAsync('android.media.action.VIDEO_CAPTURE');
     }),
   },
   {
