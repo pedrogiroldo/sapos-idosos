@@ -40,6 +40,13 @@ test('dúvida chama a API com o texto mascarado', async () => {
   expect(r).toEqual(RESPOSTA_IA);
 });
 
+test('barra no fim da URL da API não quebra o endereço', async () => {
+  process.env.EXPO_PUBLIC_API_URL = 'https://api.teste/';
+  const fetch = jest.fn(() => respostaJson(RESPOSTA_IA));
+  await verificar(DUVIDA_COM_CPF, { fetch });
+  expect((fetch.mock.calls[0] as unknown as [string])[0]).toBe('https://api.teste/verificacoes');
+});
+
 test('erro de rede vira SEM_CERTEZA', async () => {
   const fetch = jest.fn(() => Promise.reject(new Error('sem internet')));
   expect(await verificar(DUVIDA_COM_CPF, { fetch })).toEqual(SEM_CERTEZA);

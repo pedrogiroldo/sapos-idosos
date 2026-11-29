@@ -25,7 +25,7 @@ export async function verificar(texto: string, opcoes: Opcoes = {}): Promise<Res
   const regras = verificarDeterministico(mascarado);
   if (regras.veredito === 'golpe') return comoResultado(regras);
 
-  const url = process.env.EXPO_PUBLIC_API_URL;
+  const url = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
   if (!url || mascarado.length > LIMITE_TEXTO) return SEM_CERTEZA;
 
   const controle = new AbortController();
