@@ -4,6 +4,7 @@ import { PermissionsAndroid, StyleSheet } from 'react-native';
 
 import Demo from '../app/demo';
 import * as nativo from '../modules/protecao-android';
+import { CONTATOS_DEMO } from '../src/contatos';
 
 jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
 jest.mock('../modules/protecao-android', () => ({
@@ -15,6 +16,7 @@ jest.mock('../modules/protecao-android', () => ({
   regra: jest.fn(() => 'avisar'),
   definirRegra: jest.fn(),
   adicionarNumeroTeste: jest.fn(),
+  gravarContatos: jest.fn(() => true),
 }));
 
 const mock = (f: unknown) => f as jest.Mock;
@@ -79,5 +81,21 @@ describe('painel de demo', () => {
     await render(<Demo />);
     await fireEvent.press(await screen.findByText('Voltar ao início'));
     expect(router.replace).toHaveBeenCalledWith('/inicio');
+  });
+
+  it('Colocar contatos de exemplo grava os 5 contatos e mostra o total', async () => {
+    await render(<Demo />);
+    await screen.findByText('Versão da base: 7');
+    await fireEvent.press(screen.getByText('Colocar contatos de exemplo'));
+    expect(nativo.gravarContatos).toHaveBeenCalledWith(CONTATOS_DEMO);
+    expect(screen.getByText('Contatos: 5')).toBeTruthy();
+  });
+
+  it('Tirar os contatos grava lista vazia', async () => {
+    await render(<Demo />);
+    await screen.findByText('Versão da base: 7');
+    await fireEvent.press(screen.getByText('Tirar os contatos'));
+    expect(nativo.gravarContatos).toHaveBeenCalledWith([]);
+    expect(screen.getByText('Contatos: 0')).toBeTruthy();
   });
 });

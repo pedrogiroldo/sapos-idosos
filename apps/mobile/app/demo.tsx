@@ -5,11 +5,13 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import {
   adicionarNumeroTeste,
   definirRegra,
+  gravarContatos,
   regra as lerRegra,
   totalNumeros,
   versaoBase,
   type Regra,
 } from '../modules/protecao-android';
+import { CONTATOS_DEMO } from '../src/contatos';
 import { usePermissoes } from '../src/estadoPermissoes';
 import { radius, size, space, type } from '../src/theme';
 import { useTema } from '../src/useTema';
@@ -23,6 +25,7 @@ export default function Demo() {
   const [total, setTotal] = useState(() => totalNumeros());
   const [numero, setNumero] = useState('');
   const [invalido, setInvalido] = useState(false);
+  const [totalContatos, setTotalContatos] = useState<number | null>(null);
 
   const outraRegra: Regra = regra === 'avisar' ? 'bloquear' : 'avisar';
   const trocarRegra = () => {
@@ -40,9 +43,14 @@ export default function Demo() {
     if (entrou) setNumero('');
   };
 
+  const gravar = (lista: typeof CONTATOS_DEMO) => {
+    if (gravarContatos(lista)) setTotalContatos(lista.length);
+  };
+
   const linhas = [
     `Versão da base: ${versaoBase()}`,
     `Números na base: ${total}`,
+    ...(totalContatos === null ? [] : [`Contatos: ${totalContatos}`]),
     ...(estado
       ? [
           `Tela inicial: ${simNao(estado.telaInicial)}`,
@@ -96,6 +104,21 @@ export default function Demo() {
           <Text style={[type.fBody, { color: tema.dangerInk }]}>Número inválido. Use DDD + número.</Text>
         ) : null}
       </View>
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => gravar(CONTATOS_DEMO)}
+        style={[styles.botao, { backgroundColor: tema.brandSoft }]}
+      >
+        <Text style={[type.pAction, { color: tema.brandInk }]}>Colocar contatos de exemplo</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => gravar([])}
+        style={[styles.botao, { backgroundColor: tema.brandSoft }]}
+      >
+        <Text style={[type.pAction, { color: tema.brandInk }]}>Tirar os contatos</Text>
+      </Pressable>
 
       <Pressable
         accessibilityRole="button"
