@@ -1,0 +1,18 @@
+{"id":"com.whatsapp:id/root","filhos":[
+ {"id":"com.whatsapp:id/toolbar","filhos":[
+  {"id":"com.whatsapp:id/conversation_contact","filhos":[
+   {"id":"com.whatsapp:id/conversation_contact_name","texto":"Filho (teste)"}]}]},
+ {"id":"android:id/list","filhos":[
+  {"id":"com.whatsapp:id/conversation_row_text","filhos":[{"id":"com.whatsapp:id/main_layout","filhos":[{"id":"com.whatsapp:id/conversation_text_row","filhos":[
+    {"id":"com.whatsapp:id/message_text","texto":"Oi, tudo bem?"},
+    {"id":"com.whatsapp:id/date_wrapper","filhos":[{"id":"com.whatsapp:id/date","texto":"10:01"},{"id":"com.whatsapp:id/status"}]}]}]}]},
+  {"id":"com.whatsapp:id/conversation_row_text","filhos":[{"id":"com.whatsapp:id/main_layout","filhos":[{"id":"com.whatsapp:id/conversation_text_row","filhos":[
+    {"id":"com.whatsapp:id/message_text","texto":"Oi mãe, troquei de número. Salva esse."},
+    {"id":"com.whatsapp:id/date_wrapper","filhos":[{"id":"com.whatsapp:id/date","texto":"10:02"}]}]}]}]},
+  {"id":"com.whatsapp:id/conversation_row_image","filhos":[{"id":"com.whatsapp:id/main_layout","filhos":[
+    {"id":"com.whatsapp:id/date_wrapper","filhos":[{"id":"com.whatsapp:id/date","texto":"10:03"}]}]}]},
+  {"id":"com.whatsapp:id/conversation_row_text","filhos":[{"id":"com.whatsapp:id/main_layout","filhos":[{"id":"com.whatsapp:id/conversation_text_row","filhos":[
+    {"id":"com.whatsapp:id/message_text","texto":"Consegue fazer um Pix de R$ 1.800 pra mim?"},
+    {"id":"com.whatsapp:id/date_wrapper","filhos":[{"id":"com.whatsapp:id/date","texto":"10:04"}]}]}]}]}]},
+ {"id":"com.whatsapp:id/footer","filhos":[{"id":"com.whatsapp:id/entry","texto":"rascunho do idoso"}]}
+]}
