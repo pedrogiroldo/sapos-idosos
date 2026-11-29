@@ -1,0 +1,115 @@
+import type { ResultadoVerificacao } from '@sapos/regras';
+
+import { analisarMensagens, reiniciarLimiteIa, type Acoes } from '../src/analisarMensagens';
+
+const CASO_BASE =
+  'Oi mãe, troquei de número. Salva esse. Consegue fazer um Pix de R$ 1.800 pra mim? É urgente, te devolvo amanhã.';
+const CONVERSA = 'hash-da-conversa';
+
+const respostaJson = (corpo: unknown) =>
+  Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(corpo) } as Response);
+
+const GOLPE_IA: ResultadoVerificacao = {
+  veredito: 'golpe',
+  tipo: 'outro',
+  frase: 'Não responda e peça para alguém da família olhar com você.',
+  motivos: ['Pressa para você não pensar'],
+  origem: 'ia',
+};
+const SEM_CERTEZA_IA: ResultadoVerificacao = {
+  veredito: 'sem_certeza',
+  frase: 'Pergunte para a família.',
+  motivos: [],
+  origem: 'ia',
+};
+
+let relogio = 0;
+function acoes(fetch?: jest.Mock): Acoes & { notificar: jest.Mock; bloquear: jest.Mock } {
+  return { notificar: jest.fn(), bloquear: jest.fn(), agora: () => relogio, fetch };
+}
+const novas = (...m: string[]) => ({ novas: [m[m.length - 1]], contexto: m, conversa: CONVERSA });
+
+beforeEach(() => {
+  process.env.EXPO_PUBLIC_API_URL = 'https://api.teste';
+  relogio = 1_000_000;
+  reiniciarLimiteIa();
+});
+
+test('sem sinal nas novas: não chama fetch nem notifica', async () => {
+  const fetch = jest.fn();
+  const a = acoes(fetch);
+  await analisarMensagens(novas('Bom dia, mãe!'), a);
+  expect(fetch).not.toHaveBeenCalled();
+  expect(a.notificar).not.toHaveBeenCalled();
+  expect(a.bloquear).not.toHaveBeenCalled();
+});
+
+test('golpe das regras: bloqueia e notifica, sem fetch', async () => {
+  const fetch = jest.fn();
+  const a = acoes(fetch);
+  await analisarMensagens(novas(CASO_BASE), a);
+  expect(fetch).not.toHaveBeenCalled();
+  expect(a.bloquear).toHaveBeenCalledWith(expect.objectContaining({ veredito: 'golpe', origem: 'regras' }));
+  expect(a.notificar).toHaveBeenCalledWith(expect.objectContaining({ veredito: 'golpe' }), CONVERSA);
+});
+
+test('golpe dividido em duas mensagens: bloqueia', async () => {
+  const a = acoes(jest.fn());
+  await analisarMensagens(
+    novas('Oi mãe, troquei de número. Salva esse.', 'Consegue fazer um Pix de R$ 1.800 pra mim?'),
+    a,
+  );
+  expect(a.bloquear).toHaveBeenCalledTimes(1);
+  expect(a.notificar).toHaveBeenCalledTimes(1);
+});
+
+test('dúvida: o corpo do fetch só tem as mensagens com sinal, mascaradas', async () => {
+  const fetch = jest.fn(() => respostaJson(SEM_CERTEZA_IA));
+  await analisarMensagens(novas('Bom dia', 'Tudo certo por aí?', 'É urgente, me liga no 11 98888-7777'), acoes(fetch));
+  expect(fetch).toHaveBeenCalledTimes(1);
+  const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+  const texto = JSON.parse(String(init.body)).texto as string;
+  expect(texto).toContain('urgente');
+  expect(texto).not.toContain('Bom dia');
+  expect(texto).not.toContain('Tudo certo');
+  expect(texto).not.toContain('98888');
+});
+
+test('golpe da IA: notifica e não bloqueia', async () => {
+  const a = acoes(jest.fn(() => respostaJson(GOLPE_IA)));
+  await analisarMensagens(novas('É urgente, responde logo'), a);
+  expect(a.notificar).toHaveBeenCalledWith(GOLPE_IA, CONVERSA);
+  expect(a.bloquear).not.toHaveBeenCalled();
+});
+
+test('sem certeza da IA: não notifica', async () => {
+  const a = acoes(jest.fn(() => respostaJson(SEM_CERTEZA_IA)));
+  await analisarMensagens(novas('É urgente, responde logo'), a);
+  expect(a.notificar).not.toHaveBeenCalled();
+  expect(a.bloquear).not.toHaveBeenCalled();
+});
+
+test('segunda chamada à IA em menos de 10 s não sai', async () => {
+  const fetch = jest.fn(() => respostaJson(SEM_CERTEZA_IA));
+  await analisarMensagens(novas('É urgente, responde logo'), acoes(fetch));
+  relogio += 5_000;
+  await analisarMensagens(novas('Responde, é urgente!'), acoes(fetch));
+  expect(fetch).toHaveBeenCalledTimes(1);
+  relogio += 10_000;
+  await analisarMensagens(novas('Urgente, me responde agora'), acoes(fetch));
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test('falha de rede: resolve sem lançar', async () => {
+  const a = acoes(jest.fn(() => Promise.reject(new Error('sem rede'))));
+  await expect(analisarMensagens(novas('É urgente, responde logo'), a)).resolves.toBeUndefined();
+  expect(a.notificar).not.toHaveBeenCalled();
+});
+
+test('falha de uma ação nativa: resolve sem lançar', async () => {
+  const a = acoes(jest.fn());
+  a.bloquear.mockImplementation(() => {
+    throw new Error('módulo nativo indisponível');
+  });
+  await expect(analisarMensagens(novas(CASO_BASE), a)).resolves.toBeUndefined();
+});
