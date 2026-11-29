@@ -1,24 +1,40 @@
 import { Redirect, router, useFocusEffect } from 'expo-router';
-import { Camera, Image as Foto, MessageCircle, Phone, ShieldCheck } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  AlarmClock,
+  ArrowRight,
+  Battery,
+  BatteryLow,
+  Camera,
+  Flashlight,
+  FlashlightOff,
+  Image as Foto,
+  MessageCircle,
+  Phone,
+  ShieldCheck,
+  Video,
+  Wifi,
+  WifiOff,
+} from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
+import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { atalhos, type AtalhoId } from '../src/atalhos';
+import { BATERIA_FRACA, useEstadoCelular } from '../src/estadoCelular';
 import { consumirPrimeiraVisita, proximaPendente, usePermissoes } from '../src/estadoPermissoes';
-import { radius, size, space, type } from '../src/theme';
-import { useTema } from '../src/useTema';
+import { useLanterna } from '../src/lanterna';
+import { senior } from '../src/temaSenior';
 
-const ICONES: Record<AtalhoId, typeof Phone> = {
+const { cor, texto, espaco, raio, tamanho } = senior;
+
+type Icone = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+
+const ICONES: Record<AtalhoId, Icone> = {
   ligar: Phone,
   whatsapp: MessageCircle,
-  camera: Camera,
-  fotos: Foto,
-};
-const COR_ICONE: Record<AtalhoId, 'safe' | 'brand'> = {
-  ligar: 'safe',
-  whatsapp: 'safe',
-  camera: 'brand',
-  fotos: 'brand',
+  foto: Camera,
+  video: Video,
+  galeria: Foto,
+  alarmes: AlarmClock,
 };
 
 const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -42,10 +58,38 @@ function useAgora() {
   return agora;
 }
 
+// Uma parte da faixa do celular. `alerta` inverte as cores (preto com texto branco).
+function Parte({
+  Icone,
+  rotulo,
+  alerta,
+  fundo,
+  onPress,
+}: {
+  Icone: Icone;
+  rotulo: string;
+  alerta?: boolean;
+  fundo?: string;
+  onPress: () => void;
+}) {
+  const corTexto = alerta ? cor.inkInverse : cor.ink;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={[styles.parte, { backgroundColor: alerta ? cor.ink : (fundo ?? 'transparent') }]}
+    >
+      <Icone size={32} color={corTexto} strokeWidth={2.2} />
+      <Text style={[texto.label, { color: corTexto }]}>{rotulo}</Text>
+    </Pressable>
+  );
+}
+
 export default function Inicio() {
-  const tema = useTema();
   const { estado } = usePermissoes();
   const agora = useAgora();
+  const celular = useEstadoCelular();
+  const lanterna = useLanterna();
   const redirecionar = useRef<boolean | null>(null);
 
   // Tela inicial do celular: "voltar" não sai do app. Só vale com /inicio em foco,
@@ -57,7 +101,8 @@ export default function Inicio() {
     }, []),
   );
 
-  if (!estado) return <View style={[styles.tela, { backgroundColor: tema.surfacePage }]} />;
+  // A tela é sempre clara, mesmo com o celular em modo escuro.
+  if (!estado) return <View testID="tela-inicio" style={styles.tela} />;
   const pendente = proximaPendente(estado) !== null;
   if (redirecionar.current === null) redirecionar.current = consumirPrimeiraVisita() && pendente;
   if (redirecionar.current && pendente) return <Redirect href="/primeira-execucao" />;
@@ -67,100 +112,147 @@ export default function Inicio() {
     agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }),
   );
 
-  return (
-    <View style={[styles.tela, { backgroundColor: tema.surfacePage }]}>
-      <View style={styles.cabecalho}>
-        <Pressable onLongPress={() => router.push('/demo')} delayLongPress={1000}>
-          <Text style={[type.pClock, { color: tema.ink }]}>{hora}</Text>
-        </Pressable>
-        <Text style={[type.pBody, { color: tema.inkMuted }]}>{data}</Text>
-        <View style={[styles.selo, { backgroundColor: tema.safeSoft }]}>
-          <ShieldCheck size={20} color={tema.safeInk} strokeWidth={2.2} />
-          <Text style={[type.pLabel, { color: tema.safeInk }]}>Protegida</Text>
-        </View>
-      </View>
+  const bateriaFraca = celular.bateria !== null && celular.bateria <= BATERIA_FRACA;
+  const semInternet = celular.internet === 'nenhuma';
+  const abrirMeuCelular = () => router.push('/meu-celular');
 
-      {pendente ? (
+  const abrirAtalho = async (id: AtalhoId, rotulo: string) => {
+    const atalho = atalhos.find((a) => a.id === id)!;
+    const abriu = await atalho.abrir().catch(() => false);
+    if (!abriu && id !== 'ligar') {
+      router.push({ pathname: '/nao-abriu', params: { app: rotulo } });
+    }
+  };
+
+  return (
+    <View testID="tela-inicio" style={styles.tela}>
+      <ScrollView contentContainerStyle={styles.conteudo}>
+        <View>
+          <Pressable onLongPress={() => router.push('/demo')} delayLongPress={1000}>
+            <Text style={[texto.clock, { color: cor.ink }]}>{hora}</Text>
+          </Pressable>
+          <Text style={[texto.body, { color: cor.inkMuted }]}>{data}</Text>
+        </View>
+
+        <View style={styles.faixa}>
+          <Parte
+            Icone={bateriaFraca ? BatteryLow : Battery}
+            rotulo={
+              bateriaFraca ? 'Carregar' : celular.bateria === null ? 'Bateria' : `${celular.bateria}%`
+            }
+            alerta={bateriaFraca}
+            onPress={abrirMeuCelular}
+          />
+          <Parte
+            Icone={semInternet ? WifiOff : Wifi}
+            rotulo={semInternet ? 'Sem internet' : 'Internet'}
+            alerta={semInternet}
+            onPress={abrirMeuCelular}
+          />
+          {lanterna.disponivel ? (
+            <Parte
+              Icone={lanterna.acesa ? Flashlight : FlashlightOff}
+              rotulo={lanterna.acesa ? 'Acesa' : 'Lanterna'}
+              fundo={lanterna.acesa ? cor.lanternaAcesa : undefined}
+              onPress={lanterna.alternar}
+            />
+          ) : null}
+        </View>
+
+        {pendente ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/primeira-execucao')}
+            style={[styles.protecao, styles.protecaoPendente]}
+          >
+            <Text style={[texto.label, { color: cor.ink }]}>Ativar a proteção</Text>
+            <ArrowRight size={32} color={cor.ink} strokeWidth={2.5} />
+          </Pressable>
+        ) : (
+          <View style={[styles.protecao, { backgroundColor: cor.surfaceMuted }]}>
+            <ShieldCheck size={32} color={cor.fnLigar} strokeWidth={2.2} />
+            <Text style={[texto.label, { color: cor.ink }]}>Protegida</Text>
+          </View>
+        )}
+
+        <View style={styles.grade}>
+          {atalhos.map((atalho) => {
+            const IconeAtalho = ICONES[atalho.id];
+            return (
+              <Pressable
+                key={atalho.id}
+                accessibilityRole="button"
+                onPress={() => abrirAtalho(atalho.id, atalho.rotulo)}
+                style={[styles.bloco, { backgroundColor: cor[atalho.cor] }]}
+              >
+                <IconeAtalho size={44} color={cor.inkInverse} strokeWidth={2.2} />
+                <Text style={[texto.label, { color: cor.inkInverse }]}>{atalho.rotulo}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push('/primeira-execucao')}
-          style={[styles.aviso, { backgroundColor: tema.cautionSoft }]}
+          onPress={() => router.push('/golpe')}
+          style={styles.golpe}
         >
-          <Text style={[type.pLabel, { color: tema.cautionInk }]}>Falta ativar a proteção</Text>
+          <Text style={[texto.action, { color: cor.ink }]}>Isso é golpe?</Text>
         </Pressable>
-      ) : null}
-
-      <View style={styles.grade}>
-        {atalhos.map((atalho) => {
-          const Icone = ICONES[atalho.id];
-          return (
-            <Pressable
-              key={atalho.id}
-              accessibilityRole="button"
-              onPress={() => atalho.abrir().catch(() => undefined)}
-              style={[styles.tile, { backgroundColor: tema.surfaceCard }]}
-            >
-              <View style={[styles.icone, { backgroundColor: tema[COR_ICONE[atalho.id]] }]}>
-                <Icone size={30} color={tema.onBrand} strokeWidth={2.2} />
-              </View>
-              <Text style={[type.pAction, { color: tema.ink }]}>{atalho.rotulo}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push('/golpe')}
-        style={[styles.botao, { backgroundColor: tema.brand }]}
-      >
-        <Text style={[type.pAction, { color: tema.onBrand }]}>Isso é golpe?</Text>
-      </Pressable>
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  tela: { flex: 1, padding: space[5], paddingTop: space[12], paddingBottom: space[8], gap: space[5] },
-  cabecalho: { gap: space[1] },
-  selo: {
-    alignSelf: 'flex-start',
+  tela: { flex: 1, backgroundColor: cor.surface },
+  conteudo: {
+    flexGrow: 1,
+    padding: espaco[4],
+    paddingTop: 48,
+    paddingBottom: espaco[5],
+    gap: espaco[3],
+  },
+  faixa: {
+    height: tamanho.alvoMin,
+    flexDirection: 'row',
+    backgroundColor: cor.surfaceRaised,
+    borderWidth: 2,
+    borderColor: cor.border,
+    borderRadius: raio.md,
+    overflow: 'hidden',
+  },
+  parte: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    marginTop: space[2],
-    borderRadius: radius.full,
-    paddingVertical: 6,
-    paddingLeft: 10,
-    paddingRight: 14,
+    justifyContent: 'center',
+    gap: espaco[2],
   },
-  grade: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
-  tile: {
-    width: '48%',
-    flexGrow: 1,
-    height: size.tileHeight,
-    borderRadius: radius.xl,
-    padding: space[4],
-    justifyContent: 'space-between',
-  },
-  icone: {
-    width: size.iconTile,
-    height: size.iconTile,
-    borderRadius: radius.md,
+  protecao: {
+    minHeight: tamanho.alvoMin,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: espaco[2],
+    borderRadius: raio.md,
   },
-  aviso: {
-    minHeight: size.targetProtected,
-    borderRadius: radius.md,
-    paddingHorizontal: space[4],
-    paddingVertical: space[2],
-    justifyContent: 'center',
+  protecaoPendente: { backgroundColor: cor.surfaceRaised, borderWidth: 3, borderColor: cor.ink },
+  grade: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco[3] },
+  bloco: {
+    width: '48%',
+    flexGrow: 1,
+    height: tamanho.bloco,
+    borderRadius: raio.lg,
+    padding: espaco[3],
+    justifyContent: 'space-between',
   },
-  botao: {
+  golpe: {
     marginTop: 'auto',
-    minHeight: size.targetProtected,
-    borderRadius: radius.full,
+    minHeight: tamanho.alvoMin,
+    borderWidth: 3,
+    borderColor: cor.ink,
+    borderRadius: raio.full,
     alignItems: 'center',
     justifyContent: 'center',
   },

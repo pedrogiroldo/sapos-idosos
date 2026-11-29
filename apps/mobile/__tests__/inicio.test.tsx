@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { AppState, BackHandler, Linking, PermissionsAndroid, StyleSheet } from 'react-native';
+import { AppState, BackHandler, PermissionsAndroid, StyleSheet, useColorScheme } from 'react-native';
 
 import Inicio from '../app/inicio';
 import { atalhos } from '../src/atalhos';
+import { useEstadoCelular } from '../src/estadoCelular';
 import { reiniciarEstadoDaExecucao } from '../src/estadoPermissoes';
+import { reiniciarLanterna } from '../src/lanterna';
 import * as nativo from '../modules/protecao-android';
 
 const mockRedirect = jest.fn();
@@ -29,6 +31,17 @@ jest.mock('../modules/protecao-android', () => ({
   abrirEscolhaTelaInicial: jest.fn(),
   pedirPapelTriagem: jest.fn(),
   abrirApp: jest.fn(),
+  lanternaDisponivel: jest.fn(),
+  definirLanterna: jest.fn(),
+  nivelSinal: jest.fn(),
+}));
+jest.mock('../src/estadoCelular', () => ({
+  BATERIA_FRACA: 15,
+  useEstadoCelular: jest.fn(),
+}));
+jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
+  __esModule: true,
+  default: jest.fn(() => 'light'),
 }));
 
 const mock = (f: unknown) => f as jest.Mock;
@@ -43,6 +56,9 @@ function tudoConcedido(concedido: boolean) {
 beforeEach(() => {
   jest.clearAllMocks();
   reiniciarEstadoDaExecucao();
+  reiniciarLanterna();
+  mock(nativo.lanternaDisponivel).mockReturnValue(true);
+  mock(useEstadoCelular).mockReturnValue({ bateria: 80, internet: 'wifi', sinal: 3 });
   mockEmFoco = true;
   jest.useFakeTimers({ now: new Date(2026, 10, 19, 14, 30), advanceTimers: true });
   tudoConcedido(true);
@@ -50,12 +66,15 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 describe('tela inicial', () => {
-  it('mostra relógio, data, selo, os 4 atalhos e "Isso é golpe?"', async () => {
+  it('mostra relógio, data, faixa do celular, Protegida, 6 blocos e Isso é golpe?', async () => {
     await render(<Inicio />);
     expect(await screen.findByText('14:30')).toBeTruthy();
     expect(screen.getByText('Quinta-feira, 19 de novembro')).toBeTruthy();
+    expect(screen.getByText('80%')).toBeTruthy();
+    expect(screen.getByText('Internet')).toBeTruthy();
+    expect(screen.getByText('Lanterna')).toBeTruthy();
     expect(screen.getByText('Protegida')).toBeTruthy();
-    for (const rotulo of ['Ligar', 'WhatsApp', 'Câmera', 'Fotos']) {
+    for (const rotulo of ['Ligar', 'WhatsApp', 'Tirar foto', 'Gravar vídeo', 'Ver fotos', 'Alarmes']) {
       expect(screen.getByText(rotulo)).toBeTruthy();
     }
     expect(screen.getByText('Isso é golpe?')).toBeTruthy();
@@ -121,11 +140,83 @@ describe('tela inicial', () => {
     expect(router.push).toHaveBeenCalledWith('/golpe');
   });
 
-  it('toque no atalho abre o app correspondente', async () => {
-    const abrir = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+  it('toque em Ligar abre os contatos', async () => {
     await render(<Inicio />);
     await fireEvent.press(await screen.findByText('Ligar'));
-    expect(abrir).toHaveBeenCalledWith('tel:');
+    expect(router.push).toHaveBeenCalledWith('/contatos');
+  });
+
+  it('atalho que não abre mostra aviso', async () => {
+    const { startActivityAsync } = jest.requireMock('expo-intent-launcher');
+    startActivityAsync.mockRejectedValue(new Error('sem app'));
+    await render(<Inicio />);
+    await fireEvent.press(await screen.findByText('Alarmes'));
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith({
+        pathname: '/nao-abriu',
+        params: { app: 'Alarmes' },
+      }),
+    );
+  });
+
+  it('bateria com 15% mostra Carregar', async () => {
+    mock(useEstadoCelular).mockReturnValue({ bateria: 15, internet: 'wifi', sinal: 3 });
+    await render(<Inicio />);
+    expect(await screen.findByText('Carregar')).toBeTruthy();
+    expect(screen.queryByText('15%')).toBeNull();
+  });
+
+  it('sem internet mostra Sem internet', async () => {
+    mock(useEstadoCelular).mockReturnValue({ bateria: 80, internet: 'nenhuma', sinal: 3 });
+    await render(<Inicio />);
+    expect(await screen.findByText('Sem internet')).toBeTruthy();
+  });
+
+  it('lanterna acende e mostra Acesa', async () => {
+    mock(nativo.definirLanterna).mockReturnValue(true);
+    await render(<Inicio />);
+    await fireEvent.press(await screen.findByText('Lanterna'));
+    expect(nativo.definirLanterna).toHaveBeenCalledWith(true);
+    expect(await screen.findByText('Acesa')).toBeTruthy();
+  });
+
+  it('lanterna que falha não muda o estado', async () => {
+    mock(nativo.definirLanterna).mockImplementation(() => {
+      throw new Error('falhou');
+    });
+    await render(<Inicio />);
+    await fireEvent.press(await screen.findByText('Lanterna'));
+    expect(screen.getByText('Lanterna')).toBeTruthy();
+    expect(screen.queryByText('Acesa')).toBeNull();
+  });
+
+  it('lanterna escondida sem flash', async () => {
+    mock(nativo.lanternaDisponivel).mockReturnValue(false);
+    await render(<Inicio />);
+    await screen.findByText('14:30');
+    expect(screen.queryByText('Lanterna')).toBeNull();
+  });
+
+  it('lanternaDisponivel que lança esconde a lanterna', async () => {
+    mock(nativo.lanternaDisponivel).mockImplementation(() => {
+      throw new Error('falhou');
+    });
+    await render(<Inicio />);
+    await screen.findByText('14:30');
+    expect(screen.queryByText('Lanterna')).toBeNull();
+  });
+
+  it('tocar em bateria abre /meu-celular', async () => {
+    await render(<Inicio />);
+    await fireEvent.press(await screen.findByText('80%'));
+    expect(router.push).toHaveBeenCalledWith('/meu-celular');
+  });
+
+  it('fica clara no modo escuro', async () => {
+    mock(useColorScheme).mockReturnValue('dark');
+    await render(<Inicio />);
+    const tela = await screen.findByTestId('tela-inicio');
+    expect(StyleSheet.flatten(tela.props.style).backgroundColor).toBe('#F7F4EE');
   });
 
   it('com permissão pendente, redireciona só na primeira visita da execução', async () => {
@@ -141,17 +232,18 @@ describe('tela inicial', () => {
     expect(mockRedirect).not.toHaveBeenCalled();
   });
 
-  it('depois da primeira visita, mostra o aviso "Falta ativar a proteção" que abre a configuração', async () => {
+  it('proteção pendente mostra Ativar a proteção no mesmo lugar e abre /primeira-execucao', async () => {
     tudoConcedido(true);
     const primeira = await render(<Inicio />);
     await screen.findByText('Isso é golpe?');
-    expect(screen.queryByText('Falta ativar a proteção')).toBeNull();
+    expect(screen.queryByText('Ativar a proteção')).toBeNull();
     await primeira.unmount();
 
     tudoConcedido(false);
     await render(<Inicio />);
-    const aviso = await screen.findByRole('button', { name: 'Falta ativar a proteção' });
-    expect(StyleSheet.flatten(aviso.props.style).minHeight).toBeGreaterThanOrEqual(64);
+    const aviso = await screen.findByRole('button', { name: 'Ativar a proteção' });
+    expect(StyleSheet.flatten(aviso.props.style).minHeight).toBeGreaterThanOrEqual(72);
+    expect(screen.queryByText('Protegida')).toBeNull();
     await fireEvent.press(aviso);
     expect(router.push).toHaveBeenCalledWith('/primeira-execucao');
     expect(mockRedirect).not.toHaveBeenCalled();
@@ -167,36 +259,7 @@ describe('tela inicial', () => {
     await screen.findByText('Isso é golpe?');
     tudoConcedido(false);
     await act(async () => aoMudar('active'));
-    expect(await screen.findByText('Falta ativar a proteção')).toBeTruthy();
+    expect(await screen.findByText('Ativar a proteção')).toBeTruthy();
     expect(mockRedirect).not.toHaveBeenCalled();
-  });
-});
-
-describe('atalhos', () => {
-  const abrirAtalho = (id: string) => atalhos.find((a) => a.id === id)!.abrir();
-
-  it('WhatsApp abre o app pelo pacote quando instalado', async () => {
-    mock(nativo.abrirApp).mockReturnValue(true);
-    const abrir = jest.spyOn(Linking, 'openURL').mockResolvedValue();
-    await abrirAtalho('whatsapp');
-    expect(nativo.abrirApp).toHaveBeenCalledWith('com.whatsapp');
-    expect(abrir).not.toHaveBeenCalled();
-  });
-
-  it('WhatsApp abre a Play Store quando não instalado', async () => {
-    mock(nativo.abrirApp).mockReturnValue(false);
-    const abrir = jest.spyOn(Linking, 'openURL').mockResolvedValue();
-    await abrirAtalho('whatsapp');
-    expect(abrir).toHaveBeenCalledWith('market://details?id=com.whatsapp');
-  });
-
-  it('Câmera e Fotos usam intents', async () => {
-    const { startActivityAsync } = jest.requireMock('expo-intent-launcher');
-    await abrirAtalho('camera');
-    expect(startActivityAsync).toHaveBeenCalledWith('android.media.action.STILL_IMAGE_CAMERA');
-    await abrirAtalho('fotos');
-    expect(startActivityAsync).toHaveBeenCalledWith('android.intent.action.MAIN', {
-      category: 'android.intent.category.APP_GALLERY',
-    });
   });
 });

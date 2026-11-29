@@ -9,6 +9,13 @@ jest.mock('expo-router', () => ({
   useFocusEffect: jest.fn(),
 }));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
+jest.mock('expo-battery', () => ({
+  getBatteryLevelAsync: jest.fn().mockResolvedValue(0.8),
+  addBatteryLevelListener: jest.fn(() => ({ remove: jest.fn() })),
+}));
+jest.mock('@react-native-community/netinfo', () => ({
+  addEventListener: jest.fn(() => jest.fn()),
+}));
 jest.mock('expo-intent-launcher', () => ({ startActivityAsync: jest.fn() }));
 jest.mock('../modules/protecao-android', () => ({
   ehTelaInicialPadrao: () => true,

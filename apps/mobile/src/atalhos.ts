@@ -1,12 +1,32 @@
+import { router } from 'expo-router';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { Linking } from 'react-native';
 
 import { abrirApp } from '../modules/protecao-android';
+import type { senior } from './temaSenior';
 
-export type AtalhoId = 'ligar' | 'whatsapp' | 'camera' | 'fotos';
-export type Atalho = { id: AtalhoId; rotulo: string; abrir(): Promise<void> };
+export type AtalhoId = 'ligar' | 'whatsapp' | 'foto' | 'video' | 'galeria' | 'alarmes';
+export type Atalho = {
+  id: AtalhoId;
+  rotulo: string;
+  cor: keyof typeof senior.cor;
+  /** Devolve false quando nada abriu; nunca lança. */
+  abrir(): Promise<boolean>;
+};
 
 const PLAY_STORE_WHATSAPP = 'market://details?id=com.whatsapp';
+
+// Transforma qualquer falha em false, para a tela poder avisar.
+function seguro(acao: () => Promise<void> | void): () => Promise<boolean> {
+  return async () => {
+    try {
+      await acao();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+}
 
 // Abre o WhatsApp pelo pacote: o link whatsapp://send sem número dá erro dentro do próprio WhatsApp.
 async function abrirWhatsapp() {
@@ -16,23 +36,46 @@ async function abrirWhatsapp() {
 }
 
 export const atalhos: Atalho[] = [
-  { id: 'ligar', rotulo: 'Ligar', abrir: () => Linking.openURL('tel:') },
-  { id: 'whatsapp', rotulo: 'WhatsApp', abrir: abrirWhatsapp },
   {
-    id: 'camera',
-    rotulo: 'Câmera',
-    abrir: async () => {
+    id: 'ligar',
+    rotulo: 'Ligar',
+    cor: 'fnLigar',
+    abrir: seguro(() => router.push('/contatos')),
+  },
+  { id: 'whatsapp', rotulo: 'WhatsApp', cor: 'fnMensagens', abrir: seguro(abrirWhatsapp) },
+  {
+    id: 'foto',
+    rotulo: 'Tirar foto',
+    cor: 'fnCamera',
+    abrir: seguro(async () => {
       await IntentLauncher.startActivityAsync('android.media.action.STILL_IMAGE_CAMERA');
-    },
+    }),
   },
   {
-    id: 'fotos',
-    rotulo: 'Fotos',
+    id: 'video',
+    rotulo: 'Gravar vídeo',
+    cor: 'fnVideo',
+    abrir: seguro(async () => {
+      await IntentLauncher.startActivityAsync('android.media.action.VIDEO_CAMERA');
+    }),
+  },
+  {
+    id: 'galeria',
+    rotulo: 'Ver fotos',
+    cor: 'fnFotos',
     // ACTION_MAIN + APP_GALLERY abre o app de galeria do aparelho (VIEW image/* sem dado não abre nada).
-    abrir: async () => {
+    abrir: seguro(async () => {
       await IntentLauncher.startActivityAsync('android.intent.action.MAIN', {
         category: 'android.intent.category.APP_GALLERY',
       });
-    },
+    }),
+  },
+  {
+    id: 'alarmes',
+    rotulo: 'Alarmes',
+    cor: 'fnAlarmes',
+    abrir: seguro(async () => {
+      await IntentLauncher.startActivityAsync('android.intent.action.SHOW_ALARMS');
+    }),
   },
 ];
