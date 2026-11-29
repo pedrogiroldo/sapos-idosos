@@ -136,7 +136,11 @@ export class ChamadasService extends EventEmitter {
   // --- usados pela camada de voz ---
 
   async marcarConectada(id: string): Promise<void> {
-    await this.mudarEstado(id, 'conectada');
+    // Só sai de "pedida": se o app já mesclou, o estado não volta atrás.
+    await this.prisma.chamadaAssistida.updateMany({
+      where: { id, estado: 'pedida' },
+      data: { estado: 'conectada' satisfies EstadoChamada },
+    });
   }
 
   async registrarDecisao(id: string, decisao: DecisaoAssistente, frase: string): Promise<void> {
@@ -179,10 +183,6 @@ export class ChamadasService extends EventEmitter {
     const chamada = await this.prisma.chamadaAssistida.findFirst({ where: { id, dispositivoId } });
     if (!chamada) throw new NotFoundException();
     return chamada;
-  }
-
-  private async mudarEstado(id: string, estado: EstadoChamada): Promise<void> {
-    await this.prisma.chamadaAssistida.update({ where: { id }, data: { estado } });
   }
 
   private async encerrar(id: string, resultado: ResultadoChamada): Promise<void> {

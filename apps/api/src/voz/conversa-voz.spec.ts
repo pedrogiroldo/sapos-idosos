@@ -13,7 +13,7 @@ function atendenteCom(...respostas: (RespostaAtendente | Error)[]) {
   }
   return { responder };
 }
-const continuar: RespostaAtendente = { decisao: 'continuar', fala: 'Pode repetir?' };
+const continuar: RespostaAtendente = { decisao: 'continuar' };
 
 describe('ConversaVoz', () => {
   it('ignora fala antes de mesclar', async () => {
@@ -34,15 +34,17 @@ describe('ConversaVoz', () => {
     ]);
   });
 
-  it('continuar devolve a fala e passa o histórico ao atendente', async () => {
-    const atendente = atendenteCom(continuar);
+  it('chama o atendente uma vez, com a abertura e a única fala de quem ligou', async () => {
+    const atendente = atendenteCom({ decisao: 'legitimo', frase: FRASE });
     const conversa = new ConversaVoz(atendente, { tratamento: 'dona Maria' });
     const [apresentacao] = conversa.aoMesclar();
-    expect(await conversa.aoOuvir('alô')).toEqual([{ tipo: 'falar', texto: 'Pode repetir?' }]);
+    await conversa.aoOuvir('sou a Ana da clínica');
+    expect(await conversa.aoOuvir('e mais uma coisa')).toEqual([]);
+    expect(atendente.responder).toHaveBeenCalledTimes(1);
     expect(atendente.responder).toHaveBeenCalledWith(
       [
         { de: 'assistente', texto: apresentacao.tipo === 'falar' ? apresentacao.texto : '' },
-        { de: 'pessoa', texto: 'alô' },
+        { de: 'pessoa', texto: 'sou a Ana da clínica' },
       ],
       { tratamento: 'dona Maria' },
     );
@@ -50,7 +52,7 @@ describe('ConversaVoz', () => {
 
   it('legítimo: pede um momento e decide', async () => {
     const conversa = new ConversaVoz(
-      atendenteCom({ decisao: 'legitimo', fala: 'ok', frase: FRASE }),
+      atendenteCom({ decisao: 'legitimo', frase: FRASE }),
       { tratamento: 'dona Maria' },
     );
     conversa.aoMesclar();
@@ -62,7 +64,7 @@ describe('ConversaVoz', () => {
 
   it('golpe: barra, decide e encerra', async () => {
     const conversa = new ConversaVoz(
-      atendenteCom({ decisao: 'golpe', fala: '', frase: 'Pede senha do banco.' }),
+      atendenteCom({ decisao: 'golpe', frase: 'Pede senha do banco.' }),
       { tratamento: 'dona Maria' },
     );
     conversa.aoMesclar();
@@ -74,7 +76,7 @@ describe('ConversaVoz', () => {
   });
 
   it('sem certeza do atendente: pede um momento e decide', async () => {
-    const conversa = new ConversaVoz(atendenteCom({ decisao: 'sem_certeza', fala: '' }), { tratamento: 'x' });
+    const conversa = new ConversaVoz(atendenteCom({ decisao: 'sem_certeza' }), { tratamento: 'x' });
     conversa.aoMesclar();
     expect(await conversa.aoOuvir('hum')).toEqual([
       { tipo: 'falar', texto: 'Um momento, vou chamar.' },
@@ -84,7 +86,7 @@ describe('ConversaVoz', () => {
 
   it('a frase tem no máximo 90 caracteres', async () => {
     const conversa = new ConversaVoz(
-      atendenteCom({ decisao: 'legitimo', fala: '', frase: 'a'.repeat(200) }),
+      atendenteCom({ decisao: 'legitimo', frase: 'a'.repeat(200) }),
       { tratamento: 'x' },
     );
     conversa.aoMesclar();
@@ -93,40 +95,55 @@ describe('ConversaVoz', () => {
     expect(decidir && decidir.tipo === 'decidir' && decidir.frase.length).toBe(90);
   });
 
-  it('na 4ª fala sem decisão decide "sem certeza"', async () => {
-    const atendente = atendenteCom(continuar, continuar, continuar, continuar);
-    const conversa = new ConversaVoz(atendente, { tratamento: 'x' });
+  it('"continuar" do atendente vira "sem certeza", dita com um momento', async () => {
+    const conversa = new ConversaVoz(atendenteCom(continuar), { tratamento: 'x' });
     conversa.aoMesclar();
-    for (let i = 0; i < 3; i++) {
-      expect(await conversa.aoOuvir(`fala ${i}`)).toEqual([{ tipo: 'falar', texto: 'Pode repetir?' }]);
-    }
-    expect(await conversa.aoOuvir('fala 3')).toEqual([{ tipo: 'decidir', decisao: 'sem_certeza', frase: SEM_CERTEZA }]);
-    expect(await conversa.aoOuvir('fala 4')).toEqual([]);
+    expect(await conversa.aoOuvir('alô')).toEqual([
+      { tipo: 'falar', texto: 'Um momento, vou chamar.' },
+      { tipo: 'decidir', decisao: 'sem_certeza', frase: SEM_CERTEZA },
+    ]);
+    expect(await conversa.aoOuvir('alô de novo')).toEqual([]);
   });
 
-  it('atendente que lança decide "sem certeza"', async () => {
+  it('atendente que lança decide "sem certeza" e pede um momento', async () => {
     const conversa = new ConversaVoz(atendenteCom(new Error('IA fora do ar')), { tratamento: 'x' });
     conversa.aoMesclar();
-    expect(await conversa.aoOuvir('oi')).toEqual([{ tipo: 'decidir', decisao: 'sem_certeza', frase: SEM_CERTEZA }]);
+    expect(await conversa.aoOuvir('oi')).toEqual([
+      { tipo: 'falar', texto: 'Um momento, vou chamar.' },
+      { tipo: 'decidir', decisao: 'sem_certeza', frase: SEM_CERTEZA },
+    ]);
   });
 
-  it('aoEsgotarTempo decide "sem certeza" e depois ignora as falas', async () => {
+  it('aoEsgotarTempo pede um momento, decide "sem certeza" e depois ignora as falas', async () => {
     const atendente = atendenteCom(continuar);
     const conversa = new ConversaVoz(atendente, { tratamento: 'x' });
     conversa.aoMesclar();
-    expect(conversa.aoEsgotarTempo()).toEqual([{ tipo: 'decidir', decisao: 'sem_certeza', frase: SEM_CERTEZA }]);
+    expect(conversa.aoEsgotarTempo()).toEqual([
+      { tipo: 'falar', texto: 'Um momento, vou chamar.' },
+      { tipo: 'decidir', decisao: 'sem_certeza', frase: SEM_CERTEZA },
+    ]);
     expect(await conversa.aoOuvir('oi')).toEqual([]);
     expect(atendente.responder).not.toHaveBeenCalled();
     expect(conversa.aoEsgotarTempo()).toEqual([]);
   });
 
-  it('fala que chega depois de 90 s da mesclagem conta como tempo esgotado', async () => {
+  it('aoCair decide "sem certeza" sem falar', () => {
+    const conversa = new ConversaVoz(atendenteCom(), { tratamento: 'x' });
+    conversa.aoMesclar();
+    expect(conversa.aoCair()).toEqual([{ tipo: 'decidir', decisao: 'sem_certeza', frase: SEM_CERTEZA }]);
+    expect(conversa.aoCair()).toEqual([]);
+  });
+
+  it('fala que chega depois de 30 s da mesclagem conta como tempo esgotado', async () => {
     let agora = 1_000;
     const atendente = atendenteCom(continuar);
     const conversa = new ConversaVoz(atendente, { tratamento: 'x' }, () => agora);
     conversa.aoMesclar();
-    agora += 90_000;
-    expect(await conversa.aoOuvir('oi')).toEqual([{ tipo: 'decidir', decisao: 'sem_certeza', frase: SEM_CERTEZA }]);
+    agora += 30_000;
+    expect(await conversa.aoOuvir('oi')).toEqual([
+      { tipo: 'falar', texto: 'Um momento, vou chamar.' },
+      { tipo: 'decidir', decisao: 'sem_certeza', frase: SEM_CERTEZA },
+    ]);
     expect(atendente.responder).not.toHaveBeenCalled();
   });
 
@@ -141,7 +158,7 @@ describe('ConversaVoz', () => {
   });
 
   it('depois de barrar, o resultado não repete a despedida', async () => {
-    const conversa = new ConversaVoz(atendenteCom({ decisao: 'golpe', fala: '', frase: 'x' }), { tratamento: 'x' });
+    const conversa = new ConversaVoz(atendenteCom({ decisao: 'golpe', frase: 'x' }), { tratamento: 'x' });
     conversa.aoMesclar();
     await conversa.aoOuvir('oi');
     expect(conversa.aoResultado('recusou')).toEqual([]);

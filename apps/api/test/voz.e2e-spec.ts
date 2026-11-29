@@ -1,7 +1,7 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
@@ -9,6 +9,7 @@ import twilio from 'twilio';
 import WebSocket from 'ws';
 
 import { AppModule } from '../src/app.module.js';
+import { ChamadasService } from '../src/chamadas/chamadas.service.js';
 import { TELEFONIA } from '../src/chamadas/tipos.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { type Atendente, ATENDENTE, type RespostaAtendente } from '../src/voz/atendente.js';
@@ -73,7 +74,7 @@ describe('voz (e2e)', () => {
   let respostas: RespostaAtendente[];
   const aoAbrir: ReturnType<typeof abrir>[] = [];
   const atendente: Atendente = {
-    responder: async () => respostas.shift() ?? { decisao: 'sem_certeza', fala: '' },
+    responder: async () => respostas.shift() ?? { decisao: 'sem_certeza' },
   };
 
   const com = () => ({ Authorization: `Bearer ${a.chave}` });
@@ -252,6 +253,20 @@ describe('voz (e2e)', () => {
       expect((await ver(id)).estado).toBe('encerrada');
     });
 
+    it('mesclada antes do setup: o setup é aceito e a apresentação sai', async () => {
+      const id = await nova();
+      await mesclar(id);
+      const cliente = abrir(urlWs);
+      aoAbrir.push(cliente);
+      await cliente.aberto;
+      cliente.enviar({ type: 'setup', customParameters: { chamada: id } });
+      expect(await cliente.proxima()).toEqual({ type: 'text', token: APRESENTACAO, last: true });
+      expect((await ver(id)).estado).toBe('conversando');
+      respostas.push({ decisao: 'legitimo', frase: 'Ana quer falar.' });
+      cliente.enviar({ type: 'prompt', voicePrompt: 'sou a Ana', last: true });
+      expect((await cliente.proxima()).token).toBe('Um momento, vou chamar.');
+    });
+
     it('mensagem que não é JSON é ignorada', async () => {
       const id = await nova();
       const cliente = await conectar(id);
@@ -266,7 +281,7 @@ describe('voz (e2e)', () => {
       await mesclar(id);
       expect(await cliente.proxima()).toEqual({ type: 'text', token: APRESENTACAO, last: true });
 
-      respostas.push({ decisao: 'golpe', fala: '', frase: 'Pede o código do banco.' });
+      respostas.push({ decisao: 'golpe', frase: 'Pede o código do banco.' });
       cliente.enviar({ type: 'prompt', voicePrompt: 'preciso do seu código', lang: 'pt-BR', last: true });
       expect(await cliente.proxima()).toEqual({ type: 'text', token: BARRAR, last: true });
       const falouEm = Date.now();
@@ -279,15 +294,31 @@ describe('voz (e2e)', () => {
       expect(Date.now() - falouEm).toBeGreaterThanOrEqual(70);
     });
 
+    it('golpe encerra a ligação mesmo se o banco falhar ao registrar a decisão', async () => {
+      const id = await nova();
+      const cliente = await conectar(id);
+      await mesclar(id);
+      await cliente.proxima();
+      const registrar = vi.spyOn(app.get(ChamadasService), 'registrarDecisao').mockRejectedValueOnce(new Error('banco fora'));
+      const erro = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      respostas.push({ decisao: 'golpe', frase: 'Pede o código do banco.' });
+      cliente.enviar({ type: 'prompt', voicePrompt: 'preciso do seu código', last: true });
+      expect((await cliente.proxima()).token).toBe(BARRAR);
+      expect((await cliente.proxima()).type).toBe('end');
+      expect(erro).toHaveBeenCalledWith('Não registrou a decisão: Error');
+      registrar.mockRestore();
+      erro.mockRestore();
+    });
+
     it('prompt parcial (last: false) é ignorado', async () => {
       const id = await nova();
       const cliente = await conectar(id);
       await mesclar(id);
       await cliente.proxima();
-      respostas.push({ decisao: 'continuar', fala: 'Pode repetir?' });
+      respostas.push({ decisao: 'legitimo', frase: 'Ana quer falar.' });
       cliente.enviar({ type: 'prompt', voicePrompt: 'al', last: false });
       cliente.enviar({ type: 'prompt', voicePrompt: 'alô', last: true });
-      expect(await cliente.proxima()).toEqual({ type: 'text', token: 'Pode repetir?', last: true });
+      expect(await cliente.proxima()).toEqual({ type: 'text', token: 'Um momento, vou chamar.', last: true });
     });
 
     it('legítimo: pede um momento e registra a decisão; o resultado "atendeu" encerra', async () => {
@@ -295,7 +326,7 @@ describe('voz (e2e)', () => {
       const cliente = await conectar(id);
       await mesclar(id);
       await cliente.proxima();
-      respostas.push({ decisao: 'legitimo', fala: '', frase: 'Ana, da clínica, quer confirmar sua consulta.' });
+      respostas.push({ decisao: 'legitimo', frase: 'Ana, da clínica, quer confirmar sua consulta.' });
       cliente.enviar({ type: 'prompt', voicePrompt: 'sou a Ana da clínica', last: true });
       expect((await cliente.proxima()).token).toBe('Um momento, vou chamar.');
       expect((await ate(() => ver(id), (c) => c.estado === 'decidida')).decisao).toBe('legitimo');
@@ -318,6 +349,7 @@ describe('voz (e2e)', () => {
       const cliente = await conectar(id);
       await mesclar(id);
       await cliente.proxima();
+      expect((await cliente.proxima()).token).toBe('Um momento, vou chamar.');
       const c = await ate(() => ver(id), (x) => x.estado === 'decidida');
       expect(c).toMatchObject({ decisao: 'sem_certeza', frase: 'Não deu para saber quem é.' });
     });

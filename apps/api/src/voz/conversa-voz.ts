@@ -6,8 +6,7 @@ export type Saida =
   | { tipo: 'decidir'; decisao: DecisaoAssistente; frase: string }
   | { tipo: 'encerrar' };
 
-export const FALAS_MAXIMAS_DA_PESSOA = 4;
-export const LIMITE_DA_CONVERSA_MS = 90_000;
+export const LIMITE_DA_CONVERSA_MS = 30_000;
 export const FRASE_MAXIMA = 90;
 const SEM_CERTEZA = 'Não deu para saber quem é.';
 const UM_MOMENTO = 'Um momento, vou chamar.';
@@ -24,7 +23,6 @@ const FRASE_PADRAO: Record<DecisaoAssistente, string> = {
 export class ConversaVoz {
   private readonly historico: Turno[] = [];
   private mescladaEm: number | null = null;
-  private falasDaPessoa = 0;
   private decidida = false;
   private encerrada = false;
 
@@ -42,26 +40,22 @@ export class ConversaVoz {
     return [{ tipo: 'falar', texto }];
   }
 
+  // A assistente faz uma única pergunta e decide com a primeira resposta completa.
   async aoOuvir(texto: string): Promise<Saida[]> {
     if (this.mescladaEm === null || this.decidida) return [];
     if (this.agora() - this.mescladaEm >= LIMITE_DA_CONVERSA_MS) return this.aoEsgotarTempo();
 
     this.historico.push({ de: 'pessoa', texto });
-    this.falasDaPessoa++;
     let resposta;
     try {
       resposta = await this.atendente.responder([...this.historico], this.ctx);
     } catch {
-      return this.decidir('sem_certeza', SEM_CERTEZA);
+      return this.semCerteza();
     }
     // O tempo pode ter acabado enquanto o atendente pensava.
     if (this.decidida) return [];
 
-    if (resposta.decisao === 'continuar') {
-      if (this.falasDaPessoa >= FALAS_MAXIMAS_DA_PESSOA) return this.decidir('sem_certeza', SEM_CERTEZA);
-      this.historico.push({ de: 'assistente', texto: resposta.fala });
-      return [{ tipo: 'falar', texto: resposta.fala }];
-    }
+    if (resposta.decisao === 'continuar') return this.semCerteza();
     const frase = (resposta.frase ?? '').trim().slice(0, FRASE_MAXIMA) || FRASE_PADRAO[resposta.decisao];
     if (resposta.decisao === 'golpe') {
       return [{ tipo: 'falar', texto: BARRAR }, ...this.decidir('golpe', frase), { tipo: 'encerrar' }];
@@ -77,10 +71,20 @@ export class ConversaVoz {
     return [{ tipo: 'encerrar' }];
   }
 
-  // Também serve para conexão que cai ou erro da Twilio antes da decisão.
+  // Ninguém respondeu a tempo: chama a pessoa mesmo assim.
   aoEsgotarTempo(): Saida[] {
     if (this.decidida) return [];
+    return this.semCerteza();
+  }
+
+  // Conexão que cai ou erro da Twilio antes da decisão: decide sem falar nada.
+  aoCair(): Saida[] {
+    if (this.decidida) return [];
     return this.decidir('sem_certeza', SEM_CERTEZA);
+  }
+
+  private semCerteza(): Saida[] {
+    return [{ tipo: 'falar', texto: UM_MOMENTO }, ...this.decidir('sem_certeza', SEM_CERTEZA)];
   }
 
   private decidir(decisao: DecisaoAssistente, frase: string): Saida[] {

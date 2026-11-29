@@ -3,7 +3,8 @@ import type { DecisaoAssistente } from '../chamadas/tipos.js';
 export type Turno = { de: 'assistente' | 'pessoa'; texto: string };
 
 export type RespostaAtendente = {
-  fala: string;
+  // O sistema já não fala isto (a assistente faz uma pergunta só); fica opcional por ora.
+  fala?: string;
   decisao: 'continuar' | DecisaoAssistente;
   frase?: string;
 };

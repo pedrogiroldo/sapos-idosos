@@ -65,25 +65,33 @@ class SessaoVoz {
     if (m.type === 'prompt' && m.last === true && typeof m.voicePrompt === 'string') {
       return this.executar(await this.conversa.aoOuvir(m.voicePrompt));
     }
-    if (m.type === 'error') return this.executar(this.conversa.aoEsgotarTempo());
+    if (m.type === 'error') return this.executar(this.conversa.aoCair());
   }
 
+  // Os ouvintes entram antes de qualquer espera: uma mesclagem que chegue no meio não se perde
+  // (ela só roda depois do setup, pela fila, e `mesclar` ignora a segunda vez).
   private async configurar(id: unknown): Promise<void> {
     if (this.chamadaId) return;
-    const chamada = typeof id === 'string' ? await this.chamadas.buscarParaVoz(id) : null;
-    if (!chamada || chamada.estado !== 'pedida') {
+    if (typeof id !== 'string') {
       this.ws.close();
       return;
     }
-    this.chamadaId = chamada.id;
-    this.conversa = new ConversaVoz(this.atendente, { tratamento: chamada.tratamento });
+    this.chamadaId = id;
     this.chamadas.on('mesclada', this.aoMesclar);
     this.chamadas.on('resultado', this.aoResultado);
-    await this.chamadas.marcarConectada(chamada.id);
+    const chamada = await this.chamadas.buscarParaVoz(id);
+    // O app pode mesclar antes de o setup chegar: "conversando" também vale.
+    if (!chamada || !['pedida', 'conectada', 'conversando'].includes(chamada.estado)) {
+      this.ws.close();
+      return;
+    }
+    this.conversa = new ConversaVoz(this.atendente, { tratamento: chamada.tratamento });
+    if (chamada.estado === 'pedida') await this.chamadas.marcarConectada(chamada.id);
+    if (chamada.estado === 'conversando') await this.mesclar();
   }
 
   private async mesclar(): Promise<void> {
-    if (!this.conversa) return;
+    if (!this.conversa || this.limite) return;
     this.limite = setTimeout(
       () => this.enfileirar(() => this.executar(this.conversa?.aoEsgotarTempo() ?? [])),
       this.tempos.limiteMs,
@@ -99,7 +107,12 @@ class SessaoVoz {
         // O fim conta a partir da última fala: uma nova fala adia o `end`.
         if (this.fim) this.agendarFim();
       } else if (saida.tipo === 'decidir' && this.chamadaId) {
-        await this.chamadas.registrarDecisao(this.chamadaId, saida.decisao, saida.frase);
+        // Se o banco falhar, o resto (como encerrar a ligação barrada) ainda tem de rodar.
+        try {
+          await this.chamadas.registrarDecisao(this.chamadaId, saida.decisao, saida.frase);
+        } catch (erro) {
+          this.log.error(`Não registrou a decisão: ${(erro as Error).name}`);
+        }
       } else if (saida.tipo === 'encerrar') {
         this.agendarFim();
       }
@@ -122,7 +135,7 @@ class SessaoVoz {
     this.chamadas.off('mesclada', this.aoMesclar);
     this.chamadas.off('resultado', this.aoResultado);
     if (!this.chamadaId || !this.conversa) return;
-    const saidas = this.conversa.aoEsgotarTempo();
+    const saidas = this.conversa.aoCair();
     if (saidas.length === 0) return;
     // Se a chamada já terminou por outro caminho, não a reabre.
     const chamada = await this.chamadas.buscarParaVoz(this.chamadaId);

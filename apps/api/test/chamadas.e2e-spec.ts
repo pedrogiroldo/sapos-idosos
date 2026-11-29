@@ -250,6 +250,15 @@ describe('chamadas (e2e)', () => {
       expect(aoMesclar).not.toHaveBeenCalled();
     });
 
+    it('marcarConectada só sai de "pedida"', async () => {
+      const id = await nova();
+      await servico.marcarConectada(id);
+      expect((await ver(id).expect(200)).body.estado).toBe('conectada');
+      await request(app.getHttpServer()).post(`/chamadas/${id}/mesclada`).set(com(a)).expect(204);
+      await servico.marcarConectada(id);
+      expect((await ver(id).expect(200)).body.estado).toBe('conversando');
+    });
+
     it('resultado inválido dá 400', async () => {
       const id = await nova();
       await request(app.getHttpServer()).post(`/chamadas/${id}/resultado`).set(com(a)).send({ resultado: 'xis' }).expect(400);
