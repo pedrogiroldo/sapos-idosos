@@ -140,7 +140,7 @@ Regra "avisar". Faça duas ligações.
 - Aperte o botão voltar (ou o gesto de voltar) várias vezes.
   Esperado: nada acontece; o app não fecha nem sai para outra tela.
 - Abra um atalho (ex.: Câmera) e volte com o botão voltar: deve retornar à tela inicial do app.
-- Toque em "Isso é golpe?" e aperte voltar: deve voltar à tela inicial (o voltar só fica preso na tela inicial).
+- Toque e segure o relógio (abre o painel de demo) e aperte voltar: deve voltar à tela inicial (o voltar só fica preso na tela inicial).
 
 ### (h) Negar notificações: a ligação toca sem silenciar
 
