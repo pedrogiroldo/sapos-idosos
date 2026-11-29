@@ -70,6 +70,12 @@ data class Perna<T>(val chave: T, val viva: Boolean, val excluida: Boolean, val 
 fun <T> linhaDeQuemLigou(pernas: List<Perna<T>>, ignorar: T? = null): T? =
   pernas.firstOrNull { it.viva && !it.excluida && !it.temPai && it.chave != ignorar }?.chave
 
+/**
+ * A ligação em que o idoso tocou "Atender"/"Recusar" é a de quem ligou no fluxo: uma perna do fluxo
+ * ou a linha atual (que pode ser uma conferência que surgiu depois da queda segura).
+ */
+fun ehLinhaDoFluxo(ehDoFluxo: Boolean, ehLinha: Boolean): Boolean = ehDoFluxo || ehLinha
+
 /** Como uma ligação comum aparece: com campainha e/ou com tela cheia. */
 data class ToqueComum(val tocar: Boolean, val telaCheia: Boolean)
 
@@ -116,6 +122,12 @@ class GuardaVolume(private val prefs: SharedPreferences) {
 
   companion object {
     private const val ARQUIVO = "protecao_audio"
+
+    /**
+     * O volume é por saída: só dá para confiar que voltou (e tirar o pendente do disco) se foi
+     * gravado no fone do aparelho, onde foi abaixado, com uma ligação ainda viva.
+     */
+    fun podeLimparAoRestaurar(rotaFone: Boolean, haLigacaoViva: Boolean): Boolean = rotaFone && haLigacaoViva
     private const val CHAVE_VOLUME = "volume_anterior"
     private const val CHAVE_ROTA = "rota_anterior"
 

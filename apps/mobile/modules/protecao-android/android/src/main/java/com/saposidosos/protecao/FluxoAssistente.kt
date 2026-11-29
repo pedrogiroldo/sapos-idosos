@@ -62,6 +62,8 @@ class FluxoAssistente(
   private var mescladoEmMs = 0L
   private var desligouTudoEmMs = 0L
   private var teclasRestantes = 0
+  private var geracao = 0 // muda a cada fluxo zerado: o DesligarTudo atrasado de um fluxo antigo não age
+  private var tocouSemLinha = false // a queda segura quis tocar, mas a linha de quem ligou ainda não existia
   private var decisaoGuardada: Evento.ChegouDecisao? = null // chegou antes de a junção terminar
   private val tempoEsgotou = Runnable { enviar(Evento.TempoEsgotou) }
   private val proximaTecla = Runnable { apertarTecla() }
@@ -125,6 +127,12 @@ class FluxoAssistente(
       ocultas += call
       encerrando += call
       protegido("desligar conferência tardia") { call.disconnect() }
+    } else if (primeira != null) {
+      // Depois de uma queda segura (OCIOSA, a linha ainda aparece): a operadora terminou a junção tarde.
+      // A conferência é a linha de quem ligou; se a queda quis tocar sem linha, toca agora.
+      diario.log("conferência surgiu depois da queda segura; é a linha de quem ligou")
+      surgidas += call
+      if (tocouSemLinha) protegido("tocar na conferência tardia") { tocar() }
     }
   }
 
@@ -156,7 +164,7 @@ class FluxoAssistente(
    * precisa encontrar a máquina OCIOSA.
    */
   fun aoAcabarTudo() {
-    protegido("restaurar áudio") { silencio.restaurar(comLigacao = false) }
+    protegido("restaurar áudio") { silencio.restaurar(haLigacaoViva = false) }
     principal.removeCallbacks(limiteFingido)
     if (maquina.estado != Estado.OCIOSA) {
       diario.log("todas as ligações acabaram em ${maquina.estado}")
@@ -176,7 +184,7 @@ class FluxoAssistente(
     pararTeclas()
     juncao.cancelar()
     consulta.encerrar()
-    protegido("restaurar áudio") { silencio.restaurar(comLigacao = false) }
+    protegido("restaurar áudio") { silencio.restaurar(haLigacaoViva = false) }
   }
 
   fun ehDoFluxo(call: Call) = call == primeira || call == conferencia || call in surgidas
@@ -194,19 +202,20 @@ class FluxoAssistente(
       enviar(Evento.IdosoAtendeu)
       return true
     }
-    if (chamada == null || !fingindoTocar || !ehDoFluxo(chamada)) return false
+    if (chamada == null || !fingindoTocar || !ehLinhaDoFluxo(ehDoFluxo(chamada), chamada == linha())) return false
     pararFingido()
-    silencio.restaurar()
+    silencio.restaurar(haViva())
     if (estadoDe(chamada) == Call.STATE_HOLDING) chamada.unhold()
     return true
   }
 
-  fun recusar(): Boolean {
+  fun recusar(chamada: Call?): Boolean {
     if (maquina.estado == Estado.TOCANDO_RESUMO) {
       enviar(Evento.IdosoRecusou)
       return true
     }
-    pararFingido()
+    // Recusar outra ligação em espera não mexe na campainha fingida nem no limite de 30 s dela.
+    if (chamada != null && ehLinhaDoFluxo(ehDoFluxo(chamada), chamada == linha())) pararFingido()
     return false
   }
 
@@ -300,7 +309,7 @@ class FluxoAssistente(
         TelaChamada.mostrar(servico, link, "A assistente atendeu", comando.frase, true, "A assistente atendeu uma ligação.")
       }
       Comando.MostrarCuidado -> mostrarCuidado()
-      Comando.AbrirMicrofone -> silencio.restaurar()
+      Comando.AbrirMicrofone -> silencio.restaurar(haViva())
       Comando.DesligarAssistente -> desligarAssistente()
       Comando.RecusarAssistente -> {
         assistentePendente?.let { recusarOuDesligar(it) }
@@ -324,8 +333,10 @@ class FluxoAssistente(
     val linha = linha()
     if (linha == null) {
       diario.log("Tocar sem linha viva de quem ligou; não toca")
+      tocouSemLinha = maquina.estado == Estado.OCIOSA
       return
     }
+    tocouSemLinha = false
     if (estadoDe(linha) != Call.STATE_RINGING) {
       fingindoTocar = true
       principal.removeCallbacks(limiteFingido)
@@ -345,7 +356,7 @@ class FluxoAssistente(
     if (!fingindoTocar || maquina.estado != Estado.OCIOSA) return@protegido
     diario.log("ninguém atendeu em $LIMITE_FINGIDO_MS ms; ligação perdida")
     pararFingido()
-    silencio.restaurar()
+    silencio.restaurar(haViva())
     linha()?.disconnect()
   }
 
@@ -459,7 +470,11 @@ class FluxoAssistente(
     )
     if (papel != Papel.OUTRA) diario.log("desconexão de ${papel.name.lowercase()} em ${maquina.estado}: ${decisao.javaClass.simpleName}")
     when (decisao) {
-      Desconexao.Ignorar -> Unit
+      Desconexao.Ignorar -> if (maquina.estado == Estado.OCIOSA && fingindoTocar && linha() == null) {
+        // Quem ligou desistiu durante a campainha da queda segura: para de tocar.
+        diario.log("quem ligou saiu durante a campainha; parando")
+        pararFingido()
+      }
       Desconexao.Esperar -> principal.postDelayed({
         protegido("reavaliar desconexão") { aoDesconectar(call, primeiraVez = false) }
         mudou()
@@ -514,13 +529,16 @@ class FluxoAssistente(
   }
 
   private fun desligarTudo(aposMs: Long) {
+    val minha = geracao
     val alvos = (listOfNotNull(primeira, assistente, conferencia, assistentePendente) + surgidas).toSet()
     ocultas += alvos
     encerrando += alvos
     desligouTudoEmMs = SystemClock.elapsedRealtime()
     principal.postDelayed({
+      // Um fluxo novo começou depois que este acabou: nada daqui vale para ele.
+      if (minha != geracao) return@postDelayed
       // O volume volta antes de a ligação acabar, ainda na saída em que foi abaixado.
-      protegido("restaurar áudio") { silencio.restaurar() }
+      protegido("restaurar áudio") { silencio.restaurar(haViva()) }
       val vivas = alvos + surgidas // inclui conferência surgida durante a despedida
       for (chamada in vivas) {
         if (estadoDe(chamada) != Call.STATE_DISCONNECTED) protegido("desligar") { chamada.disconnect() }
@@ -576,6 +594,8 @@ class FluxoAssistente(
   }
 
   private fun zerarFluxo() {
+    geracao++
+    tocouSemLinha = false
     primeira = null
     assistente = null
     assistentePendente = null
@@ -589,6 +609,8 @@ class FluxoAssistente(
     cuidado = false
     fingindoTocar = false
   }
+
+  private fun haViva(): Boolean = chamadas().any { estadoDe(it) != Call.STATE_DISCONNECTED }
 
   private fun cliente(): ClienteChamadas? {
     val base = TriagemService.base(servico)

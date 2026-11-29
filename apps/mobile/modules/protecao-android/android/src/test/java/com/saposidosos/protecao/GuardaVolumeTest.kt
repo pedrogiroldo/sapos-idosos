@@ -1,6 +1,8 @@
 package com.saposidosos.protecao
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -44,5 +46,13 @@ class GuardaVolumeTest {
 
   @Test fun semPendenteNadaARestaurar() {
     assertNull(GuardaVolume(FakePrefs()).aRestaurar(atual = 1, minimo = 1))
+  }
+
+  // C4 (rodada 2): o pendente só sai do disco se o volume foi gravado no fone do aparelho com ligação viva.
+  @Test fun limparPendenteSoNoFoneComLigacaoViva() {
+    assertTrue(GuardaVolume.podeLimparAoRestaurar(rotaFone = true, haLigacaoViva = true))
+    assertFalse(GuardaVolume.podeLimparAoRestaurar(rotaFone = true, haLigacaoViva = false))
+    assertFalse(GuardaVolume.podeLimparAoRestaurar(rotaFone = false, haLigacaoViva = true))
+    assertFalse(GuardaVolume.podeLimparAoRestaurar(rotaFone = false, haLigacaoViva = false))
   }
 }

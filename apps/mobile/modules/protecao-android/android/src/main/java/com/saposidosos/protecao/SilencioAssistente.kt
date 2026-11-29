@@ -50,14 +50,17 @@ class SilencioAssistente(
   /**
    * O volume primeiro, ainda com a rota no fone de ouvido em que foi abaixado (o volume é por
    * saída); depois o microfone e a rota. Cada passo protegido: um não impede o outro.
-   * `comLigacao = false` (todas as ligações já acabaram): o Android pode gravar o volume em outra
-   * saída, então o pendente fica no disco e [restaurarPendente] confere na próxima ligação.
+   * O pendente só sai do disco se há ligação viva e a rota é o fone do aparelho
+   * ([GuardaVolume.podeLimparAoRestaurar]); senão o Android pode ter gravado o volume em outra saída,
+   * e [restaurarPendente] confere na próxima ligação.
    */
-  fun restaurar(comLigacao: Boolean = true) {
+  fun restaurar(haLigacaoViva: Boolean) {
     if (!ativo) return
     ativo = false
     val volume = volumeAnterior
+    val rotaFone = servico.callAudioState?.route == CallAudioState.ROUTE_EARPIECE
     tentar("volume") { volume?.let { audio()?.setStreamVolume(AudioManager.STREAM_VOICE_CALL, it, 0) } }
+    val comLigacao = GuardaVolume.podeLimparAoRestaurar(rotaFone, haLigacaoViva)
     if (comLigacao) guarda.limpar()
     tentar("microfone") { servico.setMuted(false) }
     tentar("rota") { rotaAnterior?.let { if (it != CallAudioState.ROUTE_EARPIECE) rotear(it) } }

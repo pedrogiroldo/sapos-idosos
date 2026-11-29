@@ -1,6 +1,8 @@
 package com.saposidosos.protecao
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -149,5 +151,12 @@ class RegrasDiscadorTest {
   // Falha ao classificar: na dúvida toca, mesmo com pedido de silêncio.
   @Test fun falhaAoClassificarTocaSempre() {
     assertEquals(ToqueComum(tocar = true, telaCheia = true), toqueComum(silencioPedido = true, silenciadaPorNos = false, outrasVivas = false, falhou = true))
+  }
+
+  // N1: o "Atender" de uma campainha fingida vale para a linha do fluxo, inclusive a conferência tardia.
+  @Test fun atenderFingidoValeParaALinhaDoFluxo() {
+    assertTrue(ehLinhaDoFluxo(ehDoFluxo = true, ehLinha = false))
+    assertTrue(ehLinhaDoFluxo(ehDoFluxo = false, ehLinha = true))
+    assertFalse(ehLinhaDoFluxo(ehDoFluxo = false, ehLinha = false))
   }
 }
