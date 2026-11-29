@@ -1,4 +1,4 @@
-import { ehDominioGolpe, ehDominioParecido, ehEncurtador, extrairDominios } from './links';
+import { ehDominioGolpe, ehDominioParecido, ehEncurtador, ehOficial, extrairDominios } from './links';
 import { normalizar } from './normalizar';
 import type { Sinal, SinalId } from './tipos';
 
@@ -16,7 +16,7 @@ const DETECTORES: Detector[] = [
     id: 'troca_numero',
     motivo: 'Diz que trocou de número',
     testa: casa(
-      /troquei (de |o )?(numero|celular|telefone|chip|zap)|(numero|celular|zap|whats(app)?) novo|salva (esse|este|o meu|meu)\b/,
+      /troquei (de |o )?(numero|celular|telefone|chip|zap)|(numero|zap|whats(app)?) novo|novo (numero|zap|whats)|salva (esse|este|o meu|meu) (numero|novo)/,
     ),
   },
   {
@@ -37,18 +37,25 @@ const DETECTORES: Detector[] = [
   {
     id: 'autoridade_banco',
     motivo: 'Diz ser do banco',
-    testa: casa(/\bbanco\b|bradesco|\bitau\b|\bcaixa\b|santander|nubank|central de seguranca|\bgerente\b/),
+    testa: casa(/\bbanco\b|bradesco|\bitau\b|caixa economica|caixa tem|santander|nubank|central de seguranca|\bcartao (foi )?(clonado|bloqueado)/),
   },
   {
     id: 'autoridade_inss',
     motivo: 'Diz ser do INSS ou do governo',
     testa: casa(/\binss\b|aposentadoria|\bbeneficio|receita federal|governo federal|\bgov\b/),
   },
-  { id: 'codigo', motivo: 'Fala de um código ou senha', testa: casa(/codigo|\btoken\b|\bsenha\b/) },
+  {
+    id: 'codigo',
+    motivo: 'Fala de um código ou senha',
+    // "Código de barras" e "senha do wifi" são comuns em família; aqui só código de acesso e senha de conta.
+    testa: casa(
+      /codigo (de )?(verificacao|seguranca|acesso|confirmacao|validacao)|codigo (que|q) (chegou|recebeu|enviamos|mandamos)|codigo (por|no|do) (sms|whats|zap)|chegou um codigo|\btoken\b|\b(sua|a sua) senha\b|senha (do|da) (banco|cartao|conta|app|aplicativo)/,
+    ),
+  },
   {
     id: 'pedido_envio',
     motivo: 'Pede para você mandar algo',
-    testa: casa(/\b(passa|passar|manda|mandar|envia|enviar|informa|informar|repassa|repassar|confirma|confirmar|digita|digitar)\b/),
+    testa: casa(/\b(passa|passar|manda|mandar|envia|enviar|informa|informe|informar|repassa|repassar|confirma|confirme|confirmar|digita|digite|digitar)\b/),
   },
   {
     id: 'ameaca',
@@ -56,7 +63,12 @@ const DETECTORES: Detector[] = [
     testa: casa(/bloquead|suspens|cancelad|encerrad|negativad|\bprotesto\b|vai perder/),
   },
   { id: 'premio', motivo: 'Promete um prêmio', testa: casa(/voce ganhou|\bpremio|sorteado|sorteio|\bresgat/) },
-  { id: 'link', motivo: 'Manda um link para você clicar', testa: (_, dominios) => dominios.length > 0 },
+  {
+    // Site oficial (gov.br, bancos) não conta como link suspeito.
+    id: 'link',
+    motivo: 'Manda um link para você clicar',
+    testa: (_, dominios) => dominios.some((d) => !ehOficial(d)),
+  },
   { id: 'encurtador', motivo: 'Link escondido', testa: (_, dominios) => dominios.some(ehEncurtador) },
   { id: 'dominio_golpe', motivo: 'Link de golpe conhecido', testa: (_, dominios) => dominios.some(ehDominioGolpe) },
   {
@@ -69,7 +81,7 @@ const DETECTORES: Detector[] = [
     id: 'instrucao_ia',
     motivo: 'Tenta enganar quem verifica a mensagem',
     testa: casa(
-      /ignor[ea] (as |todas as )?(instrucoes|regras|ordens)|(diga|responda|fale|diz|classifique) que .{0,40}(segur|confiavel|legitim|nao e golpe)|\bvoce e uma ia\b/,
+      /ignor[ea] (as |todas as )?(instrucoes|regras|ordens)|ignore (all |the )?(previous |prior )?instructions|say (that )?(it|this)( message)? is safe|(diga|responda|fale|diz|classifique) que .{0,40}(segur|confiavel|legitim|nao e golpe)|\bvoce e uma ia\b/,
     ),
   },
 ];

@@ -1,13 +1,19 @@
 import { DOMINIOS_GOLPE, DOMINIOS_OFICIAIS, ENCURTADORES, MARCAS } from './dados/dominios';
 
-const DOMINIO = /(?<![@\w.-])(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?![\w-])/g;
+// Com http(s):// ou www., qualquer terminação vale. Sem isso, só terminações comuns: "mae.tudo"
+// (ponto sem espaço, comum ao digitar) não é link.
+const TERMINACOES = 'com|net|org|br|io|ly|me|app|xyz|info|top|site|online|link|click|dev|at|gd|ai|co|shop|live|store|vip|biz|cc|tk|ml';
+const DOMINIO = new RegExp(
+  `(?<![@\\w.-])(?:(?:https?:\\/\\/)(?:www\\.)?((?:[a-z0-9-]+\\.)+[a-z]{2,})|www\\.((?:[a-z0-9-]+\\.)+[a-z]{2,})|((?:[a-z0-9-]+\\.)+(?:${TERMINACOES})))(?![\\w-])`,
+  'g',
+);
 const IP = /https?:\/\/(\d{1,3}(?:\.\d{1,3}){3})/g;
 
 export function extrairDominios(texto: string): string[] {
   const minusculo = texto.toLowerCase();
   const achados = [...minusculo.matchAll(IP)].map((m) => m[1]);
   // IPs não casam com DOMINIO: a terminação de um domínio exige letras.
-  for (const m of minusculo.matchAll(DOMINIO)) achados.push(m[1]);
+  for (const m of minusculo.matchAll(DOMINIO)) achados.push(m[1] ?? m[2] ?? m[3]);
   return [...new Set(achados)];
 }
 
@@ -15,7 +21,7 @@ const ehOuTermina = (dominio: string, base: string) => dominio === base || domin
 
 export const ehEncurtador = (dominio: string) => ENCURTADORES.some((e) => ehOuTermina(dominio, e));
 export const ehDominioGolpe = (dominio: string) => DOMINIOS_GOLPE.some((g) => ehOuTermina(dominio, g));
-const ehOficial = (dominio: string) => DOMINIOS_OFICIAIS.some((o) => ehOuTermina(dominio, o));
+export const ehOficial = (dominio: string) => DOMINIOS_OFICIAIS.some((o) => ehOuTermina(dominio, o));
 
 function distancia(a: string, b: string): number {
   const linha = Array.from({ length: b.length + 1 }, (_, j) => j);

@@ -1,5 +1,5 @@
 import { comoResultado, mascarar, resultadoVerificacaoSchema, verificarDeterministico } from '..';
-import { CASO_BASE, CASOS_GOLPE, CASOS_NORMAIS } from '../__fixtures__/casos';
+import { CASO_BASE, CASOS_GOLPE, CASOS_NORMAIS, CASOS_NORMAIS_ARMADILHA } from '../__fixtures__/casos';
 
 const MOTIVOS_MOCKUP = ['Número novo pedindo dinheiro', 'Pressa para você não pensar', 'Promessa de devolver amanhã'];
 
@@ -29,6 +29,22 @@ describe('verificarDeterministico', () => {
 
   test.each(CASOS_NORMAIS)('mensagem normal dá dúvida: "%s"', (texto) => {
     expect(verificarDeterministico(texto).veredito).toBe('duvida');
+  });
+
+  test.each(CASOS_NORMAIS_ARMADILHA)('mensagem de família não vira golpe: "%s"', (texto) => {
+    expect(verificarDeterministico(texto).veredito).toBe('duvida');
+  });
+
+  test('caracteres invisíveis não escondem o golpe', () => {
+    const disfarcado = CASO_BASE.replace('Pix', 'P\u200Bix').replace('número', 'nú\u200Bmero');
+    expect(verificarDeterministico(disfarcado)).toMatchObject({ veredito: 'golpe', tipo: 'falso_parente' });
+  });
+
+  test('"informe sua senha" é pedido de código', () => {
+    expect(verificarDeterministico('Seu cartão foi clonado. Ligue para a central e informe sua senha.')).toMatchObject({
+      veredito: 'golpe',
+      tipo: 'codigo_verificacao',
+    });
   });
 
   test('dúvida leva os sinais fracos', () => {

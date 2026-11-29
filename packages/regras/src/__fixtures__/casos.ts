@@ -17,3 +17,15 @@ export const CASOS_NORMAIS = [
   'Bom dia, mãe! Já cheguei.',
   'Vó, a festa é no sábado às 15h, leva o bolo?',
 ];
+
+// Mensagens de família comuns que não podem virar "golpe" (falsos alarmes achados na revisão).
+export const CASOS_NORMAIS_ARMADILHA = [
+  'Oi mãe.tudo bem? Fui no banco hoje pagar a conta',
+  'ok.obrigado, transferi pro gerente do condomínio',
+  'Comprei uma caixa de som nova, olha: www.loja.com.br/produto',
+  'Entra no gov.br pra ver sua aposentadoria',
+  'Vó, salva esse contato do encanador. Paguei o boleto ontem',
+  'Comprei celular novo! Te mando o pix do almoço depois',
+  'Mãe, me manda a senha do wifi',
+  'Manda o código de barras do boleto',
+];
