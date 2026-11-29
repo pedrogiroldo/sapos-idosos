@@ -90,4 +90,10 @@ class BaseLocalTest {
     assertEquals("https://api.exemplo.test", outra.urlApi)
     assertEquals("token-sintetico", outra.tokenApi)
   }
+
+  @Test fun numeroAssistenteGuardaOValorComoFoiDado() {
+    val prefs = FakePrefs()
+    BaseLocal(prefs, embutida).numeroAssistente = "+14155550100"
+    assertEquals("+14155550100", BaseLocal(prefs, embutida).numeroAssistente)
+  }
 }

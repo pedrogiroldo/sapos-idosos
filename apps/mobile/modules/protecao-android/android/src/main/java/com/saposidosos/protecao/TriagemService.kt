@@ -21,8 +21,7 @@ class TriagemService : CallScreeningService() {
       val base = base(this)
       val numeroBruto = details.handle?.schemeSpecificPart
       // Ligação de volta da própria assistente: sempre passa, em silêncio, sem triagem.
-      val doAssistente = base.numeroAssistente?.let { Numero.normalizar(it) }
-      if (doAssistente != null && Numero.normalizar(numeroBruto) == doAssistente) {
+      if (Numero.mesmoNumero(base.numeroAssistente, numeroBruto)) {
         resposta = CallResponse.Builder().setSilenceCall(true).build()
         return
       }
