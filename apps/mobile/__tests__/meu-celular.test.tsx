@@ -16,7 +16,7 @@ async function montar(
   celular: { bateria?: number | null; internet?: 'wifi' | 'dados' | 'nenhuma' | null; sinal?: number | null } = {},
   lanterna: { disponivel?: boolean; acesa?: boolean } = {},
 ) {
-  mock(useEstadoCelular).mockReturnValue({ bateria: null, internet: null, sinal: null, ...celular });
+  mock(useEstadoCelular).mockReturnValue({ bateria: 50, internet: 'wifi', sinal: 4, ...celular });
   mock(useLanterna).mockReturnValue({ disponivel: true, acesa: false, alternar, ...lanterna });
   await render(<MeuCelular />);
 }
