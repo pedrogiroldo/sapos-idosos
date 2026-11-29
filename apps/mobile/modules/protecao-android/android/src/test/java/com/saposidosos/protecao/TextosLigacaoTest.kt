@@ -10,6 +10,20 @@ class TextosLigacaoTest {
     assertEquals("1:00:00", formatarTempo(3600))
   }
 
+  @Test fun formatarTempoNegativoViraZero() {
+    assertEquals("00:00", formatarTempo(-5))
+  }
+
+  @Test fun formatarTempoUsaAlgarismosLatinosEmQualquerIdioma() {
+    val antes = java.util.Locale.getDefault()
+    try {
+      java.util.Locale.setDefault(java.util.Locale.forLanguageTag("ar-EG"))
+      assertEquals("02:15", formatarTempo(135))
+    } finally {
+      java.util.Locale.setDefault(antes)
+    }
+  }
+
   @Test fun textoGolpeParaCadaTipo() {
     assertEquals("Esse número finge ser do banco", textoGolpe("falso_banco"))
     assertEquals("Esse número finge ser alguém da família", textoGolpe("falso_parente"))

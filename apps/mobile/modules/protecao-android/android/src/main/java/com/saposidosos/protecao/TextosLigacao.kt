@@ -1,5 +1,7 @@
 package com.saposidosos.protecao
 
+import java.util.Locale
+
 // Espelha DESCRICOES de src/textos.ts (já com a primeira letra minúscula).
 private val GOLPES = mapOf(
   "falso_banco" to "finge ser do banco",
@@ -15,12 +17,15 @@ private const val GOLPE_OUTRO = "Esse número já foi denunciado"
 fun textoGolpe(tipo: String): String =
   GOLPES[tipo]?.let { "Esse número $it" } ?: GOLPE_OUTRO
 
-/** `mm:ss`; a partir de 1 hora, `h:mm:ss`. */
+/** `mm:ss`; a partir de 1 hora, `h:mm:ss`. Negativo (relógio que voltou) vira zero. */
 fun formatarTempo(segundos: Long): String {
-  val h = segundos / 3600
-  val m = (segundos % 3600) / 60
-  val s = segundos % 60
-  return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
+  val total = segundos.coerceAtLeast(0)
+  val h = total / 3600
+  val m = (total % 3600) / 60
+  val s = total % 60
+  // Locale.ROOT: sempre algarismos 0-9, mesmo com o aparelho em outro idioma.
+  return if (h > 0) String.format(Locale.ROOT, "%d:%02d:%02d", h, m, s)
+  else String.format(Locale.ROOT, "%02d:%02d", m, s)
 }
 
 fun textoPerdidas(nomeOuNumero: String, quantidade: Int): String =

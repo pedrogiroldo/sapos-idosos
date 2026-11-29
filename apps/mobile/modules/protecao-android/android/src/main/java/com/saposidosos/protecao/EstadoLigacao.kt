@@ -25,6 +25,8 @@ object EstadoLigacao {
   var tela: Tela = Tela.Fechar
     set(valor) {
       if (valor == field) return
+      // Outra tela ou outra ligação: o primeiro toque nela nunca pode cair na janela da anterior.
+      if (chaveDe(valor) != chaveDe(field)) ultimaVez.clear()
       field = valor
       if (valor == Tela.Fechar) rotaAudio = ROTA_FONE
       avisar()
@@ -91,6 +93,15 @@ object EstadoLigacao {
     } catch (e: Throwable) {
       aoErro("Falha ao pedir $acao", e)
     }
+  }
+
+  /** Tipo da tela + quem está na ligação; muda só quando é outra tela ou outra ligação. */
+  private fun chaveDe(t: Tela): String = when (t) {
+    is Tela.Tocando -> "tocando|${t.numero}|${t.nome}"
+    is Tela.Golpe -> "golpe|${t.numero}"
+    is Tela.Chamando -> "chamando|${t.numero}|${t.nome}"
+    is Tela.EmLigacao -> "emLigacao|${t.numero}|${t.nome}|${t.inicioMs}"
+    Tela.Fechar -> "fechar"
   }
 
   private fun avisar() {

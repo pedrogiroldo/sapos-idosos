@@ -128,4 +128,32 @@ class EstadoLigacaoTest {
     EstadoLigacao.tela = tocando
     EstadoLigacao.atender()
   }
+
+  @Test fun primeiroToqueNumaNovaLigacaoTocandoNaoEEngolido() {
+    EstadoLigacao.tela = tocando
+    EstadoLigacao.recusar()
+    relogio += 1000
+    EstadoLigacao.tela = Tela.Tocando("Bia", null, "+5511912345678")
+    EstadoLigacao.recusar()
+    assertEquals(listOf("recusar", "recusar"), controle.feitas)
+  }
+
+  @Test fun trocaDeTipoDeTelaLiberaAAcao() {
+    EstadoLigacao.tela = Tela.Chamando("Ana", null, "+5511987654321")
+    EstadoLigacao.alternarVivaVoz()
+    relogio += 500
+    EstadoLigacao.tela = emLigacao
+    EstadoLigacao.alternarVivaVoz()
+    assertEquals(listOf("vivaVoz", "vivaVoz"), controle.feitas)
+  }
+
+  @Test fun mudancaNaMesmaLigacaoMantemAJanela() {
+    EstadoLigacao.tela = emLigacao
+    EstadoLigacao.desligar()
+    relogio += 300
+    EstadoLigacao.tela = emLigacao.copy(esperando = "Bia")
+    EstadoLigacao.rotaAudio = 8
+    EstadoLigacao.desligar()
+    assertEquals(listOf("desligar"), controle.feitas)
+  }
 }

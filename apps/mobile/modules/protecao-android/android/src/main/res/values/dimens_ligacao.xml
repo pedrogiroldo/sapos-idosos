@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Medidas da tela de ligação (mockups 1d, 3a e 3b), copiadas de src/temaSenior.ts.
+     Os textos estão em dp: a ChamadaActivity aplica a escala de fonte do aparelho com teto,
+     para a tela fixa (sem rolagem) continuar cabendo. -->
+<resources>
+  <!-- texto: status -->
+  <dimen name="ligacao_texto_status">24dp</dimen>
+  <!-- texto: nome do contato -->
+  <dimen name="ligacao_texto_nome">44dp</dimen>
+  <!-- texto: número de quem não é contato (mockup 1d) -->
+  <dimen name="ligacao_texto_numero">34dp</dimen>
+  <!-- texto: relação, número no golpe, aviso de contatos, quem está esperando -->
+  <dimen name="ligacao_texto_relacao">24dp</dimen>
+  <!-- texto: tempo da ligação -->
+  <dimen name="ligacao_texto_tempo">44dp</dimen>
+  <!-- texto: título "Cuidado!" -->
+  <dimen name="ligacao_texto_titulo">44dp</dimen>
+  <!-- texto: descrição do golpe -->
+  <dimen name="ligacao_texto_descricao">26dp</dimen>
+  <!-- texto: botão principal -->
+  <dimen name="ligacao_texto_botao">34dp</dimen>
+  <!-- texto: botão secundário e viva-voz -->
+  <dimen name="ligacao_texto_botao_secundario">30dp</dimen>
+  <!-- texto: dica embaixo -->
+  <dimen name="ligacao_texto_dica">18dp</dimen>
+  <!-- texto: inicial dentro do círculo -->
+  <dimen name="ligacao_texto_inicial">80dp</dimen>
+
+  <!-- botões: principal, secundário e viva-voz -->
+  <dimen name="ligacao_botao_principal">112dp</dimen>
+  <dimen name="ligacao_botao_secundario">88dp</dimen>
+  <dimen name="ligacao_botao_viva_voz">96dp</dimen>
+  <!-- ícones dos botões -->
+  <dimen name="ligacao_icone_principal">44dp</dimen>
+  <dimen name="ligacao_icone_secundario">36dp</dimen>
+  <dimen name="ligacao_icone_viva_voz">40dp</dimen>
+  <!-- ícone dentro do círculo (pessoa / alerta) -->
+  <dimen name="ligacao_icone_circulo">84dp</dimen>
+
+  <!-- raio.lg -->
+  <dimen name="ligacao_raio">22dp</dimen>
+  <!-- contorno dos botões e do círculo -->
+  <dimen name="ligacao_contorno">3dp</dimen>
+  <!-- avatar -->
+  <dimen name="ligacao_avatar">180dp</dimen>
+  <!-- círculo do alerta no golpe (mockup 3b) -->
+  <dimen name="ligacao_circulo_golpe">160dp</dimen>
+
+  <!-- espaços -->
+  <dimen name="ligacao_margem_topo">48dp</dimen>
+  <dimen name="ligacao_margem_lado">20dp</dimen>
+  <dimen name="ligacao_margem_base">24dp</dimen>
+  <dimen name="ligacao_espaco">12dp</dimen>
+  <dimen name="ligacao_espaco_pequeno">8dp</dimen>
+  <dimen name="ligacao_espaco_botoes">14dp</dimen>
+</resources>
