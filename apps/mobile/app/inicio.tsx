@@ -108,14 +108,6 @@ export default function Inicio() {
           );
         })}
       </View>
-
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push('/golpe')}
-        style={[styles.botao, { backgroundColor: tema.brand }]}
-      >
-        <Text style={[type.pAction, { color: tema.onBrand }]}>Isso é golpe?</Text>
-      </Pressable>
     </View>
   );
 }
@@ -155,13 +147,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: space[4],
     paddingVertical: space[2],
-    justifyContent: 'center',
-  },
-  botao: {
-    marginTop: 'auto',
-    minHeight: size.targetProtected,
-    borderRadius: radius.full,
-    alignItems: 'center',
     justifyContent: 'center',
   },
 });

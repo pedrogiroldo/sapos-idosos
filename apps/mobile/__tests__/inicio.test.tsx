@@ -50,7 +50,7 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 describe('tela inicial', () => {
-  it('mostra relógio, data, selo, os 4 atalhos e "Isso é golpe?"', async () => {
+  it('mostra relógio, data, selo e os 4 atalhos, sem o botão "Isso é golpe?"', async () => {
     await render(<Inicio />);
     expect(await screen.findByText('14:30')).toBeTruthy();
     expect(screen.getByText('Quinta-feira, 19 de novembro')).toBeTruthy();
@@ -58,7 +58,7 @@ describe('tela inicial', () => {
     for (const rotulo of ['Ligar', 'WhatsApp', 'Câmera', 'Fotos']) {
       expect(screen.getByText(rotulo)).toBeTruthy();
     }
-    expect(screen.getByText('Isso é golpe?')).toBeTruthy();
+    expect(screen.queryByText('Isso é golpe?')).toBeNull();
   });
 
   it('atualiza o relógio a cada minuto', async () => {
@@ -115,12 +115,6 @@ describe('tela inicial', () => {
     expect(router.push).toHaveBeenCalledWith('/demo');
   });
 
-  it('"Isso é golpe?" vai para /golpe', async () => {
-    await render(<Inicio />);
-    await fireEvent.press(await screen.findByText('Isso é golpe?'));
-    expect(router.push).toHaveBeenCalledWith('/golpe');
-  });
-
   it('toque no atalho abre o app correspondente', async () => {
     const abrir = jest.spyOn(Linking, 'openURL').mockResolvedValue();
     await render(<Inicio />);
@@ -132,19 +126,19 @@ describe('tela inicial', () => {
     tudoConcedido(false);
     const primeira = await render(<Inicio />);
     await waitFor(() => expect(mockRedirect).toHaveBeenCalledWith('/primeira-execucao'));
-    expect(screen.queryByText('Isso é golpe?')).toBeNull();
+    expect(screen.queryByText('WhatsApp')).toBeNull();
 
     mockRedirect.mockClear();
     await primeira.unmount();
     await render(<Inicio />);
-    expect(await screen.findByText('Isso é golpe?')).toBeTruthy();
+    expect(await screen.findByText('WhatsApp')).toBeTruthy();
     expect(mockRedirect).not.toHaveBeenCalled();
   });
 
   it('depois da primeira visita, mostra o aviso "Falta ativar a proteção" que abre a configuração', async () => {
     tudoConcedido(true);
     const primeira = await render(<Inicio />);
-    await screen.findByText('Isso é golpe?');
+    await screen.findByText('WhatsApp');
     expect(screen.queryByText('Falta ativar a proteção')).toBeNull();
     await primeira.unmount();
 
@@ -164,7 +158,7 @@ describe('tela inicial', () => {
       return { remove: jest.fn() };
     });
     await render(<Inicio />);
-    await screen.findByText('Isso é golpe?');
+    await screen.findByText('WhatsApp');
     tudoConcedido(false);
     await act(async () => aoMudar('active'));
     expect(await screen.findByText('Falta ativar a proteção')).toBeTruthy();

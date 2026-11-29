@@ -18,9 +18,9 @@ jest.mock('../modules/protecao-android', () => ({
 }));
 
 describe('tela inicial', () => {
-  it('mostra o botão "Isso é golpe?"', async () => {
+  it('mostra os atalhos da tela inicial', async () => {
     jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true);
     await render(<Inicio />);
-    expect(await screen.findByText('Isso é golpe?')).toBeTruthy();
+    expect(await screen.findByText('WhatsApp')).toBeTruthy();
   });
 });
