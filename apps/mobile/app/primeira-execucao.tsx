@@ -28,7 +28,7 @@ const PASSOS: Record<Passo, { frase: string; botao: string }> = {
   },
   responsavel: {
     frase:
-      'Peça para o responsável abrir o Google Authenticator no celular dele, tocar em + e depois em Inserir chave de configuração, e digitar a chave abaixo. Só ele vai poder liberar o WhatsApp se aparecer um golpe.',
+      'O responsável precisa ter o Google Authenticator instalado no celular dele. É com esse app que ele libera o WhatsApp, o Facebook e o SMS se aparecer um golpe. Ele é grátis, na Play Store e na App Store.',
     botao: 'Confirmar',
   },
   encerrar: {
@@ -82,6 +82,7 @@ const styles = StyleSheet.create({
   tela: { flex: 1, padding: space[5], paddingTop: space[12], paddingBottom: space[8] },
   texto: { gap: space[4], marginBottom: 'auto' },
   depois: { marginTop: space[3] },
+  aviso: { padding: space[4], borderRadius: radius.md },
   chave: { fontFamily: 'monospace', padding: space[4], borderRadius: radius.md, textAlign: 'center' },
   campo: { minHeight: size.targetProtected, borderRadius: radius.md, paddingHorizontal: space[4], letterSpacing: 8 },
   botao: {
@@ -115,12 +116,21 @@ function PassoResponsavel({ frase, aoConcluir }: { frase: string; aoConcluir: ()
     <View style={[styles.tela, { backgroundColor: tema.surfacePage }]}>
       <View style={styles.texto}>
         <Text style={[type.pAlert, { color: tema.ink }]}>Quem pode liberar o WhatsApp</Text>
-        <Text style={[type.pBody, { color: tema.ink }]}>{frase}</Text>
+        {/* O aviso vem antes de tudo: sem o Google Authenticator no celular do responsável, ninguém libera. */}
+        <Text style={[type.pBody, styles.aviso, { color: tema.cautionInk, backgroundColor: tema.cautionSoft }]}>
+          {frase}
+        </Text>
+        <Text style={[type.pBody, { color: tema.ink }]}>
+          1. No celular do responsável, abra o Google Authenticator, toque em + e depois em Inserir chave de
+          configuração.
+        </Text>
+        <Text style={[type.pBody, { color: tema.ink }]}>2. Digite a chave abaixo.</Text>
         <Text selectable style={[type.pAction, styles.chave, { color: tema.ink, backgroundColor: tema.surfaceCard }]}>
           {emGrupos(chave)}
         </Text>
         <Text style={[type.pBody, { color: tema.inkMuted }]}>Conta: App família</Text>
         <Text style={[type.pBody, { color: tema.inkMuted }]}>Tipo: baseada em tempo</Text>
+        <Text style={[type.pBody, { color: tema.ink }]}>3. Digite aqui o código de 6 números que aparecer.</Text>
         <TextInput
           accessibilityLabel="Primeiro código de 6 números"
           value={codigo}

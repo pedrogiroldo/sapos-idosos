@@ -268,12 +268,27 @@ describe('primeira execução', () => {
       mock(nativo.gerarSegredoTotp).mockReturnValue(CHAVE);
     });
 
+    it('avisa antes de tudo que o responsável precisa do Google Authenticator instalado', async () => {
+      await render(<PrimeiraExecucao />);
+      expect(
+        await screen.findByText(
+          'O responsável precisa ter o Google Authenticator instalado no celular dele. É com esse app que ele libera o WhatsApp, o Facebook e o SMS se aparecer um golpe. Ele é grátis, na Play Store e na App Store.',
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(
+          '1. No celular do responsável, abra o Google Authenticator, toque em + e depois em Inserir chave de configuração.',
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText('2. Digite a chave abaixo.')).toBeTruthy();
+      expect(screen.getByText('3. Digite aqui o código de 6 números que aparecer.')).toBeTruthy();
+    });
+
     it('mostra a chave em grupos de 4, a conta e o tipo', async () => {
       await render(<PrimeiraExecucao />);
       expect(await screen.findByText('GEZD GNBV GY3T QOJQ GEZD GNBV GY3T QOJQ')).toBeTruthy();
       expect(screen.getByText('Conta: App família')).toBeTruthy();
       expect(screen.getByText('Tipo: baseada em tempo')).toBeTruthy();
-      expect(screen.getByText(/Google Authenticator/)).toBeTruthy();
       expect(nativo.gerarSegredoTotp).toHaveBeenCalledTimes(1);
     });
 

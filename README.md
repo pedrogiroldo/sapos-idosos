@@ -77,7 +77,7 @@ pnpm --filter api test && pnpm --filter api test:e2e   # e2e precisa do Postgres
 Na primeira execução do app (ou em **"Falta ativar a proteção"** na tela inicial):
 
 1. **Ativar proteção do WhatsApp:** abre **Configurações → Acessibilidade → Apps instalados**. Ligue **"App família: proteção do WhatsApp"**.
-2. **Cadastrar o responsável:** o app mostra uma chave de 32 letras.
+2. **Cadastrar o responsável:** antes, o responsável precisa **instalar o Google Authenticator no celular dele** (grátis, na Play Store ou na App Store). Só ele libera o bloqueio, e sempre pelo código desse app. O App família mostra uma chave de 32 letras.
    - No celular do responsável, abra o Google Authenticator, toque em **+ → Inserir chave de configuração**, use a conta "App família", digite a chave e deixe o tipo **baseada em tempo**.
    - Digite no celular do idoso o primeiro código para confirmar. Depois disso, a chave não aparece mais.
    - Sem responsável cadastrado, o app só avisa e não bloqueia, porque ninguém conseguiria liberar.

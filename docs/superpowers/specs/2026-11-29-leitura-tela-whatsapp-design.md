@@ -179,7 +179,11 @@ Isso substitui a ideia de ler as notificações, que o João descartou. A lista 
 ### 3e. Configuração do responsável (primeira execução)
 
 - **Passo novo:** `responsavel`, opcional como os outros, logo depois de `leitorWhatsapp`.
-- **Frase:** "Peça para o responsável abrir o Google Authenticator no celular dele, tocar em **+** e depois em **Inserir chave de configuração**, e digitar a chave abaixo. Só ele vai poder liberar o WhatsApp se aparecer um golpe."
+- **Aviso em destaque, antes de tudo (pedido do João):** "O responsável precisa ter o Google Authenticator instalado no celular dele. É com esse app que ele libera o WhatsApp, o Facebook e o SMS se aparecer um golpe. Ele é grátis, na Play Store e na App Store."
+- **Passos numerados:**
+  1. "No celular do responsável, abra o Google Authenticator, toque em + e depois em Inserir chave de configuração."
+  2. "Digite a chave abaixo."
+  3. "Digite aqui o código de 6 números que aparecer."
 - **Sem QR code (decisão do João).** A tela mostra:
   - a chave em base32, com 32 caracteres em grupos de 4 (`JBSW Y3DP …`), em fonte grande e monoespaçada;
   - o nome da conta a usar ("App família");
