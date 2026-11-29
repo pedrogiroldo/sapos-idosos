@@ -18,8 +18,8 @@ export function FaixaSemInternet({ desde }: { desde: Date | null }) {
   );
 }
 
-export function Voltar({ rotulo, para }: { rotulo: string; para: string }) {
-  const voltar = () => (router.canGoBack() ? router.back() : router.replace(para as never));
+export function Voltar({ rotulo, para, aoTocar }: { rotulo: string; para: string; aoTocar?: () => void }) {
+  const voltar = aoTocar ?? (() => (router.canGoBack() ? router.back() : router.replace(para as never)));
   return (
     <Pressable accessibilityRole="button" onPress={voltar} style={estilos.voltar}>
       <ChevronLeft size={22} color={cores.ink} strokeWidth={2.4} />

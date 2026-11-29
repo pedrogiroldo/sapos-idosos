@@ -6,13 +6,20 @@ import ParearResponsavel from '../app/familia/parear';
 import { ErroApi } from '../src/api/cliente';
 import { aceitarPareamento } from '../src/familia/api';
 
-jest.mock('expo-router', () => ({ router: { replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => false) } }));
+let mockParams: Record<string, string> = {};
+jest.mock('expo-router', () => ({
+  router: { replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) },
+  useLocalSearchParams: () => mockParams,
+}));
 jest.mock('../src/api/cliente', () => require('./familia-mocks').mockCliente());
 jest.mock('../src/familia/api', () => ({ aceitarPareamento: jest.fn() }));
 
 const m = (f: unknown) => f as jest.Mock;
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockParams = {};
+});
 
 async function preencher(codigo: string, apelido: string) {
   await fireEvent.changeText(screen.getByLabelText('Código que aparece no celular da pessoa'), codigo);
@@ -20,7 +27,7 @@ async function preencher(codigo: string, apelido: string) {
 }
 
 describe('responsável digita o código', () => {
-  it('sem tela anterior, "Voltar" leva à escolha do modo (senão o painel vazio manda de volta para cá)', async () => {
+  it('na primeira vez, "Voltar" leva à escolha do modo mesmo com tela na pilha (o painel vazio mandaria de volta)', async () => {
     await render(<ParearResponsavel />);
     await fireEvent.press(screen.getByText('Voltar'));
     expect(router.replace).toHaveBeenCalledWith('/modo');
@@ -35,7 +42,7 @@ describe('responsável digita o código', () => {
   });
 
   it('vindo do painel ("Acompanhar outra pessoa"), "Voltar" volta ao painel', async () => {
-    (router.canGoBack as jest.Mock).mockReturnValueOnce(true);
+    mockParams = { outra: '1' };
     await render(<ParearResponsavel />);
     await fireEvent.press(screen.getByText('Voltar'));
     expect(router.back).toHaveBeenCalled();

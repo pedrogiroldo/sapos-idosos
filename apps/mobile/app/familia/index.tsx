@@ -1,7 +1,7 @@
 // Painel: quem você acompanha (mockup Painel.dc.html).
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { ChevronRight, Plus } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { listarAcompanhados } from '../../src/familia/api';
@@ -18,10 +18,6 @@ export default function Painel() {
   const [atualizando, setAtualizando] = useState(false);
   const agora = new Date();
 
-  useEffect(() => {
-    if (dados && dados.length === 0) router.replace('/familia/parear');
-  }, [dados]);
-
   const puxar = async () => {
     setAtualizando(true);
     await recarregar();
@@ -29,6 +25,8 @@ export default function Painel() {
   };
 
   const [confirmandoTroca, setConfirmandoTroca] = useState(false);
+  // Declarativo: router.replace num efeito pode rodar antes de o roteador estar pronto.
+  if (dados && dados.length === 0) return <Redirect href="/familia/parear" />;
   const usarComoProtegido = async () => {
     setConfirmandoTroca(false);
     await escolherModo('idoso');
@@ -77,7 +75,7 @@ export default function Painel() {
         );
       })}
 
-      <Pressable accessibilityRole="button" onPress={() => router.push('/familia/parear')} style={estilos.botaoContorno}>
+      <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/familia/parear', params: { outra: '1' } })} style={estilos.botaoContorno}>
         <Plus size={20} color={cores.ink} strokeWidth={2.4} />
         <Text style={[texto.secao, estilos.ink]}>Acompanhar outra pessoa</Text>
       </Pressable>

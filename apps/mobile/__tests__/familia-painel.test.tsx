@@ -7,7 +7,14 @@ import { SemInternet } from '../src/api/cliente';
 import { listarAcompanhados } from '../src/familia/api';
 import { escolherModo } from '../src/modo';
 
-jest.mock('expo-router', () => ({ router: { replace: jest.fn(), push: jest.fn() } }));
+const mockRedirect = jest.fn();
+jest.mock('expo-router', () => ({
+  router: { replace: jest.fn(), push: jest.fn() },
+  Redirect: ({ href }: { href: string }) => {
+    mockRedirect(href);
+    return null;
+  },
+}));
 jest.mock('../src/api/cliente', () => require('./familia-mocks').mockCliente());
 jest.mock('../src/familia/api', () => ({ listarAcompanhados: jest.fn() }));
 jest.mock('../src/modo', () => ({ escolherModo: jest.fn(async () => undefined) }));
@@ -38,7 +45,16 @@ describe('painel do responsável', () => {
     await act(async () => {
       await jest.advanceTimersByTimeAsync(0);
     });
-    expect(router.replace).toHaveBeenCalledWith('/familia/parear');
+    // Declarativo: router.replace num efeito roda antes de o roteador estar pronto.
+    expect(mockRedirect).toHaveBeenCalledWith('/familia/parear');
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('"Acompanhar outra pessoa" abre o código dizendo de onde veio', async () => {
+    m(listarAcompanhados).mockResolvedValue([mae]);
+    await render(<Painel />);
+    await fireEvent.press(await screen.findByText('Acompanhar outra pessoa'));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/familia/parear', params: { outra: '1' } });
   });
 
   it('mostra cada pessoa com apelido, estado e golpes do dia', async () => {
