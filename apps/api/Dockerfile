@@ -16,10 +16,9 @@ COPY apps/api/prisma apps/api/prisma
 COPY apps/mobile/package.json apps/mobile/
 RUN pnpm install --frozen-lockfile --filter api...
 COPY packages/regras packages/regras
-# Contratos do modo responsável: a API só usa os tipos, que o build lê do código-fonte.
 COPY packages/contratos packages/contratos
 COPY apps/api apps/api
-RUN pnpm --filter @sapos/regras build && pnpm --filter api build
+RUN pnpm --filter @sapos/regras build && pnpm --filter @sapos/contratos build && pnpm --filter api build
 
 FROM base
 ENV NODE_ENV=production

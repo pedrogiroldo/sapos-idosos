@@ -9,6 +9,7 @@ module.exports = {
       moduleNameMapper: {
         // O pacote compartilhado entra pelo código-fonte, como no Metro (campo "react-native").
         '^@sapos/regras$': '<rootDir>/../../packages/regras/src/index.ts',
+        '^@sapos/contratos$': '<rootDir>/../../packages/contratos/src/index.ts',
         '^lucide-react-native$': '<rootDir>/../../node_modules/lucide-react-native/dist/cjs/lucide-react-native.js',
       },
       testPathIgnorePatterns: ['/node_modules/', '<rootDir>/modules/[^/]+/plugin/', '<rootDir>/__tests__/familia-mocks.ts'],
