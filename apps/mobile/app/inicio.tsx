@@ -6,7 +6,6 @@ import {
   BatteryLow,
   Camera,
   Flashlight,
-  FlashlightOff,
   Image as Foto,
   MessageCircle,
   Phone,
@@ -15,8 +14,9 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useContext, useEffect, useRef, useState, type ComponentType } from 'react';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { atalhos, type AtalhoId } from '../src/atalhos';
 import { BATERIA_FRACA, useEstadoCelular } from '../src/estadoCelular';
@@ -79,8 +79,10 @@ function Parte({
       onPress={onPress}
       style={[styles.parte, { backgroundColor: alerta ? cor.ink : (fundo ?? 'transparent') }]}
     >
-      <Icone size={32} color={corTexto} strokeWidth={2.2} />
-      <Text style={[texto.label, { color: corTexto }]}>{rotulo}</Text>
+      <Icone size={28} color={corTexto} strokeWidth={2.2} />
+      <Text style={[texto.caption, { color: corTexto, fontFamily: texto.label.fontFamily }]}>
+        {rotulo}
+      </Text>
     </Pressable>
   );
 }
@@ -91,6 +93,9 @@ export default function Inicio() {
   const celular = useEstadoCelular();
   const lanterna = useLanterna();
   const redirecionar = useRef<boolean | null>(null);
+  const abrindo = useRef(false);
+  // Sem provider (testes) não há recuo; no app o expo-router fornece.
+  const topo = (useContext(SafeAreaInsetsContext)?.top ?? 0) + 8;
 
   // Tela inicial do celular: "voltar" não sai do app. Só vale com /inicio em foco,
   // para o "voltar" das outras telas continuar funcionando.
@@ -117,16 +122,19 @@ export default function Inicio() {
   const abrirMeuCelular = () => router.push('/meu-celular');
 
   const abrirAtalho = async (id: AtalhoId, rotulo: string) => {
-    const atalho = atalhos.find((a) => a.id === id)!;
-    const abriu = await atalho.abrir().catch(() => false);
-    if (!abriu && id !== 'ligar') {
-      router.push({ pathname: '/nao-abriu', params: { app: rotulo } });
+    if (abrindo.current) return; // ignora toque duplo enquanto abre
+    abrindo.current = true;
+    try {
+      const atalho = atalhos.find((a) => a.id === id)!;
+      const abriu = await atalho.abrir().catch(() => false);
+      if (!abriu) router.push({ pathname: '/nao-abriu', params: { app: rotulo } });
+    } finally {
+      abrindo.current = false;
     }
   };
 
   return (
-    <View testID="tela-inicio" style={styles.tela}>
-      <ScrollView contentContainerStyle={styles.conteudo}>
+    <View testID="tela-inicio" style={[styles.tela, styles.conteudo, { paddingTop: topo }]}>
         <View>
           <Pressable onLongPress={() => router.push('/demo')} delayLongPress={1000}>
             <Text style={[texto.clock, { color: cor.ink }]}>{hora}</Text>
@@ -151,7 +159,7 @@ export default function Inicio() {
           />
           {lanterna.disponivel ? (
             <Parte
-              Icone={lanterna.acesa ? Flashlight : FlashlightOff}
+              Icone={Flashlight}
               rotulo={lanterna.acesa ? 'Acesa' : 'Lanterna'}
               fundo={lanterna.acesa ? cor.lanternaAcesa : undefined}
               onPress={lanterna.alternar}
@@ -176,20 +184,24 @@ export default function Inicio() {
         )}
 
         <View style={styles.grade}>
-          {atalhos.map((atalho) => {
-            const IconeAtalho = ICONES[atalho.id];
-            return (
-              <Pressable
-                key={atalho.id}
-                accessibilityRole="button"
-                onPress={() => abrirAtalho(atalho.id, atalho.rotulo)}
-                style={[styles.bloco, { backgroundColor: cor[atalho.cor] }]}
-              >
-                <IconeAtalho size={44} color={cor.inkInverse} strokeWidth={2.2} />
-                <Text style={[texto.label, { color: cor.inkInverse }]}>{atalho.rotulo}</Text>
-              </Pressable>
-            );
-          })}
+          {[0, 2, 4].map((i) => (
+            <View key={i} style={styles.linha}>
+              {atalhos.slice(i, i + 2).map((atalho) => {
+                const IconeAtalho = ICONES[atalho.id];
+                return (
+                  <Pressable
+                    key={atalho.id}
+                    accessibilityRole="button"
+                    onPress={() => abrirAtalho(atalho.id, atalho.rotulo)}
+                    style={[styles.bloco, { backgroundColor: cor[atalho.cor] }]}
+                  >
+                    <IconeAtalho size={44} color={cor.inkInverse} strokeWidth={2.2} />
+                    <Text style={[texto.label, { color: cor.inkInverse }]}>{atalho.rotulo}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
         </View>
 
         <Pressable
@@ -199,7 +211,6 @@ export default function Inicio() {
         >
           <Text style={[texto.action, { color: cor.ink }]}>Isso é golpe?</Text>
         </Pressable>
-      </ScrollView>
     </View>
   );
 }
@@ -207,14 +218,12 @@ export default function Inicio() {
 const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cor.surface },
   conteudo: {
-    flexGrow: 1,
     padding: espaco[4],
-    paddingTop: 48,
     paddingBottom: espaco[5],
     gap: espaco[3],
   },
   faixa: {
-    height: tamanho.alvoMin,
+    minHeight: tamanho.alvoMin + 4,
     flexDirection: 'row',
     backgroundColor: cor.surfaceRaised,
     borderWidth: 2,
@@ -224,7 +233,8 @@ const styles = StyleSheet.create({
   },
   parte: {
     flex: 1,
-    flexDirection: 'row',
+    minHeight: tamanho.alvoMin,
+    flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
     gap: espaco[2],
@@ -238,17 +248,16 @@ const styles = StyleSheet.create({
     borderRadius: raio.md,
   },
   protecaoPendente: { backgroundColor: cor.surfaceRaised, borderWidth: 3, borderColor: cor.ink },
-  grade: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco[3] },
+  // Três linhas iguais que dividem o espaço que sobra: nada sai da tela.
+  grade: { flex: 1, gap: espaco[3] },
+  linha: { flex: 1, flexDirection: 'row', gap: espaco[3] },
   bloco: {
-    width: '48%',
-    flexGrow: 1,
-    height: tamanho.bloco,
+    flex: 1,
     borderRadius: raio.lg,
     padding: espaco[3],
     justifyContent: 'space-between',
   },
   golpe: {
-    marginTop: 'auto',
     minHeight: tamanho.alvoMin,
     borderWidth: 3,
     borderColor: cor.ink,

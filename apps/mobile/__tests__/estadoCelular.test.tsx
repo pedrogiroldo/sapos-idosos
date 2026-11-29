@@ -3,19 +3,21 @@ import { act, renderHook } from '@testing-library/react-native';
 import * as nativo from '../modules/protecao-android';
 import { BATERIA_FRACA, useEstadoCelular } from '../src/estadoCelular';
 
+const mockRemoverBateria = jest.fn();
+const mockCancelarRede = jest.fn();
 let aoMudarBateria: (e: { batteryLevel: number }) => void = () => undefined;
 let aoMudarRede: (e: { isConnected: boolean | null; type: string }) => void = () => undefined;
 jest.mock('expo-battery', () => ({
   getBatteryLevelAsync: jest.fn(),
   addBatteryLevelListener: jest.fn((f) => {
     aoMudarBateria = f;
-    return { remove: jest.fn() };
+    return { remove: mockRemoverBateria };
   }),
 }));
 jest.mock('@react-native-community/netinfo', () => ({
   addEventListener: jest.fn((f) => {
     aoMudarRede = f;
-    return jest.fn();
+    return mockCancelarRede;
   }),
 }));
 jest.mock('../modules/protecao-android', () => ({ nivelSinal: jest.fn() }));
@@ -58,4 +60,12 @@ it('nivelSinal que lança vira null, sem quebrar', async () => {
   });
   const { result } = await renderHook(() => useEstadoCelular());
   expect(result.current.sinal).toBeNull();
+});
+
+it('ao desmontar, solta a bateria e a rede', async () => {
+  const { unmount } = await renderHook(() => useEstadoCelular());
+  expect(mockRemoverBateria).not.toHaveBeenCalled();
+  await unmount();
+  expect(mockRemoverBateria).toHaveBeenCalledTimes(1);
+  expect(mockCancelarRede).toHaveBeenCalledTimes(1);
 });

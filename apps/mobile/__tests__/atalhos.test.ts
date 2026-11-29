@@ -1,4 +1,7 @@
 import { router } from 'expo-router';
+import { Linking } from 'react-native';
+
+import * as nativo from '../modules/protecao-android';
 
 import { atalhos } from '../src/atalhos';
 
@@ -45,4 +48,35 @@ it('quando o intent rejeita, abrir() resolve false', async () => {
 it('ligar vai para /contatos', async () => {
   expect(await abrir('ligar')).toBe(true);
   expect(router.push).toHaveBeenCalledWith('/contatos');
+});
+
+it('WhatsApp abre o app pelo pacote quando instalado', async () => {
+  (nativo.abrirApp as jest.Mock).mockReturnValue(true);
+  const url = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+  expect(await abrir('whatsapp')).toBe(true);
+  expect(nativo.abrirApp).toHaveBeenCalledWith('com.whatsapp');
+  expect(url).not.toHaveBeenCalled();
+});
+
+it('WhatsApp abre a Play Store quando não instalado', async () => {
+  (nativo.abrirApp as jest.Mock).mockReturnValue(false);
+  const url = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+  await abrir('whatsapp');
+  expect(url).toHaveBeenCalledWith('market://details?id=com.whatsapp');
+});
+
+it('WhatsApp resolve false quando abrirApp lança e a Play Store rejeita', async () => {
+  (nativo.abrirApp as jest.Mock).mockImplementation(() => {
+    throw new Error('nativo');
+  });
+  jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('sem loja'));
+  expect(await abrir('whatsapp')).toBe(false);
+});
+
+it('galeria abre o app de galeria pelo intent', async () => {
+  startActivityAsync.mockResolvedValue({});
+  await abrir('galeria');
+  expect(startActivityAsync).toHaveBeenCalledWith('android.intent.action.MAIN', {
+    category: 'android.intent.category.APP_GALLERY',
+  });
 });

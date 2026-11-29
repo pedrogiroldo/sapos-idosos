@@ -3,7 +3,6 @@ import { router } from 'expo-router';
 import { AppState, BackHandler, PermissionsAndroid, StyleSheet, useColorScheme } from 'react-native';
 
 import Inicio from '../app/inicio';
-import { atalhos } from '../src/atalhos';
 import { useEstadoCelular } from '../src/estadoCelular';
 import { reiniciarEstadoDaExecucao } from '../src/estadoPermissoes';
 import { reiniciarLanterna } from '../src/lanterna';
@@ -155,6 +154,42 @@ describe('tela inicial', () => {
       expect(router.push).toHaveBeenCalledWith({
         pathname: '/nao-abriu',
         params: { app: 'Alarmes' },
+      }),
+    );
+  });
+
+  it('layout fixo: sem ScrollView e "Isso é golpe?" presente', async () => {
+    await render(<Inicio />);
+    expect(await screen.findByText('Isso é golpe?')).toBeTruthy();
+    expect(JSON.stringify(screen.toJSON())).not.toContain('RCTScrollView');
+  });
+
+  it('toque duplo no mesmo bloco abre uma vez só', async () => {
+    const { startActivityAsync } = jest.requireMock('expo-intent-launcher');
+    let liberar: (v: unknown) => void = () => undefined;
+    startActivityAsync.mockReturnValue(new Promise((r) => (liberar = r)));
+    await render(<Inicio />);
+    const bloco = await screen.findByRole('button', { name: 'Alarmes' });
+    const toque = () => bloco.props.onClick({ stopPropagation: () => undefined, nativeEvent: {} });
+    // Dois toques seguidos, com o primeiro ainda abrindo (sem esperar a promessa).
+    await act(async () => {
+      toque();
+      toque();
+    });
+    expect(startActivityAsync).toHaveBeenCalledTimes(1);
+    await act(async () => liberar({}));
+  });
+
+  it('Ligar que não abre também mostra o aviso', async () => {
+    (router.push as jest.Mock).mockImplementationOnce(() => {
+      throw new Error('falhou');
+    });
+    await render(<Inicio />);
+    await fireEvent.press(await screen.findByText('Ligar'));
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith({
+        pathname: '/nao-abriu',
+        params: { app: 'Ligar' },
       }),
     );
   });
