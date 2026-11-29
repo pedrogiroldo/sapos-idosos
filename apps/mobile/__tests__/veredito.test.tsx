@@ -61,18 +61,18 @@ describe('tela de veredito', () => {
     expect(screen.queryByText(GOLPE.frase)).toBeNull();
   });
 
-  it('sem certeza: título próprio e sem "Já fiz o Pix"', async () => {
-    comResultado(SEM_CERTEZA);
+  // O link vem de fora do app (qualquer site ou app pode abrir saposidosos://veredito):
+  // só "golpe" é aceito, porque é o único veredito que a notificação manda. Um "Parece seguro"
+  // vindo por link seria o próprio app da família dizendo "pode fazer o Pix".
+  it.each([
+    ['parece seguro', PARECE_SEGURO],
+    ['sem certeza', SEM_CERTEZA],
+  ])('link com "%s" não mostra nada e volta para /inicio', async (_nome, resultado) => {
+    comResultado(resultado);
     await render(<Veredito />);
-    expect(screen.getByText('Não deu para ter certeza')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Já fiz o Pix' })).toBeNull();
-  });
-
-  it('parece seguro: nunca diz "É seguro"', async () => {
-    comResultado(PARECE_SEGURO);
-    await render(<Veredito />);
-    expect(screen.getByText('Parece seguro')).toBeTruthy();
-    expect(screen.queryByText(/^É seguro/)).toBeNull();
+    expect(router.replace).toHaveBeenCalledWith('/inicio');
+    expect(screen.queryByText('Parece seguro')).toBeNull();
+    expect(screen.queryByText('Não deu para ter certeza')).toBeNull();
   });
 
   it('"Ligar para o Pedro" abre o discador com o contato de ajuda', async () => {

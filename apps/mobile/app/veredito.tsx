@@ -32,7 +32,9 @@ function lerParametro(r: string | undefined): ResultadoVerificacao | null {
   if (!r) return null;
   try {
     const lido = resultadoVerificacaoSchema.safeParse(JSON.parse(r));
-    return lido.success ? lido.data : null;
+    // Qualquer site ou app pode abrir este link: só "golpe" é aceito (é o único que a
+    // notificação manda). Um "Parece seguro" falso seria o app da família liberando o golpe.
+    return lido.success && lido.data.veredito === 'golpe' ? lido.data : null;
   } catch {
     return null;
   }
