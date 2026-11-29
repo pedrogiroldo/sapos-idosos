@@ -27,7 +27,12 @@ import {
 // Pausa entre as duas ligações do teste de instalação (injetável para os testes não esperarem).
 export const ATRASO_TESTE_MS = Symbol('ATRASO_TESTE_MS');
 
-const LIMITE_POR_HORA = 6;
+const LIMITE_PADRAO_POR_HORA = 6;
+// Lido a cada chamada para dar para ajustar em demonstrações (inteiro positivo; inválido → padrão).
+function limitePorHora(): number {
+  const n = Number(process.env.LIMITE_CHAMADAS_POR_HORA);
+  return Number.isInteger(n) && n > 0 ? n : LIMITE_PADRAO_POR_HORA;
+}
 const UMA_HORA = 60 * 60 * 1000;
 // A ligação do celular para a assistente chega logo depois do POST /chamadas.
 const JANELA_ENTRADA_MS = 60 * 1000;
@@ -270,7 +275,7 @@ export class ChamadasService extends EventEmitter implements OnModuleDestroy {
       this.prisma.chamadaAssistida.count({ where: { dispositivoId, criadaEm: desde } }),
       this.prisma.testeInstalacao.count({ where: { dispositivoId, criadoEm: desde } }),
     ]);
-    if (chamadas + testes >= LIMITE_POR_HORA) {
+    if (chamadas + testes >= limitePorHora()) {
       throw new HttpException('Muitas ligações na última hora.', HttpStatus.TOO_MANY_REQUESTS);
     }
   }

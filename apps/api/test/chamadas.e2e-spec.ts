@@ -148,6 +148,20 @@ describe('chamadas (e2e)', () => {
       expect(ligar).toHaveBeenCalledTimes(6);
     });
 
+    it('LIMITE_CHAMADAS_POR_HORA ajusta o limite: com 2, a 3ª chamada dá 429', async () => {
+      const antes = process.env.LIMITE_CHAMADAS_POR_HORA;
+      process.env.LIMITE_CHAMADAS_POR_HORA = '2';
+      try {
+        await configurar(b).expect(200);
+        await pedir(b).expect(201);
+        await pedir(b).expect(201);
+        await pedir(b).expect(429);
+      } finally {
+        if (antes === undefined) delete process.env.LIMITE_CHAMADAS_POR_HORA;
+        else process.env.LIMITE_CHAMADAS_POR_HORA = antes;
+      }
+    });
+
     it('telefonia que falha dá 502, encerra a chamada e cria o evento "falhou"', async () => {
       await configurar(a).expect(200);
       ligar.mockRejectedValueOnce(new Error('Twilio fora do ar'));
