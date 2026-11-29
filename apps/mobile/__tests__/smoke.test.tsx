@@ -8,6 +8,7 @@ jest.mock('expo-router', () => ({
   Redirect: () => null,
   useFocusEffect: jest.fn(),
 }));
+jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
 jest.mock('expo-intent-launcher', () => ({ startActivityAsync: jest.fn() }));
 jest.mock('../modules/protecao-android', () => ({
   ehTelaInicialPadrao: () => true,
