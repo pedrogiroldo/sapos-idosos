@@ -43,7 +43,7 @@ Cada um destes pontos tem um teste na tarefa responsável.
 
 ---
 
-### Tarefa 1: `WahaEnviador`
+### Task 1: `WahaEnviador`
 
 **Arquivos:**
 - Criar: `apps/api/src/whatsapp/waha-enviador.ts`
@@ -78,7 +78,7 @@ Cada um destes pontos tem um teste na tarefa responsável.
 - [ ] **Passo 5: rodar os testes e ver passar.** Comando: `pnpm --filter api test -- waha-enviador`. Esperado: PASS.
 - [ ] **Passo 6: commit.** Mensagem: `feat(api): envio pelo WAHA no lugar da Twilio`.
 
-### Tarefa 2: webhook do WAHA
+### Task 2: webhook do WAHA
 
 **Arquivos:**
 - Criar: `apps/api/src/whatsapp/assinatura-waha.ts`
@@ -154,7 +154,7 @@ Cada um destes pontos tem um teste na tarefa responsável.
   Esperado: tudo verde, e o `grep` não acha nada.
 - [ ] **Passo 10: commit.** Mensagem: `feat(api): webhook do WAHA com HMAC e filtro de grupos, status e mensagens próprias`.
 
-### Tarefa 3: Compose, variáveis e README
+### Task 3: Compose, variáveis e README
 
 **Arquivos:**
 - Modificar: `docker-compose.yml`
@@ -211,7 +211,7 @@ Cada um destes pontos tem um teste na tarefa responsável.
   Esperado: sem erro, e o `grep` não acha nada.
 - [ ] **Passo 7: commit.** Mensagem: `chore: WAHA no Docker Compose e README do teste pelo WhatsApp`.
 
-### Tarefa 4: teste de verdade com o WAHA (precisa do João e de um chip de teste)
+### Task 4: teste de verdade com o WAHA (precisa do João e de um chip de teste)
 
 - [ ] **Passo 1:** gerar as chaves em `apps/api/.env` e subir o WAHA de desenvolvimento. Subir a API pelo `dist` (porta 3000), do mesmo jeito que ela roda hoje.
 - [ ] **Passo 2:** o João lê o QR code no painel `http://localhost:3100/dashboard`.
