@@ -43,6 +43,8 @@ class TextosLigacaoTest {
   @Test fun textoPerdidas() {
     assertEquals("Você perdeu uma ligação de Ana", textoPerdidas("Ana", 1))
     assertEquals("Você perdeu 3 ligações", textoPerdidas("Ana", 3))
+    assertEquals("Você perdeu uma ligação de um número escondido", textoPerdidas(ESCONDIDO_NA_FRASE, 1))
+    assertEquals("Número escondido", ESCONDIDO_SOZINHO)
   }
 
   @Test fun textoEsperando() =

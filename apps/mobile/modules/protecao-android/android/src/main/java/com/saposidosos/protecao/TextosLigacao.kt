@@ -28,6 +28,12 @@ fun formatarTempo(segundos: Long): String {
   else String.format(Locale.ROOT, "%02d:%02d", m, s)
 }
 
+/** Número escondido no meio da frase ("…uma ligação de um número escondido"). */
+const val ESCONDIDO_NA_FRASE = "um número escondido"
+
+/** Número escondido sozinho numa linha (embaixo de "Você perdeu 3 ligações"). */
+const val ESCONDIDO_SOZINHO = "Número escondido"
+
 fun textoPerdidas(nomeOuNumero: String, quantidade: Int): String =
   if (quantidade == 1) "Você perdeu uma ligação de $nomeOuNumero"
   else "Você perdeu $quantidade ligações"
