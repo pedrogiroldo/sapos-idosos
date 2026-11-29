@@ -113,6 +113,11 @@ describe('plugin protecao-android', () => {
     ]);
   });
 
+  it('pede WAKE_LOCK: sem ela a análise em segundo plano derruba o app', () => {
+    const permissoes = nomes(aplicarManifesto(manifestoMinimo()).manifest['uses-permission']);
+    expect(permissoes).toContain('android.permission.WAKE_LOCK');
+  });
+
   it('registra o serviço da análise em segundo plano', () => {
     const app = aplicarManifesto(manifestoMinimo()).manifest.application![0];
     expect(nomes(app.service)).toContain('com.saposidosos.protecao.AnaliseTaskService');

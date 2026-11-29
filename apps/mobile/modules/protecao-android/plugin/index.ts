@@ -20,6 +20,8 @@ const PERMISSOES = [
   'android.permission.USE_FULL_SCREEN_INTENT',
   'android.permission.POST_NOTIFICATIONS',
   'android.permission.ANSWER_PHONE_CALLS',
+  // O HeadlessJsTaskService segura o celular acordado enquanto a análise roda.
+  'android.permission.WAKE_LOCK',
 ];
 
 const nome = (valor: string) => ({ $: { 'android:name': valor } });
