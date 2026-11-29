@@ -3,10 +3,11 @@ import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import ChamadaResumo from '../app/chamada-resumo';
-import { aoMudarChamada, atender, recusar } from '../modules/protecao-android';
+import { aoMudarChamada, atender, estadoChamada, recusar } from '../modules/protecao-android';
 
 jest.mock('../modules/protecao-android', () => ({
   aoMudarChamada: jest.fn(),
+  estadoChamada: jest.fn(),
   atender: jest.fn(),
   recusar: jest.fn(),
 }));
@@ -19,6 +20,7 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
 
+const estado = estadoChamada as jest.Mock;
 const ouvir = aoMudarChamada as jest.Mock;
 const params = useLocalSearchParams as jest.Mock;
 const replace = router.replace as jest.Mock;
@@ -29,6 +31,7 @@ const FRASE = 'Ana, da clínica, quer confirmar sua consulta.';
 
 beforeEach(() => {
   jest.clearAllMocks();
+  estado.mockReturnValue({ ativa: true, recebendo: true, numero: null, mudo: false, vivaVoz: false, cuidado: false });
   params.mockReturnValue({ frase: FRASE, cuidado: 'false', numero: '+5511988880001' });
   ouvir.mockImplementation((fn) => {
     ouvinte = fn;
@@ -88,5 +91,11 @@ describe('resumo da assistente', () => {
     const { unmount } = await render(<ChamadaResumo />);
     await unmount();
     expect(remove).toHaveBeenCalled();
+  });
+
+  it('aberta sem ligação ativa: volta para /inicio', async () => {
+    estado.mockReturnValue({ ativa: false, recebendo: false, numero: null, mudo: false, vivaVoz: false, cuidado: false });
+    await render(<ChamadaResumo />);
+    expect(replace).toHaveBeenCalledWith('/inicio');
   });
 });

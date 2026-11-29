@@ -4,7 +4,7 @@ import { TriangleAlert } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { aoMudarChamada, atender, recusar } from '../modules/protecao-android';
+import { aoMudarChamada, atender, estadoChamada, recusar } from '../modules/protecao-android';
 import { formatarNumero } from '../src/textos';
 import { radius, size, space, type } from '../src/theme';
 import { useTema } from '../src/useTema';
@@ -15,6 +15,15 @@ function tentar(acao: () => unknown) {
     acao();
   } catch {
     // segue em frente
+  }
+}
+
+// Sem estado nativo, trata como sem ligação só se o módulo disser que não há.
+function tentarEstado(): boolean {
+  try {
+    return estadoChamada().ativa;
+  } catch {
+    return true;
   }
 }
 
@@ -35,6 +44,7 @@ export default function ChamadaResumo() {
   }, [comCuidado]);
 
   useEffect(() => {
+    if (!tentarEstado()) router.replace('/inicio');
     const assinatura = aoMudarChamada((e) => {
       if (!e.ativa) router.replace('/inicio');
     });
@@ -59,7 +69,7 @@ export default function ChamadaResumo() {
       key="atender"
       accessibilityRole="button"
       onPress={aceitar}
-      style={[styles.botao, { backgroundColor: comCuidado ? '#8f3138' : tema.safe }]}
+      style={[styles.botao, { backgroundColor: comCuidado ? tema.dangerDeepAction : tema.safe }]}
     >
       <Text style={[type.pAction, { color: comCuidado ? tema.onDangerDeep : tema.onSafe }]}>
         Atender

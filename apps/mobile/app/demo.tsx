@@ -115,6 +115,8 @@ export default function Demo() {
           value={assistente}
           onValueChange={mudarAssistente}
           disabled={!discador}
+          trackColor={{ false: tema.fill, true: tema.brand }}
+          thumbColor={tema.surfaceCard}
         />
       </View>
       {discador ? null : (
