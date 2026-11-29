@@ -195,6 +195,41 @@ describe('voz (e2e)', () => {
       expect(r.text).not.toContain('welcomeGreeting');
     });
 
+    it('voz e provedores vêm do ambiente, só quando definidos', async () => {
+      const antes = { ...process.env };
+      try {
+        const id = await nova();
+        const caminho = `/voz/twiml?chamada=${id}`;
+        const corpo = { CallSid: 'CA_FALSO_VOZ' };
+        const pedir = () =>
+          request(app.getHttpServer())
+            .post(caminho)
+            .set('X-Twilio-Signature', assinar(caminho, corpo))
+            .type('form')
+            .send(corpo)
+            .expect(200);
+        delete process.env.VOZ_TTS_PROVIDER;
+        delete process.env.VOZ_TTS_VOICE;
+        delete process.env.VOZ_STT_PROVIDER;
+        const sem = await pedir();
+        expect(sem.text).not.toContain('ttsProvider');
+        expect(sem.text).not.toContain('voice=');
+        expect(sem.text).not.toContain('transcriptionProvider');
+        process.env.VOZ_TTS_PROVIDER = 'Google';
+        process.env.VOZ_TTS_VOICE = 'pt-BR-Chirp3-HD-Aoede';
+        process.env.VOZ_STT_PROVIDER = 'Deepgram';
+        const com = await pedir();
+        expect(com.text).toContain('ttsProvider="Google"');
+        expect(com.text).toContain('voice="pt-BR-Chirp3-HD-Aoede"');
+        expect(com.text).toContain('transcriptionProvider="Deepgram"');
+      } finally {
+        for (const k of ['VOZ_TTS_PROVIDER', 'VOZ_TTS_VOICE', 'VOZ_STT_PROVIDER']) {
+          if (antes[k] === undefined) delete process.env[k];
+          else process.env[k] = antes[k];
+        }
+      }
+    });
+
     it('chamada inexistente desliga', async () => {
       const caminho = '/voz/twiml?chamada=nao-existe';
       const r = await request(app.getHttpServer())

@@ -15,7 +15,14 @@ function conversationRelay(chamada: string): string {
   const base = process.env.URL_PUBLICA ?? '';
   const relay = resposta
     .connect({ action: `${base}/voz/fim` })
-    .conversationRelay({ url: `${base.replace(/^http/, 'ws')}/voz/ws`, language: 'pt-BR' });
+    .conversationRelay({
+      url: `${base.replace(/^http/, 'ws')}/voz/ws`,
+      language: 'pt-BR',
+      // Voz e reconhecimento configuráveis por .env; lidos a cada pedido, só quando definidos.
+      ...(process.env.VOZ_TTS_PROVIDER ? { ttsProvider: process.env.VOZ_TTS_PROVIDER } : {}),
+      ...(process.env.VOZ_TTS_VOICE ? { voice: process.env.VOZ_TTS_VOICE } : {}),
+      ...(process.env.VOZ_STT_PROVIDER ? { transcriptionProvider: process.env.VOZ_STT_PROVIDER } : {}),
+    });
   relay.parameter({ name: 'chamada', value: chamada });
   return resposta.toString();
 }
