@@ -141,21 +141,27 @@ Isso substitui a ideia de ler as notificações, que o João descartou. A lista 
 - **Ao bloquear:** `analisarMensagens` chama `bloquear(resultado)` do módulo nativo, que faz três coisas:
   - grava o estado;
   - chama `performGlobalAction(GLOBAL_ACTION_HOME)`;
-  - abre `saposidosos://bloqueio`.
-- **Enquanto bloqueado:** o serviço troca a configuração em tempo real (`serviceInfo.packageNames` + `setServiceInfo`) para escutar também os pacotes bloqueados. **Fora do bloqueio, escuta só o `com.whatsapp`.** Ao liberar, volta para só o WhatsApp. Com o bloqueio ativo, o serviço **não lê conteúdo** de nenhum app: só olha o pacote do evento. Quando um pacote bloqueado vem para a frente, o serviço manda para a tela inicial e abre `saposidosos://bloqueio`.
+  - leva para a tela inicial, que mostra o quadro de bloqueio (seção 3c).
+- **Enquanto bloqueado:** o serviço troca a configuração em tempo real (`serviceInfo.packageNames` + `setServiceInfo`) para escutar também os pacotes bloqueados. **Fora do bloqueio, escuta só o `com.whatsapp`.** Ao liberar, volta para só o WhatsApp. Com o bloqueio ativo, o serviço **não lê conteúdo** de nenhum app: só olha o pacote do evento. Quando um pacote bloqueado vem para a frente, o serviço manda para a tela inicial (seção 3c).
 - **Launcher:** os atalhos do WhatsApp em `src/atalhos.ts` e `app/inicio.tsx` somem enquanto houver bloqueio. Um selo "Pausado: fale com o Pedro" leva à tela de bloqueio.
 - **Sem segredo TOTP configurado, não há bloqueio:** sem como liberar, o app só notifica. Isso evita deixar o idoso preso.
 
-### 3c. Tela de bloqueio: `app/bloqueio.tsx`
+### 3c. Quadro de bloqueio na tela inicial (`src/QuadroBloqueio.tsx`, em `app/inicio.tsx`)
 
-- **Título:** "WhatsApp, Facebook e SMS estão pausados."
-- **Abaixo do título:** o motivo e a frase do que fazer (os mesmos do veredito).
-- **Botões grandes:**
-  - "Ligar para o Pedro" (`CONTATO_AJUDA`);
-  - "Polícia · 190", "SAMU · 192" e "Bombeiros · 193", todos com `tel:`.
-- **No fim:** "Responsável: liberar". Ele abre o campo de 6 dígitos, e um código certo libera tudo e volta para `/inicio`.
-- **Errar 5 vezes** trava o campo por 5 minutos. As tentativas ficam guardadas no aparelho.
-- **"Voltar" não sai da tela** enquanto houver bloqueio.
+*Mudança pedida pelo João depois do teste no aparelho:* a tela separada prendia o idoso e escondia a câmera, as fotos e o telefone. O bloqueio passou a ser um quadro dentro da própria tela inicial.
+
+- **Topo da tela inicial:** um quadro vermelho com:
+  - o título "WhatsApp, Facebook e SMS estão pausados.";
+  - o motivo e a frase do que fazer;
+  - "Ligar para o Pedro" (grande);
+  - uma linha com 190, 192 e 193.
+  - Todos os botões têm pelo menos 64 px e ligam com `tel:`.
+- **Atalhos:** Ligar, Câmera e Fotos continuam funcionando, e só o WhatsApp some.
+- **No pé da tela:** "Responsável: liberar" abre ali mesmo o campo de 6 dígitos.
+  - código certo: o quadro some e o WhatsApp volta;
+  - 5 erros travam por 5 minutos.
+- **Abrir um app pausado:** o serviço manda para a tela inicial (`GLOBAL_ACTION_HOME`). Se o App família não for a tela inicial padrão, abre `saposidosos://inicio`.
+- **A tela inicial relê o bloqueio** ao voltar o foco e quando o app volta ao primeiro plano.
 
 ### 3d. TOTP (Kotlin, `Totp.kt`)
 

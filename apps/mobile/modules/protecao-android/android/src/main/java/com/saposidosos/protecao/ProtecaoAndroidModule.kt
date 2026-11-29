@@ -167,8 +167,8 @@ class ProtecaoAndroidModule : Module() {
       if (leitor != null) {
         leitor.aplicarPacotes(true)
         leitor.desviar()
-      } else {
-        LeitorWhatsappService.abrirTelaBloqueio(context)
+      } else if (!LeitorWhatsappService.ehTelaInicialPadrao(context)) {
+        LeitorWhatsappService.abrirTelaInicial(context)
       }
       true
     }

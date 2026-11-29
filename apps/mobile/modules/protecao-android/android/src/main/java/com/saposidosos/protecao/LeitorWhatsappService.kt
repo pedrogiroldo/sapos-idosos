@@ -35,10 +35,10 @@ class LeitorWhatsappService : AccessibilityService() {
     serviceInfo = info
   }
 
-  /** Tira o idoso do app pausado: tela inicial e, por cima, a tela de bloqueio. */
+  /** Tira o idoso do app pausado e leva para a tela inicial do App família, que mostra o quadro de bloqueio. */
   fun desviar() {
     performGlobalAction(GLOBAL_ACTION_HOME)
-    abrirTelaBloqueio(this)
+    if (!ehTelaInicialPadrao(this)) abrirTelaInicial(this)
   }
 
   private fun smsPadrao(): String? = Telephony.Sms.getDefaultSmsPackage(this)
@@ -92,14 +92,21 @@ class LeitorWhatsappService : AccessibilityService() {
     /** O serviço ligado agora (o módulo pede a ele para trocar os pacotes e desviar). */
     @Volatile var instancia: LeitorWhatsappService? = null
 
-    fun abrirTelaBloqueio(context: android.content.Context) {
-      val intent = Intent(Intent.ACTION_VIEW, Uri.parse("saposidosos://bloqueio"))
+    fun ehTelaInicialPadrao(context: android.content.Context): Boolean {
+      val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+      val padrao = context.packageManager.resolveActivity(home, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+      return padrao?.activityInfo?.packageName == context.packageName
+    }
+
+    /** Quando o App família não é a tela inicial padrão, abre ele direto na tela inicial dele. */
+    fun abrirTelaInicial(context: android.content.Context) {
+      val intent = Intent(Intent.ACTION_VIEW, Uri.parse("saposidosos://inicio"))
         .setPackage(context.packageName)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
       try {
         context.startActivity(intent)
       } catch (e: Exception) {
-        Log.w(TAG, "Não abriu a tela de bloqueio: ${e.javaClass.simpleName}")
+        Log.w(TAG, "Não abriu a tela inicial: ${e.javaClass.simpleName}")
       }
     }
 

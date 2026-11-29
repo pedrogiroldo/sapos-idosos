@@ -1,21 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { router } from 'expo-router';
-import { BackHandler, Linking, StyleSheet } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 
-import Bloqueio from '../app/bloqueio';
 import * as nativo from '../modules/protecao-android';
+import { AreaLiberar, QuadroBloqueio } from '../src/QuadroBloqueio';
 
-jest.mock('expo-router', () => ({
-  router: { replace: jest.fn(), push: jest.fn() },
-  useFocusEffect: (efeito: () => void | (() => void)) => {
-    const { useEffect } = jest.requireActual('react');
-    useEffect(() => efeito(), [efeito]);
-  },
-}));
-jest.mock('../modules/protecao-android', () => ({ estadoBloqueio: jest.fn(), liberar: jest.fn() }));
+jest.mock('../modules/protecao-android', () => ({ liberar: jest.fn() }));
 
 const mock = (f: unknown) => f as jest.Mock;
-const BLOQUEADO = {
+const ESTADO = {
   bloqueado: true,
   motivo: 'Número novo pedindo dinheiro',
   frase: 'Não faça o Pix. Ligue para o seu filho no número de sempre e pergunte se foi ele.',
@@ -23,7 +15,6 @@ const BLOQUEADO = {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mock(nativo.estadoBloqueio).mockReturnValue(BLOQUEADO);
   jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
 });
 
@@ -33,12 +24,12 @@ async function digitarCodigo(codigo: string) {
   await fireEvent.press(screen.getByRole('button', { name: 'Liberar' }));
 }
 
-describe('tela de bloqueio', () => {
+describe('quadro de bloqueio e área de liberar', () => {
   it('mostra o título, o motivo, a frase e os 4 contatos de emergência', async () => {
-    await render(<Bloqueio />);
+    await render(<QuadroBloqueio estado={ESTADO} />);
     expect(screen.getByText('WhatsApp, Facebook e SMS estão pausados.')).toBeTruthy();
-    expect(screen.getByText(BLOQUEADO.motivo)).toBeTruthy();
-    expect(screen.getByText(BLOQUEADO.frase)).toBeTruthy();
+    expect(screen.getByText(ESTADO.motivo)).toBeTruthy();
+    expect(screen.getByText(ESTADO.frase)).toBeTruthy();
     const contatos: [string, string][] = [
       ['Ligar para o Pedro', 'tel:+5511999990001'],
       ['Polícia · 190', 'tel:190'],
@@ -53,42 +44,28 @@ describe('tela de bloqueio', () => {
     }
   });
 
-  it('código certo volta para /inicio', async () => {
+  it('código certo chama aoLiberar', async () => {
     mock(nativo.liberar).mockReturnValue('liberado');
-    await render(<Bloqueio />);
+    const aoLiberar = jest.fn();
+    await render(<AreaLiberar aoLiberar={aoLiberar} />);
     await digitarCodigo('123456');
     expect(nativo.liberar).toHaveBeenCalledWith('123456');
-    expect(router.replace).toHaveBeenCalledWith('/inicio');
+    expect(aoLiberar).toHaveBeenCalled();
   });
 
-  it('código errado avisa e continua na tela', async () => {
+  it('código errado avisa e continua bloqueado', async () => {
     mock(nativo.liberar).mockReturnValue('codigo_errado');
-    await render(<Bloqueio />);
+    const aoLiberar = jest.fn();
+    await render(<AreaLiberar aoLiberar={aoLiberar} />);
     await digitarCodigo('000000');
     expect(screen.getByText('Código errado. Peça um código novo ao responsável.')).toBeTruthy();
-    expect(router.replace).not.toHaveBeenCalled();
+    expect(aoLiberar).not.toHaveBeenCalled();
   });
 
   it('travado mostra a espera', async () => {
     mock(nativo.liberar).mockReturnValue('travado');
-    await render(<Bloqueio />);
+    await render(<AreaLiberar aoLiberar={jest.fn()} />);
     await digitarCodigo('000000');
     expect(screen.getByText(/5 minutos/)).toBeTruthy();
-  });
-
-  it('voltar não sai da tela', async () => {
-    let tratar: () => boolean = () => false;
-    jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_, f) => {
-      tratar = f as typeof tratar;
-      return { remove: jest.fn() };
-    });
-    await render(<Bloqueio />);
-    expect(tratar()).toBe(true);
-  });
-
-  it('sem bloqueio, volta para /inicio', async () => {
-    mock(nativo.estadoBloqueio).mockReturnValue({ bloqueado: false, motivo: null, frase: null });
-    await render(<Bloqueio />);
-    expect(router.replace).toHaveBeenCalledWith('/inicio');
   });
 });

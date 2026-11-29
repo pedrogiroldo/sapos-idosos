@@ -30,6 +30,7 @@ jest.mock('../modules/protecao-android', () => ({
   pedirPapelTriagem: jest.fn(),
   abrirApp: jest.fn(),
   estadoBloqueio: jest.fn(() => ({ bloqueado: false, motivo: null, frase: null })),
+  liberar: jest.fn(),
   leitorAtivo: jest.fn(),
   temTotp: jest.fn(),
 }));
@@ -158,9 +159,11 @@ describe('tela inicial', () => {
   });
 
   it('relê as permissões ao voltar ao app e mostra o aviso, sem redirecionar', async () => {
-    let aoMudar: (estado: string) => void = () => undefined;
+    // A tela inicial ouve o AppState em mais de um lugar (permissões e bloqueio): chama todos.
+    const ouvintes: ((estado: string) => void)[] = [];
+    const aoMudar = (estado: string) => ouvintes.forEach((f) => f(estado));
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_, f) => {
-      aoMudar = f as typeof aoMudar;
+      ouvintes.push(f as (estado: string) => void);
       return { remove: jest.fn() };
     });
     await render(<Inicio />);
@@ -200,19 +203,46 @@ describe('atalhos', () => {
     });
   });
 
-  it('bloqueado: sem atalho do WhatsApp e com o selo que leva ao bloqueio', async () => {
-    mock(nativo.estadoBloqueio).mockReturnValue({ bloqueado: true, motivo: 'm', frase: 'f' });
+  it('bloqueado: o quadro aparece na tela inicial, sem o WhatsApp e com os outros atalhos', async () => {
+    mock(nativo.estadoBloqueio).mockReturnValue({ bloqueado: true, motivo: 'Número novo pedindo dinheiro', frase: 'Não faça o Pix.' });
     await render(<Inicio />);
-    const selo = await screen.findByRole('button', { name: 'Pausado: fale com o Pedro' });
+    expect(await screen.findByText('WhatsApp, Facebook e SMS estão pausados.')).toBeTruthy();
+    expect(screen.getByText('Número novo pedindo dinheiro')).toBeTruthy();
     expect(screen.queryByText('WhatsApp')).toBeNull();
-    expect(screen.getByText('Ligar')).toBeTruthy();
-    await fireEvent.press(selo);
-    expect(router.push).toHaveBeenCalledWith('/bloqueio');
+    for (const atalho of ['Ligar', 'Câmera', 'Fotos']) expect(screen.getByText(atalho)).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
   });
 
-  it('livre: com o WhatsApp e sem o selo', async () => {
+  it('liberar some com o quadro e devolve o WhatsApp', async () => {
+    mock(nativo.estadoBloqueio).mockReturnValue({ bloqueado: true, motivo: 'm', frase: 'f' });
+    mock(nativo.liberar).mockReturnValue('liberado');
+    await render(<Inicio />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Responsável: liberar' }));
+    await fireEvent.changeText(screen.getByLabelText('Código de 6 números'), '123456');
+    mock(nativo.estadoBloqueio).mockReturnValue({ bloqueado: false, motivo: null, frase: null });
+    await fireEvent.press(screen.getByRole('button', { name: 'Liberar' }));
+    expect(await screen.findByText('WhatsApp')).toBeTruthy();
+    expect(screen.queryByText('WhatsApp, Facebook e SMS estão pausados.')).toBeNull();
+  });
+
+  it('o bloqueio que começa com o app em segundo plano aparece ao voltar para a tela inicial', async () => {
+    // A tela inicial ouve o AppState em mais de um lugar (permissões e bloqueio): chama todos.
+    const ouvintes: ((estado: string) => void)[] = [];
+    const aoMudar = (estado: string) => ouvintes.forEach((f) => f(estado));
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_, f) => {
+      ouvintes.push(f as (estado: string) => void);
+      return { remove: jest.fn() };
+    });
+    await render(<Inicio />);
+    await screen.findByText('WhatsApp');
+    mock(nativo.estadoBloqueio).mockReturnValue({ bloqueado: true, motivo: 'm', frase: 'f' });
+    await act(async () => aoMudar('active'));
+    expect(await screen.findByText('WhatsApp, Facebook e SMS estão pausados.')).toBeTruthy();
+  });
+
+  it('livre: com o WhatsApp e sem o quadro', async () => {
     await render(<Inicio />);
     expect(await screen.findByText('WhatsApp')).toBeTruthy();
-    expect(screen.queryByText('Pausado: fale com o Pedro')).toBeNull();
+    expect(screen.queryByText('WhatsApp, Facebook e SMS estão pausados.')).toBeNull();
   });
 });
