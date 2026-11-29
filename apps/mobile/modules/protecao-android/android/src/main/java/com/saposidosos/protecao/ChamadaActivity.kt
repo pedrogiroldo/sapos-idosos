@@ -1,6 +1,7 @@
 package com.saposidosos.protecao
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -15,6 +16,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.telecom.CallAudioState
 import android.telephony.PhoneNumberUtils
+import android.text.TextPaint
 import android.text.TextUtils
 import android.util.Log
 import android.util.TypedValue
@@ -46,7 +48,9 @@ class ChamadaActivity : Activity() {
       val texto = textoTempo
       if (!visivel || tela !is Tela.EmLigacao || texto == null) return@seguro
       texto.text = tempoDe(tela)
-      principal.postDelayed(this, 1000L)
+      // Próximo tique na virada do segundo, para o tempo não andar "atrasado".
+      val decorrido = if (tela.inicioMs > 0) System.currentTimeMillis() - tela.inicioMs else 0L
+      principal.postDelayed(this, 1000L - (decorrido.coerceAtLeast(0L) % 1000L))
     }
   }
 
@@ -128,18 +132,10 @@ class ChamadaActivity : Activity() {
     textoTempo = null
 
     val fundo = cor(if (tela is Tela.Golpe) R.color.ligacao_sos_surface else R.color.ligacao_surface)
-    val raiz = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      gravity = Gravity.CENTER_HORIZONTAL
-      setBackgroundColor(fundo)
-    }
-    val topo = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      gravity = Gravity.CENTER_HORIZONTAL
-    }
-    val base = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    raiz.addView(topo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-    raiz.addView(base, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    // Uma coluna só: conteúdo em cima, um espaço elástico e os botões embaixo (o `margin-top: auto` do mockup).
+    val raiz = Coluna(this).apply { setBackgroundColor(fundo) }
+    val topo: LinearLayout = raiz
+    val base: LinearLayout = raiz
 
     when (tela) {
       is Tela.Tocando -> desenharTocando(tela, topo, base)
@@ -159,6 +155,7 @@ class ChamadaActivity : Activity() {
   private fun desenharTocando(tela: Tela.Tocando, topo: LinearLayout, base: LinearLayout) {
     topo.addView(status("Estão ligando para você"))
     adicionarPessoa(topo, tela.nome, tela.relacao, tela.numero)
+    base.addView(elastico())
     base.addView(
       botao("Atender", R.drawable.ic_ligacao_telefone, Estilo.CHEIO, R.color.ligacao_fn_ligar, R.dimen.ligacao_botao_principal) {
         EstadoLigacao.atender()
@@ -176,25 +173,24 @@ class ChamadaActivity : Activity() {
 
   private fun desenharGolpe(tela: Tela.Golpe, topo: LinearLayout, base: LinearLayout) {
     topo.addView(status("Estão ligando para você"))
-    topo.addView(espaco(R.dimen.ligacao_espaco))
-    val lado = tamanhoCirculo(R.dimen.ligacao_circulo_golpe)
-    val circulo = FrameLayout(this).apply {
+    val circulo = Circulo(this, R.dimen.ligacao_circulo_golpe).apply {
       background = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
         setColor(cor(R.color.ligacao_sos))
       }
-      importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-      addView(icone(R.drawable.ic_ligacao_alerta, R.color.ligacao_ink_inverse, R.dimen.ligacao_icone_circulo), centro(R.dimen.ligacao_icone_circulo))
+      setIcone(icone(R.drawable.ic_ligacao_alerta, R.color.ligacao_ink_inverse))
     }
-    topo.addView(circulo, LinearLayout.LayoutParams(lado, lado).apply { topMargin = dp(R.dimen.ligacao_espaco) })
+    adicionarCirculo(topo, circulo)
     topo.addView(
       texto("Cuidado!", R.dimen.ligacao_texto_titulo, R.color.ligacao_sos_ink, linhas = 1),
       comMargem(R.dimen.ligacao_espaco_pequeno),
     )
     topo.addView(texto(textoGolpe(tela.tipo), R.dimen.ligacao_texto_descricao, R.color.ligacao_ink, linhas = 3), comMargem(R.dimen.ligacao_espaco))
-    tela.numero?.let {
-      topo.addView(texto(numeroLegivel(it), R.dimen.ligacao_texto_relacao, R.color.ligacao_ink_muted, negrito = false, linhas = 1), comMargem(R.dimen.ligacao_espaco))
-    }
+    topo.addView(
+      texto(tela.numero?.let { numeroLegivel(it) } ?: NUMERO_ESCONDIDO, R.dimen.ligacao_texto_relacao, R.color.ligacao_ink_muted, negrito = false, linhas = 1),
+      comMargem(R.dimen.ligacao_espaco),
+    )
+    base.addView(elastico())
     base.addView(
       botao("Não atender", R.drawable.ic_ligacao_x, Estilo.CHEIO, R.color.ligacao_sos, R.dimen.ligacao_botao_principal) {
         EstadoLigacao.recusar()
@@ -202,7 +198,7 @@ class ChamadaActivity : Activity() {
     )
     base.addView(espaco(R.dimen.ligacao_espaco_botoes))
     base.addView(
-      botao("Atender mesmo assim", null, Estilo.CONTORNO, R.color.ligacao_ink, R.dimen.ligacao_botao_secundario) {
+      botao("Atender mesmo assim", null, Estilo.CONTORNO, R.color.ligacao_ink, R.dimen.ligacao_botao_secundario, R.dimen.ligacao_texto_botao_golpe) {
         EstadoLigacao.atender()
       },
     )
@@ -231,6 +227,7 @@ class ChamadaActivity : Activity() {
       }
     }
     val ligado = rota == CallAudioState.ROUTE_SPEAKER
+    base.addView(elastico())
     base.addView(
       botao(
         rotuloVivaVoz(rota),
@@ -256,25 +253,21 @@ class ChamadaActivity : Activity() {
     numero: String?,
     avisoForaDosContatos: Boolean = true,
   ) {
-    val lado = tamanhoCirculo(R.dimen.ligacao_avatar)
-    val circulo = FrameLayout(this).apply {
-      importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-    }
+    val circulo = Circulo(this, R.dimen.ligacao_avatar)
     if (nome != null) {
       circulo.background = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
         setColor(cor(R.color.ligacao_fn_mensagens))
       }
-      val inicial = texto(inicialDe(nome), R.dimen.ligacao_texto_inicial, R.color.ligacao_ink_inverse, linhas = 1)
-      circulo.addView(inicial, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+      circulo.setInicial(texto(inicialDe(nome), R.dimen.ligacao_texto_inicial, R.color.ligacao_ink_inverse, linhas = 1))
     } else {
       circulo.background = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
         setStroke(dp(R.dimen.ligacao_contorno), cor(R.color.ligacao_ink))
       }
-      circulo.addView(icone(R.drawable.ic_ligacao_pessoa, R.color.ligacao_ink, R.dimen.ligacao_icone_circulo), centro(R.dimen.ligacao_icone_circulo))
+      circulo.setIcone(icone(R.drawable.ic_ligacao_pessoa, R.color.ligacao_ink))
     }
-    topo.addView(circulo, LinearLayout.LayoutParams(lado, lado).apply { topMargin = dp(R.dimen.ligacao_espaco) * 2 })
+    adicionarCirculo(topo, circulo)
 
     if (nome != null) {
       topo.addView(texto(nome, R.dimen.ligacao_texto_nome, R.color.ligacao_ink, linhas = 2), comMargem(R.dimen.ligacao_espaco_pequeno, 2))
@@ -282,9 +275,8 @@ class ChamadaActivity : Activity() {
         topo.addView(texto(it, R.dimen.ligacao_texto_relacao, R.color.ligacao_ink_muted, negrito = false, linhas = 1), comMargem(R.dimen.ligacao_espaco_pequeno))
       }
     } else {
-      numero?.let {
-        topo.addView(texto(numeroLegivel(it), R.dimen.ligacao_texto_numero, R.color.ligacao_ink, linhas = 1), comMargem(R.dimen.ligacao_espaco_pequeno, 2))
-      }
+      val exibido = numero?.let { numeroLegivel(it) } ?: NUMERO_ESCONDIDO
+      topo.addView(texto(exibido, R.dimen.ligacao_texto_numero, R.color.ligacao_ink, linhas = 1), comMargem(R.dimen.ligacao_espaco_pequeno, 2))
       if (avisoForaDosContatos) {
         val aviso = texto("Não está nos seus contatos", R.dimen.ligacao_texto_relacao, R.color.ligacao_ink, linhas = 2).apply {
           val h = dp(16f)
@@ -305,7 +297,15 @@ class ChamadaActivity : Activity() {
   private enum class Estilo { CHEIO, CONTORNO, VIVA_VOZ_LIGADO }
 
   /** Botão grande com ícone e texto lado a lado; desabilita no primeiro toque até a tela mudar. */
-  private fun botao(rotulo: String, iconeId: Int?, estilo: Estilo, corId: Int, alturaId: Int, acao: () -> Unit): View {
+  private fun botao(
+    rotulo: String,
+    iconeId: Int?,
+    estilo: Estilo,
+    corId: Int,
+    alturaId: Int,
+    textoId: Int? = null,
+    acao: () -> Unit,
+  ): View {
     val principalAlto = alturaId == R.dimen.ligacao_botao_principal
     val corTexto = when (estilo) {
       Estilo.CHEIO, Estilo.VIVA_VOZ_LIGADO -> cor(R.color.ligacao_ink_inverse)
@@ -355,13 +355,11 @@ class ChamadaActivity : Activity() {
       }
       caixa.addView(img, LinearLayout.LayoutParams(dp(tamanhoIcone), dp(tamanhoIcone)).apply { marginEnd = dp(14f) })
     }
-    val texto = TextView(this).apply {
+    val tamanhoId = textoId ?: if (principalAlto) R.dimen.ligacao_texto_botao else R.dimen.ligacao_texto_botao_secundario
+    val texto = TextoQueEncolhe(this, tamanhoTexto(tamanhoId), tamanhoMinimo(), duasLinhas = false).apply {
       text = rotulo
       setTextColor(corTexto)
       typeface = fonte(true)
-      setTextSize(TypedValue.COMPLEX_UNIT_PX, tamanhoTexto(if (principalAlto) R.dimen.ligacao_texto_botao else R.dimen.ligacao_texto_botao_secundario))
-      maxLines = 1
-      ellipsize = TextUtils.TruncateAt.END
       includeFontPadding = false
       importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
@@ -370,8 +368,12 @@ class ChamadaActivity : Activity() {
       seguro("tocar em $rotulo") {
         if (!v.isEnabled) return@seguro
         v.isEnabled = false
+        v.alpha = OPACIDADE_DESABILITADO // retorno leve de que o toque foi recebido
         // Se o Android falhar calado e a tela não mudar, o botão volta depois da janela de toque duplo.
-        principal.postDelayed({ v.isEnabled = true }, EstadoLigacao.JANELA_MS)
+        principal.postDelayed({
+          v.isEnabled = true
+          v.alpha = 1f
+        }, EstadoLigacao.JANELA_MS)
         acao()
       }
     }
@@ -379,9 +381,16 @@ class ChamadaActivity : Activity() {
     return caixa
   }
 
-  private fun status(texto: String) = texto(texto, R.dimen.ligacao_texto_status, R.color.ligacao_ink_muted, linhas = 1).apply {
-    accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-  }
+  /** Status: encolhe até o mínimo para caber numa linha; se nem assim couber, usa duas. */
+  private fun status(valor: String) =
+    TextoQueEncolhe(this, tamanhoTexto(R.dimen.ligacao_texto_status), tamanhoMinimo(), duasLinhas = true).apply {
+      text = valor
+      setTextColor(cor(R.color.ligacao_ink_muted))
+      typeface = fonte(true)
+      gravity = Gravity.CENTER_HORIZONTAL
+      accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
 
   private fun texto(valor: String, tamanhoId: Int, corId: Int, negrito: Boolean = true, linhas: Int = 2) = TextView(this).apply {
     text = valor
@@ -394,13 +403,21 @@ class ChamadaActivity : Activity() {
     setLineSpacing(0f, 1.05f)
   }
 
-  private fun icone(id: Int, corId: Int, tamanhoId: Int) = ImageView(this).apply {
+  private fun icone(id: Int, corId: Int) = ImageView(this).apply {
     setImageDrawable(tingido(id, cor(corId)))
     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-    layoutParams = FrameLayout.LayoutParams(dp(tamanhoId), dp(tamanhoId))
   }
 
-  private fun centro(tamanhoId: Int) = FrameLayout.LayoutParams(dp(tamanhoId), dp(tamanhoId), Gravity.CENTER)
+  /** Espaço que estica entre o conteúdo e os botões. */
+  private fun elastico() = View(this).apply {
+    layoutParams = LinearLayout.LayoutParams(1, 0, 1f)
+  }
+
+  private fun adicionarCirculo(coluna: LinearLayout, circulo: Circulo) {
+    val lado = dp(circulo.maximoId)
+    coluna.addView(circulo, LinearLayout.LayoutParams(lado, lado).apply { topMargin = dp(R.dimen.ligacao_espaco) * 2 })
+    (coluna as? Coluna)?.circulo = circulo
+  }
 
   private fun espaco(alturaId: Int) = View(this).apply {
     layoutParams = LinearLayout.LayoutParams(1, dp(alturaId))
@@ -419,6 +436,12 @@ class ChamadaActivity : Activity() {
   private fun configurarJanela() {
     // Fundo claro desde o primeiro quadro, mesmo com o aparelho no tema escuro.
     window.decorView.setBackgroundColor(cor(R.color.ligacao_surface))
+    try {
+      // Nenhum modo escuro forçado (ex.: Samsung) pode escurecer a tela.
+      window.decorView.isForceDarkAllowed = false
+    } catch (e: Throwable) {
+      Log.w(TAG, "Falha ao travar o tema claro", e)
+    }
   }
 
   /** Android 15+ desenha atrás das barras: as margens somam a área das barras do sistema. */
@@ -546,15 +569,122 @@ class ChamadaActivity : Activity() {
   private fun tamanhoTexto(id: Int): Float =
     resources.getDimension(id) * resources.configuration.fontScale.coerceIn(1f, ESCALA_MAXIMA)
 
-  /** Círculo de 180 (160 no golpe) encolhe em telas baixas para não empurrar os botões. */
-  private fun tamanhoCirculo(id: Int): Int {
-    val alturaDp = resources.configuration.screenHeightDp
-    val fator = when {
-      alturaDp in 1 until 640 -> 0.6f
-      alturaDp in 640 until 740 -> 0.8f
-      else -> 1f
+  /** Mínimo dos textos que encolhem (rótulos e status): 20, com a mesma escala dos outros textos. */
+  private fun tamanhoMinimo(): Float = tamanhoTexto(R.dimen.ligacao_texto_minimo)
+
+  // ---------- views de medida ----------
+
+  /**
+   * Coluna da tela. Mede tudo menos o círculo; o círculo fica com o que sobra
+   * (`ladoDoCirculo`), entre o mínimo e o máximo, ou some antes de qualquer texto.
+   */
+  private inner class Coluna(context: Context) : LinearLayout(context) {
+    var circulo: Circulo? = null
+
+    init {
+      orientation = VERTICAL
+      gravity = Gravity.CENTER_HORIZONTAL
     }
-    return (resources.getDimension(id) * fator).toInt()
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+      val c = circulo
+      if (c == null || MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        return
+      }
+      // Mexe só nos campos do LayoutParams (sem setVisibility/setLayoutParams), para não pedir outro layout.
+      val lp = c.layoutParams as LayoutParams
+      val margem = dp(R.dimen.ligacao_espaco) * 2
+      // 1) Sem o círculo: quanto ocupam os textos, botões e margens.
+      lp.width = 0
+      lp.height = 0
+      lp.topMargin = 0
+      super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+      val alturaTextos = measuredHeight + margem
+      // 2) O círculo fica com o que sobra, limitado também pela largura.
+      val larguraUtil = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+      val maximo = minOf(dp(c.maximoId), larguraUtil)
+      val lado = ladoDoCirculo(MeasureSpec.getSize(heightMeasureSpec), alturaTextos, maximo, dp(R.dimen.ligacao_circulo_minimo))
+      if (lado != null) {
+        lp.width = lado
+        lp.height = lado
+        lp.topMargin = margem
+        c.ajustarConteudo(lado)
+      }
+      // Sem lado: o círculo fica com tamanho 0 (some) e nenhum texto perde espaço.
+      super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+  }
+
+  /** Círculo do avatar ou do alerta; a inicial e o ícone acompanham o tamanho dele. */
+  private inner class Circulo(context: Context, val maximoId: Int) : FrameLayout(context) {
+    private var inicial: TextView? = null
+    private var icone: View? = null
+
+    init {
+      importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    }
+
+    fun setInicial(t: TextView) {
+      inicial = t
+      addView(t, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+    }
+
+    fun setIcone(v: View) {
+      icone = v
+      val lado = dp(R.dimen.ligacao_icone_circulo)
+      addView(v, LayoutParams(lado, lado, Gravity.CENTER))
+    }
+
+    /** Mantém a proporção do mockup (inicial 80 e ícone 84 num círculo de 180/160). */
+    fun ajustarConteudo(lado: Int) {
+      val proporcao = lado.toFloat() / dp(maximoId)
+      inicial?.let {
+        val alvo = tamanhoTexto(R.dimen.ligacao_texto_inicial) * proporcao
+        if (it.textSize != alvo) it.setTextSize(TypedValue.COMPLEX_UNIT_PX, alvo)
+      }
+      icone?.let {
+        val lp = it.layoutParams as LayoutParams
+        val alvo = (dp(R.dimen.ligacao_icone_circulo) * proporcao).toInt()
+        lp.width = alvo
+        lp.height = alvo
+      }
+    }
+  }
+
+  /**
+   * Texto que encolhe até `minimo` para caber numa linha (mesmo efeito do autosize uniforme do
+   * Android, mas funciona com largura `wrap_content`, ao lado do ícone). Com `duasLinhas`, se nem
+   * no mínimo couber, volta ao tamanho normal em até duas linhas.
+   */
+  private class TextoQueEncolhe(
+    context: Context,
+    private val maximo: Float,
+    private val minimo: Float,
+    private val duasLinhas: Boolean,
+  ) : TextView(context) {
+    private val medidor = TextPaint()
+
+    init {
+      setTextSize(TypedValue.COMPLEX_UNIT_PX, maximo)
+      maxLines = if (duasLinhas) 2 else 1
+      if (!duasLinhas) isSingleLine = true
+      ellipsize = TextUtils.TruncateAt.END
+      includeFontPadding = false
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+      if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+        val largura = (MeasureSpec.getSize(widthMeasureSpec) - totalPaddingLeft - totalPaddingRight).toFloat()
+        medidor.set(paint)
+        val texto = text?.toString() ?: ""
+        val medir = { t: Float -> medidor.textSize = t; medidor.measureText(texto) }
+        var alvo = tamanhoQueCabe(maximo, minimo, PASSO_PX * resources.displayMetrics.density, largura, medir)
+        if (duasLinhas && medir(alvo) > largura) alvo = maximo // nem no mínimo cabe: duas linhas no tamanho normal
+        if (textSize != alvo) setTextSize(TypedValue.COMPLEX_UNIT_PX, alvo)
+      }
+      super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
   }
 
   private inline fun seguro(oQue: String, bloco: () -> Unit) {
@@ -568,5 +698,9 @@ class ChamadaActivity : Activity() {
   private companion object {
     const val TAG = "SaposLigacao"
     const val ESCALA_MAXIMA = 1.3f
+    const val OPACIDADE_DESABILITADO = 0.6f
+    const val PASSO_PX = 1f // passo de 1dp ao encolher um texto
+    // Copy para a usuária conferir: ligação sem número e sem contato.
+    const val NUMERO_ESCONDIDO = "Número escondido"
   }
 }
