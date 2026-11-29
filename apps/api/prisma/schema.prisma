@@ -1,0 +1,35 @@
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Número denunciado (E.164), servido ao app para a triagem de ligações.
+model NumeroDenunciado {
+  id       Int    @id @default(autoincrement())
+  numero   String @unique
+  tipo     String
+  contagem Int    @default(1)
+}
+
+// Versão única da base: sobe a cada mudança na lista de números.
+model BaseVersao {
+  id     Int @id @default(1)
+  versao Int
+}
+
+// Cada verificação, com o texto JÁ mascarado (LGPD). Não guarda quem mandou.
+model Verificacao {
+  id             Int      @id @default(autoincrement())
+  textoMascarado String
+  veredito       String
+  tipo           String?
+  origem         String
+  canal          String
+  criadaEm       DateTime @default(now())
+}

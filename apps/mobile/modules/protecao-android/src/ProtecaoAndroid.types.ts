@@ -1,11 +1,6 @@
-export type TipoGolpe =
-  | 'falso_banco'
-  | 'falso_parente'
-  | 'falso_inss'
-  | 'pix_urgente'
-  | 'codigo_verificacao'
-  | 'link_falso'
-  | 'outro';
+import type { TipoGolpe } from '@sapos/regras';
+
+export type { TipoGolpe };
 
 export type Regra = 'avisar' | 'bloquear';
 
