@@ -222,10 +222,14 @@ class MaquinaAssistenteTest {
   }
 
   @Test fun quemLigouDesligouEmConversandoETocandoDesiste() {
+    val esperado = listOf(
+      Comando.PararToque,
+      Comando.DesligarTudo(0),
+      Comando.AvisarResultado(Resultado.DESISTIU),
+      Comando.Registrar("desistiu", numero, null),
+    )
     for (m in listOf(emConversando(), emTocando())) {
-      val comandos = m.receber(Evento.QuemLigouDesligou)
-      assertTrue(Comando.AvisarResultado(Resultado.DESISTIU) in comandos)
-      assertTrue(Comando.DesligarTudo(0) in comandos)
+      assertEquals(esperado, m.receber(Evento.QuemLigouDesligou))
       assertEquals(Estado.OCIOSA, m.estado)
     }
   }
@@ -270,16 +274,85 @@ class MaquinaAssistenteTest {
   @Test fun voltarParaOciosaLimpaDadosDaChamada() {
     val m = emConversando()
     m.receber(Evento.ChegouDecisao(TipoDecisao.GOLPE, frase))
+    assertEquals(Estado.OCIOSA, m.estado)
     m.receber(Evento.ChegouDesconhecida(null))
-    m.receber(Evento.QuemLigouDesligou)
-    // segunda chamada sem id nem numero: nada vazou da primeira
-    val m2 = MaquinaAssistente(false)
-    m2.receber(Evento.ChegouDesconhecida(null))
+    val comandos = m.receber(Evento.QuemLigouDesligou)
+    assertTrue(Comando.Registrar("desistiu", null, null) in comandos)
+    assertTrue(comandos.none { it is Comando.AvisarResultado })
+  }
+
+  @Test fun ligacaoDaAssistenteEmConversandoTocandoEComIdosoERecusada() {
+    val maquinas = listOf(
+      emConversando(),
+      emTocando(),
+      emTocando().also { it.receber(Evento.IdosoAtendeu) },
+    )
+    for (m in maquinas) {
+      val antes = m.estado
+      assertEquals(listOf<Comando>(Comando.RecusarAssistente), m.receber(Evento.ChegouLigacaoAssistente))
+      assertEquals(antes, m.estado)
+    }
+  }
+
+  @Test fun pedindoLigacaoDaAssistenteFicaLembradaESemComandos() {
+    val m = emPedindo()
+    assertEquals(emptyList<Comando>(), m.receber(Evento.ChegouLigacaoAssistente))
+    assertEquals(Estado.PEDINDO, m.estado)
+  }
+
+  @Test fun corridaApiAceitouDepoisDaAssistenteAtendeEJunta() {
+    val m = emPedindo()
+    m.receber(Evento.ChegouLigacaoAssistente)
     assertEquals(
-      listOf(Comando.PararToque, Comando.DesligarTudo(0), Comando.Registrar("desistiu", null, null)),
-      m2.receber(Evento.QuemLigouDesligou),
+      listOf(Comando.AtenderPrimeira, Comando.AtenderAssistente, Comando.Juntar),
+      m.receber(Evento.ApiAceitou("c1")),
+    )
+    assertEquals(Estado.AGUARDANDO_ASSISTENTE, m.estado)
+  }
+
+  @Test fun corridaApiAceitouComContaDeTesteApertaTecla() {
+    val m = emPedindo(teste = true)
+    m.receber(Evento.ChegouLigacaoAssistente)
+    assertEquals(
+      listOf(Comando.AtenderPrimeira, Comando.AtenderAssistente, Comando.ApertarTecla),
+      m.receber(Evento.ApiAceitou("c1")),
+    )
+    assertEquals(Estado.AGUARDANDO_ASSISTENTE, m.estado)
+  }
+
+  @Test fun corridaApiFalhouRecusaAssistenteEToca() {
+    for (falha in listOf(Evento.ApiFalhou, Evento.TempoEsgotou)) {
+      val m = emPedindo()
+      m.receber(Evento.ChegouLigacaoAssistente)
+      assertEquals(
+        listOf(Comando.RecusarAssistente, Comando.Tocar, Comando.MostrarCuidado),
+        m.receber(falha),
+      )
+      assertEquals(Estado.OCIOSA, m.estado)
+    }
+  }
+
+  @Test fun corridaQuemLigouDesligouTambemRecusaAssistente() {
+    val m = emPedindo()
+    m.receber(Evento.ChegouLigacaoAssistente)
+    assertEquals(
+      listOf(
+        Comando.PararToque,
+        Comando.DesligarTudo(0),
+        Comando.Registrar("desistiu", numero, null),
+        Comando.RecusarAssistente,
+      ),
+      m.receber(Evento.QuemLigouDesligou),
     )
     assertEquals(Estado.OCIOSA, m.estado)
+  }
+
+  @Test fun corridaNaoVazaParaProximaChamada() {
+    val m = emPedindo()
+    m.receber(Evento.ChegouLigacaoAssistente)
+    m.receber(Evento.ApiFalhou)
+    m.receber(Evento.ChegouDesconhecida(numero))
+    assertEquals(listOf<Comando>(Comando.AtenderPrimeira), m.receber(Evento.ApiAceitou("c2")))
   }
 
   @Test fun caminhoFelizLegitimo() {

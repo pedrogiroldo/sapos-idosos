@@ -55,6 +55,7 @@ class MaquinaAssistente(private val contaDeTeste: Boolean) {
   private var id: String? = null
   private var numero: String? = null
   private var frase: String? = null
+  private var assistenteJaChegou = false
 
   fun tempoLimiteMs(): Long? = when (estado) {
     Estado.PEDINDO -> 3_000L
@@ -73,10 +74,18 @@ class MaquinaAssistente(private val contaDeTeste: Boolean) {
           val comandos = mutableListOf<Comando>(Comando.PararToque, Comando.DesligarTudo(0))
           avisar(Resultado.DESISTIU)?.let { comandos += it }
           comandos += Comando.Registrar("desistiu", numero, null)
+          if (assistenteJaChegou) comandos += Comando.RecusarAssistente
           voltarOciosa()
           return comandos
         }
         Evento.ChegouOutraLigacao -> return listOf(Comando.RecusarOutra)
+        // Corrida: a ligação da assistente chegou antes de a API ser processada.
+        Evento.ChegouLigacaoAssistente -> if (estado == Estado.PEDINDO) {
+          assistenteJaChegou = true
+          return emptyList()
+        } else if (estado != Estado.AGUARDANDO_ASSISTENTE) {
+          return listOf(Comando.RecusarAssistente)
+        }
         else -> Unit
       }
     }
@@ -106,18 +115,24 @@ class MaquinaAssistente(private val contaDeTeste: Boolean) {
     is Evento.ApiAceitou -> {
       id = evento.id
       estado = Estado.AGUARDANDO_ASSISTENTE
-      listOf(Comando.AtenderPrimeira)
+      if (assistenteJaChegou) {
+        assistenteJaChegou = false
+        listOf(Comando.AtenderPrimeira, Comando.AtenderAssistente, juntarOuApertar())
+      } else {
+        listOf(Comando.AtenderPrimeira)
+      }
     }
     Evento.ApiFalhou, Evento.TempoEsgotou -> {
+      val recusar = if (assistenteJaChegou) listOf(Comando.RecusarAssistente) else emptyList()
       voltarOciosa()
-      listOf(Comando.Tocar, Comando.MostrarCuidado)
+      recusar + listOf(Comando.Tocar, Comando.MostrarCuidado)
     }
     else -> emptyList()
   }
 
   private fun aguardando(evento: Evento): List<Comando> = when (evento) {
     Evento.ChegouLigacaoAssistente ->
-      listOf(Comando.AtenderAssistente, if (contaDeTeste) Comando.ApertarTecla else Comando.Juntar)
+      listOf(Comando.AtenderAssistente, juntarOuApertar())
     Evento.AssistenteConectou -> if (contaDeTeste) listOf(Comando.Juntar) else emptyList()
     Evento.Mesclou -> {
       estado = Estado.CONVERSANDO
@@ -186,9 +201,12 @@ class MaquinaAssistente(private val contaDeTeste: Boolean) {
   }
 
   private fun comIdoso(evento: Evento): List<Comando> {
+    if (evento == Evento.ChegouLigacaoAssistente) return listOf(Comando.RecusarAssistente)
     if (evento == Evento.QuemLigouDesligou) voltarOciosa()
     return emptyList()
   }
+
+  private fun juntarOuApertar(): Comando = if (contaDeTeste) Comando.ApertarTecla else Comando.Juntar
 
   /** O resultado só existe para a API se ela já aceitou a chamada. */
   private fun avisar(resultado: Resultado): Comando? =
@@ -199,6 +217,7 @@ class MaquinaAssistente(private val contaDeTeste: Boolean) {
     id = null
     numero = null
     frase = null
+    assistenteJaChegou = false
   }
 
   private companion object {
