@@ -16,6 +16,9 @@ export const podeUsarTelaCheia = (): boolean => Nativo.podeUsarTelaCheia();
 export const cancelarAlerta = (): void => Nativo.cancelarAlerta();
 // Tira o nosso aviso de ligação perdida (e marca as perdidas como vistas, se o Android deixar).
 export const cancelarAvisoPerdidas = (): void => Nativo.cancelarAvisoPerdidas();
+// Perdida mais recente de um contato da lista e quantas são; null se não há (ou sem permissão).
+export const perdidaDeContato = (): { nome: string; numero: string; quantidade: number } | null =>
+  Nativo.perdidaDeContato();
 export const abrirApp = (pacote: string): boolean => Nativo.abrirApp(pacote);
 export const mostrarTelaChamada = (): void => Nativo.mostrarTelaChamada();
 export const gravarBase = (numeros: NumeroGolpe[], versao: number): void =>

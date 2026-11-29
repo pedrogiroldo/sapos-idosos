@@ -4,7 +4,7 @@ import { AppState, BackHandler, PermissionsAndroid, StyleSheet, useColorScheme }
 
 import Inicio from '../app/inicio';
 import { useEstadoCelular } from '../src/estadoCelular';
-import { reiniciarEstadoDaExecucao } from '../src/estadoPermissoes';
+import { consumirPrimeiraVisita, reiniciarEstadoDaExecucao } from '../src/estadoPermissoes';
 import { reiniciarLanterna } from '../src/lanterna';
 import * as nativo from '../modules/protecao-android';
 
@@ -35,6 +35,7 @@ jest.mock('../modules/protecao-android', () => ({
   lanternaDisponivel: jest.fn(),
   definirLanterna: jest.fn(),
   nivelSinal: jest.fn(),
+  perdidaDeContato: jest.fn(),
 }));
 jest.mock('../src/estadoCelular', () => ({
   BATERIA_FRACA: 15,
@@ -61,6 +62,7 @@ beforeEach(() => {
   reiniciarLanterna();
   mock(nativo.lanternaDisponivel).mockReturnValue(true);
   mock(useEstadoCelular).mockReturnValue({ bateria: 80, internet: 'wifi', sinal: 3 });
+  mock(nativo.perdidaDeContato).mockReturnValue(null);
   mockEmFoco = true;
   jest.useFakeTimers({ now: new Date(2026, 10, 19, 14, 30), advanceTimers: true });
   tudoConcedido(true);
@@ -68,14 +70,14 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 describe('tela inicial', () => {
-  it('mostra relógio, data, faixa do celular, Protegida, 6 blocos e Isso é golpe?', async () => {
+  it('mostra relógio, data, faixa do celular, 6 blocos e Isso é golpe?', async () => {
     await render(<Inicio />);
     expect(await screen.findByText('14:30')).toBeTruthy();
     expect(screen.getByText('Quinta-feira, 19 de novembro')).toBeTruthy();
     expect(screen.getByText('80%')).toBeTruthy();
     expect(screen.getByText('Internet')).toBeTruthy();
     expect(screen.getByText('Lanterna')).toBeTruthy();
-    expect(screen.getByText('Protegida')).toBeTruthy();
+    expect(screen.queryByText('Protegida')).toBeNull();
     for (const rotulo of ['Ligar', 'WhatsApp', 'Tirar foto', 'Gravar vídeo', 'Ver fotos', 'Alarmes']) {
       expect(screen.getByText(rotulo)).toBeTruthy();
     }
@@ -288,11 +290,12 @@ describe('tela inicial', () => {
   });
 
   it('relê as permissões ao voltar ao app e mostra o aviso, sem redirecionar', async () => {
-    let aoMudar: (estado: string) => void = () => undefined;
+    const ouvintes: ((estado: string) => void)[] = [];
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_, f) => {
-      aoMudar = f as typeof aoMudar;
+      ouvintes.push(f as (estado: string) => void);
       return { remove: jest.fn() };
     });
+    const aoMudar = (estado: string) => ouvintes.forEach((f) => f(estado));
     await render(<Inicio />);
     await screen.findByText('Isso é golpe?');
     tudoConcedido(false);
@@ -301,3 +304,67 @@ describe('tela inicial', () => {
     expect(mockRedirect).not.toHaveBeenCalled();
   });
 });
+
+describe('faixa de ligação perdida', () => {
+  const ana = { nome: 'Ana', numero: '+5511987654321', quantidade: 1 };
+
+  it('sem perdida e sem pendência não há faixa', async () => {
+    await render(<Inicio />);
+    await screen.findByText('Isso é golpe?');
+    expect(screen.queryByText('Protegida')).toBeNull();
+    expect(screen.queryByText('Ativar a proteção')).toBeNull();
+    expect(screen.queryByText('Ligar de volta')).toBeNull();
+  });
+
+  it('com perdida mostra o contato e Ligar de volta abre a confirmação', async () => {
+    mock(nativo.perdidaDeContato).mockReturnValue(ana);
+    await render(<Inicio />);
+    expect(await screen.findByText('Ana ligou')).toBeTruthy();
+    expect(screen.getByText('Você perdeu uma ligação')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Ligar de volta para Ana' }));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/ligar',
+      params: { numero: '+5511987654321' },
+    });
+  });
+
+  it('com várias diz quantas', async () => {
+    mock(nativo.perdidaDeContato).mockReturnValue({ ...ana, quantidade: 3 });
+    await render(<Inicio />);
+    expect(await screen.findByText('Você perdeu 3 ligações')).toBeTruthy();
+  });
+
+  it('pendência tem prioridade sobre a perdida', async () => {
+    consumirPrimeiraVisita(); // sem redirecionar para a configuração
+    tudoConcedido(false);
+    mock(nativo.perdidaDeContato).mockReturnValue(ana);
+    await render(<Inicio />);
+    expect(await screen.findByText('Ativar a proteção')).toBeTruthy();
+    expect(screen.queryByText('Ana ligou')).toBeNull();
+  });
+
+  it('se o nativo lança, não há faixa', async () => {
+    mock(nativo.perdidaDeContato).mockImplementation(() => {
+      throw new Error('sem módulo');
+    });
+    await render(<Inicio />);
+    await screen.findByText('Isso é golpe?');
+    expect(screen.queryByText('Ligar de volta')).toBeNull();
+  });
+
+  it('relê ao voltar ao primeiro plano', async () => {
+    const ouvintes: ((estado: string) => void)[] = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_, f) => {
+      ouvintes.push(f as (estado: string) => void);
+      return { remove: jest.fn() };
+    });
+    const aoMudar = (estado: string) => ouvintes.forEach((f) => f(estado));
+    await render(<Inicio />);
+    await screen.findByText('Isso é golpe?');
+    expect(screen.queryByText('Ana ligou')).toBeNull();
+    mock(nativo.perdidaDeContato).mockReturnValue(ana);
+    await act(async () => aoMudar('active'));
+    expect(await screen.findByText('Ana ligou')).toBeTruthy();
+  });
+});
+

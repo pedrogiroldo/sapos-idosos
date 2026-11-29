@@ -35,6 +35,12 @@ class ContatoRecord : Record {
   @Field var relacao: String? = null
 }
 
+class PerdidaDeContatoRecord : Record {
+  @Field var nome: String = ""
+  @Field var numero: String = ""
+  @Field var quantidade: Int = 0
+}
+
 class ProtecaoAndroidModule : Module() {
   private var pedidoPapel: Promise? = null
   private var pedidoTelefone: Promise? = null
@@ -139,6 +145,17 @@ class ProtecaoAndroidModule : Module() {
 
     // Tira o aviso de ligação perdida e marca as perdidas como vistas (se for o Telefone padrão).
     Function("cancelarAvisoPerdidas") { NotificacaoPerdidas.cancelar(context) }
+
+    // Perdida mais recente de um contato da lista (com a quantidade), para a tela inicial; null se não há.
+    Function("perdidaDeContato") {
+      NotificacaoPerdidas.perdidaDeContato(context)?.let { p ->
+        PerdidaDeContatoRecord().apply {
+          nome = p.nome
+          numero = p.numero
+          quantidade = p.quantidade
+        }
+      }
+    }
 
     // Abre outro app pelo pacote (tela inicial dele). Devolve false se não estiver instalado.
     Function("abrirApp") { pacote: String ->

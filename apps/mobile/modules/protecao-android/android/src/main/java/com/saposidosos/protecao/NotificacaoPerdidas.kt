@@ -64,6 +64,27 @@ fun avisoPerdidas(
   )
 }
 
+/** A perdida de contato que a tela inicial mostra: quem ligou por último e quantas foram. */
+data class PerdidaDeContato(val nome: String, val numero: String, val quantidade: Int)
+
+/**
+ * Perdidas (`MISSED_TYPE`, número visível) de números da lista de contatos e que não são golpe
+ * (puro, testável na JVM). Nome e número são do contato da mais recente; `null` sem nenhuma.
+ */
+fun perdidaDeContato(
+  linhas: List<LinhaPerdida>,
+  acharContato: (String) -> Contato?,
+  ehGolpe: (String) -> Boolean,
+): PerdidaDeContato? {
+  val deContatos = linhas.mapNotNull { l ->
+    if (l.tipo != CallLog.Calls.MISSED_TYPE) return@mapNotNull null
+    val numero = numeroVisivel(l)?.takeUnless(ehGolpe) ?: return@mapNotNull null
+    acharContato(numero)?.let { l.data to it }
+  }
+  val (_, recente) = deContatos.maxByOrNull { it.first } ?: return null
+  return PerdidaDeContato(recente.nome, recente.numero, deContatos.size)
+}
+
 /** Toque no aviso: a confirmação React para ligar de volta; sem número, só abre o app. */
 fun linkPerdidas(numero: String?): String =
   if (numero == null) "saposidosos://"
@@ -127,6 +148,26 @@ object NotificacaoPerdidas {
       Log.w(TAG, "Não foi possível atualizar o aviso de ligação perdida", e)
     }
   }
+
+  /** Perdida de contato para a tela inicial; `null` sem papel, sem permissão, sem perdidas ou em erro. */
+  fun perdidaDeContato(context: Context): PerdidaDeContato? =
+    try {
+      if (!ehTelefonePadrao(context) ||
+        context.checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED
+      ) {
+        null
+      } else {
+        val contatos = ContatosLocais.abrir(context)
+        perdidaDeContato(
+          lerPerdidasNovas(context),
+          acharContato = { contatos.acharPorNumero(it) },
+          ehGolpe = golpeNaBase(TriagemService.base(context).numeros().keys),
+        )
+      }
+    } catch (e: Exception) {
+      Log.w(TAG, "Não foi possível ler a perdida de contato", e)
+      null
+    }
 
   /**
    * Tira o nosso aviso e, sendo o Telefone padrão, pede ao Android para marcar as perdidas
