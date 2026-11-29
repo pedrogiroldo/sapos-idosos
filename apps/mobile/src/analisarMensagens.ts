@@ -14,7 +14,7 @@ export type Pedido = { novas: string[]; contexto: string[]; conversa: string };
 
 export type Acoes = {
   notificar(r: ResultadoVerificacao, conversa: string): void;
-  bloquear(r: ResultadoVerificacao): void;
+  bloquear(r: ResultadoVerificacao, contexto: string[]): void;
   agora(): number;
   fetch?: typeof fetch;
 };
@@ -39,7 +39,7 @@ export async function analisarMensagens(p: Pedido, acoes: Acoes): Promise<void> 
     const regras = verificarDeterministico(contexto.join('\n'));
     if (regras.veredito === 'golpe') {
       const resultado = comoResultado(regras);
-      acoes.bloquear(resultado);
+      acoes.bloquear(resultado, p.contexto);
       acoes.notificar(resultado, p.conversa);
       return;
     }

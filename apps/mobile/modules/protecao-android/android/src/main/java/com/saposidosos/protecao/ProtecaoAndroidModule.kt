@@ -161,8 +161,9 @@ class ProtecaoAndroidModule : Module() {
     }
 
     // Golpe das regras: pausa os apps. Sem chave do responsável não bloqueia (false).
-    Function("bloquear") { motivo: String, frase: String ->
+    Function("bloquear") { motivo: String, frase: String, contexto: List<String> ->
       if (!bloqueioDoAparelho(context).bloquear(motivo, frase)) return@Function false
+      LeitorWhatsappService.tratadas(context).marcar(contexto)
       val leitor = LeitorWhatsappService.instancia
       if (leitor != null) {
         leitor.aplicarPacotes(true)

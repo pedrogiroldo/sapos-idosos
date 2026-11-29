@@ -22,7 +22,7 @@ declare class ProtecaoAndroidModule extends NativeModule<{}> {
   leitorAtivo(): boolean;
   abrirConfiguracaoAcessibilidade(): void;
   mostrarAlertaMensagem(resultadoJson: string, conversa: string): void;
-  bloquear(motivo: string, frase: string): boolean;
+  bloquear(motivo: string, frase: string, contexto: string[]): boolean;
   estadoBloqueio(): EstadoBloqueio;
   liberar(codigo: string): ResultadoLiberar;
   temTotp(): boolean;
