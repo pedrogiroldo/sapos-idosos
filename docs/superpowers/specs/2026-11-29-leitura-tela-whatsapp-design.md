@@ -38,7 +38,8 @@ Isso substitui a ideia de ler as notificações, que o João descartou. A lista 
   - notifica.
 - Golpe dado **só pela IA notifica, mas não bloqueia**.
 - **Liberação pelo responsável com código TOTP de 6 dígitos (decisão do João):**
-  - o código muda a cada 30 s e é gerado no celular do responsável (Google Authenticator, ou depois a parte do responsável do app);
+  - o código muda a cada 30 s e é gerado no Google Authenticator do celular do responsável;
+  - a chave é digitada uma vez, sem QR code;
   - o celular do idoso confere o código sem internet;
   - anotar não adianta, e o idoso não tem o código para passar ao golpista.
 - **Durante o bloqueio**, a tela mostra os contatos de emergência: o responsável (`CONTATO_AJUDA`), Polícia 190, SAMU 192 e Bombeiros 193. A ligação comum nunca é bloqueada.
@@ -162,7 +163,7 @@ Isso substitui a ideia de ler as notificações, que o João descartou. A lista 
 - **Implementação:** `javax.crypto.Mac`, sem biblioteca. Teste com os vetores da RFC.
 - **Segredo:** 20 bytes aleatórios (`SecureRandom`), guardados em `SharedPreferences` cifradas com uma chave do Android Keystore.
 - **Funções:**
-  - `gerarSegredoTotp(): String` devolve o URI `otpauth://totp/App%20fam%C3%ADlia:Responsavel?secret=<base32>&issuer=App%20fam%C3%ADlia` e **só existe durante a configuração**;
+  - `gerarSegredoTotp(): String` devolve a chave em base32 (32 caracteres, sem padding), para digitar no Google Authenticator. Ela **só existe durante a configuração**;
   - `confirmarTotp(codigo): Boolean` fixa o segredo, mas só quando o primeiro código bate. Isso prova que o responsável cadastrou;
   - `liberar(codigo): Boolean` confere o código, conta as tentativas e desfaz o bloqueio;
   - `temTotp(): Boolean`.
@@ -172,10 +173,12 @@ Isso substitui a ideia de ler as notificações, que o João descartou. A lista 
 ### 3e. Configuração do responsável (primeira execução)
 
 - **Passo novo:** `responsavel`, opcional como os outros, logo depois de `leitorWhatsapp`.
-- **Frase:** "Peça para o responsável ler este código com o celular dele, no Google Authenticator. Só ele vai poder liberar o WhatsApp se aparecer um golpe."
-- **O que a tela faz:**
-  - mostra o QR code do `otpauth://` (com `react-native-qrcode-svg`, ou a biblioteca de QR que o builder escolher, compatível com o Expo 58) e o segredo em texto, para digitar;
-  - pede o primeiro código para confirmar.
+- **Frase:** "Peça para o responsável abrir o Google Authenticator no celular dele, tocar em **+** e depois em **Inserir chave de configuração**, e digitar a chave abaixo. Só ele vai poder liberar o WhatsApp se aparecer um golpe."
+- **Sem QR code (decisão do João).** A tela mostra:
+  - a chave em base32, com 32 caracteres em grupos de 4 (`JBSW Y3DP …`), em fonte grande e monoespaçada;
+  - o nome da conta a usar ("App família");
+  - o tipo "Baseada em tempo".
+- **Confirmação:** o responsável digita o primeiro código de 6 dígitos no celular do idoso. Depois de confirmada, a chave **não aparece mais**.
 - **Frase de consentimento do passo `leitorWhatsapp`:** acrescenta "Se aparecer um golpe, o app pausa o WhatsApp, o Facebook e o SMS até o responsável liberar."
 
 ### 4. O que sai
