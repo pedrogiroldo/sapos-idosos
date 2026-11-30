@@ -33,6 +33,8 @@ const paraEvento = (e: LinhaEvento): Evento =>
 const ehGolpe = (e: Evento) =>
   e.tipo === 'ligacao_avisada' ||
   e.tipo === 'ligacao_bloqueada' ||
+  e.tipo === 'mensagem_bloqueada' ||
+  e.tipo === 'mensagem_avisada' ||
   (e.tipo === 'mensagem_conferida' && e.dados.veredito === 'golpe');
 
 @Injectable()

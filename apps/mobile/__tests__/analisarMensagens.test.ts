@@ -24,8 +24,11 @@ const SEM_CERTEZA_IA: ResultadoVerificacao = {
 };
 
 let relogio = 0;
-function acoes(fetch?: jest.Mock): Acoes & { notificar: jest.Mock; bloquear: jest.Mock } {
-  return { notificar: jest.fn(), bloquear: jest.fn(), agora: () => relogio, fetch };
+function acoes(
+  fetch?: jest.Mock,
+  bloqueou = true,
+): Acoes & { notificar: jest.Mock; bloquear: jest.Mock; registrar: jest.Mock } {
+  return { notificar: jest.fn(), bloquear: jest.fn(() => bloqueou), registrar: jest.fn(), agora: () => relogio, fetch };
 }
 // `chaves`: identidade de cada mensagem do contexto (texto + horário da bolha), vinda do leitor.
 const chave = (t: string) => `21:00|${t}`;
@@ -135,4 +138,40 @@ test('falha de uma ação nativa: resolve sem lançar', async () => {
     throw new Error('módulo nativo indisponível');
   });
   await expect(analisarMensagens(novas(CASO_BASE), a)).resolves.toBeUndefined();
+});
+
+describe('evento para a família', () => {
+  test('golpe que pausou os apps: registra mensagem_bloqueada só com o tipo e a hora', async () => {
+    const a = acoes(jest.fn());
+    await analisarMensagens(novas(CASO_BASE), a);
+    expect(a.registrar).toHaveBeenCalledTimes(1);
+    const evento = a.registrar.mock.calls[0][0];
+    expect(evento).toEqual({
+      id: expect.any(String),
+      tipo: 'mensagem_bloqueada',
+      ocorridoEm: new Date(relogio).toISOString(),
+      dados: { tipoGolpe: expect.any(String) },
+    });
+    // Nada da conversa vai para a família.
+    expect(JSON.stringify(evento)).not.toContain(CONVERSA);
+    expect(JSON.stringify(evento)).not.toContain('Pix');
+  });
+
+  test('golpe sem bloqueio (sem código do responsável ou na carência): registra mensagem_avisada', async () => {
+    const a = acoes(jest.fn(), false);
+    await analisarMensagens(novas(CASO_BASE), a);
+    expect(a.registrar).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'mensagem_avisada' }));
+  });
+
+  test('golpe da IA sem tipo: vai como "outro"', async () => {
+    const a = acoes(jest.fn(() => respostaJson({ ...GOLPE_IA, tipo: undefined })));
+    await analisarMensagens(novas('Bom dia', 'É urgente, me liga no 11 98888-7777'), a);
+    expect(a.registrar).toHaveBeenCalledWith(expect.objectContaining({ dados: { tipoGolpe: 'outro' } }));
+  });
+
+  test('sem golpe: não registra nada', async () => {
+    const a = acoes(jest.fn(() => respostaJson(SEM_CERTEZA_IA)));
+    await analisarMensagens(novas('É urgente, me liga no 11 98888-7777'), a);
+    expect(a.registrar).not.toHaveBeenCalled();
+  });
 });

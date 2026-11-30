@@ -1,3 +1,4 @@
+import type { Evento } from '@sapos/contratos';
 import {
   comoResultado,
   extrairSinais,
@@ -16,7 +17,10 @@ export type Pedido = { novas: string[]; contexto: string[]; chaves: string[]; co
 
 export type Acoes = {
   notificar(r: ResultadoVerificacao, conversa: string): void;
-  bloquear(r: ResultadoVerificacao, chaves: string[], conversa: string): void;
+  /** true quando pausou os apps; false sem código do responsável ou na carência depois de liberar. */
+  bloquear(r: ResultadoVerificacao, chaves: string[], conversa: string): boolean;
+  /** Põe o evento na fila que vai para a família na próxima sincronização. */
+  registrar(evento: Evento): void;
   agora(): number;
   fetch?: typeof fetch;
 };
@@ -30,6 +34,19 @@ export const reiniciarLimiteIa = (): void => {
 
 const temSinal = (texto: string) => extrairSinais(texto).length > 0;
 
+// Golpe achado: pausa (se der), notifica e conta para a família só o tipo e a hora.
+function agirNoGolpe(resultado: ResultadoVerificacao, p: Pedido, acoes: Acoes) {
+  const bloqueou = acoes.bloquear(resultado, p.chaves, p.conversa);
+  acoes.notificar(resultado, p.conversa);
+  const agora = acoes.agora();
+  acoes.registrar({
+    id: `msg-${agora.toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
+    tipo: bloqueou ? 'mensagem_bloqueada' : 'mensagem_avisada',
+    ocorridoEm: new Date(agora).toISOString(),
+    dados: { tipoGolpe: resultado.tipo ?? 'outro' },
+  });
+}
+
 // Nunca rejeita: roda em segundo plano, e qualquer falha termina em silêncio.
 export async function analisarMensagens(p: Pedido, acoes: Acoes): Promise<void> {
   try {
@@ -40,9 +57,7 @@ export async function analisarMensagens(p: Pedido, acoes: Acoes): Promise<void> 
     // Regras no aparelho sobre o contexto inteiro: pega o golpe dividido em várias mensagens.
     const regras = verificarDeterministico(contexto.join('\n'));
     if (regras.veredito === 'golpe') {
-      const resultado = comoResultado(regras);
-      acoes.bloquear(resultado, p.chaves, p.conversa);
-      acoes.notificar(resultado, p.conversa);
+      agirNoGolpe(comoResultado(regras), p, acoes);
       return;
     }
 
@@ -52,10 +67,7 @@ export async function analisarMensagens(p: Pedido, acoes: Acoes): Promise<void> 
     // Para a IA vão só as mensagens do contexto que têm sinal (já mascaradas).
     const resultado = await verificar(contexto.filter(temSinal).join('\n'), { fetch: acoes.fetch });
     // Golpe da IA também bloqueia: ela entende gírias e jeitos de falar fora do dicionário.
-    if (resultado.veredito === 'golpe') {
-      acoes.bloquear(resultado, p.chaves, p.conversa);
-      acoes.notificar(resultado, p.conversa);
-    }
+    if (resultado.veredito === 'golpe') agirNoGolpe(resultado, p, acoes);
   } catch {
     // segue em silêncio
   }

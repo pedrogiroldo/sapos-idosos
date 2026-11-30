@@ -94,6 +94,10 @@ describe('esquemaEvento', () => {
     expect(esquemaEvento.safeParse(semId).success).toBe(false);
   });
 
+  it.each(['mensagem_bloqueada', 'mensagem_avisada'])('aceita %s só com o tipo de golpe', (tipo) => {
+    expect(esquemaEvento.safeParse({ ...avisada, tipo }).success).toBe(true);
+  });
+
   it('aceita a resposta ao alerta', () => {
     expect(
       esquemaEvento.safeParse({
@@ -117,6 +121,18 @@ describe('esquemaCorpoSincronizar', () => {
 
   it('aceita corpo sem eventos', () => {
     expect(esquemaCorpoSincronizar.safeParse(corpo).success).toBe(true);
+  });
+
+  it('guarda a leitura do WhatsApp e o código do responsável (passos da leitura de mensagens)', () => {
+    const lido = esquemaCorpoSincronizar.parse({
+      ...corpo,
+      estado: { ...corpo.estado, leitorWhatsapp: false, responsavel: true },
+    });
+    expect(lido.estado).toMatchObject({ leitorWhatsapp: false, responsavel: true });
+  });
+
+  it('aceita o estado antigo, sem os passos da leitura de mensagens', () => {
+    expect(esquemaCorpoSincronizar.parse(corpo).estado.leitorWhatsapp).toBeUndefined();
   });
 
   it('recusa regra desconhecida', () => {

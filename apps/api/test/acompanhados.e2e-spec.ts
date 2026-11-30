@@ -128,6 +128,27 @@ describe('rotas do responsável (e2e)', () => {
     expect(lista.body[0].golpesHoje).toBe(1);
   });
 
+  it('mensagem de golpe pausada ou avisada conta como golpe de hoje', async () => {
+    const agora = new Date().toISOString();
+    await sincronizar([
+      ev('w1', agora, 'mensagem_bloqueada', { tipoGolpe: 'falso_parente' }),
+      ev('w2', agora, 'mensagem_avisada', { tipoGolpe: 'pix_urgente' }),
+    ]);
+    const lista = await http().get('/acompanhados').set(auth(responsavel)).expect(200);
+    expect(lista.body[0].golpesHoje).toBe(2);
+  });
+
+  it('o estado guarda a leitura do WhatsApp e o código do responsável', async () => {
+    const completo = { ...estado, leitorWhatsapp: false, responsavel: true };
+    await http()
+      .post('/sincronizar')
+      .set(auth(idoso))
+      .send({ estado: completo, regraAtual: 'avisar', versaoBase: 4, versaoConfig: 0, eventos: [] })
+      .expect(200);
+    const detalhe = await http().get(`/acompanhados/${idoso.id}`).set(auth(responsavel)).expect(200);
+    expect(detalhe.body.estado).toEqual(completo);
+  });
+
   it('outro responsável recebe 404 em todas as rotas da pessoa', async () => {
     const estranho = await novoDispositivo(app, 'responsavel');
     const base = `/acompanhados/${idoso.id}`;

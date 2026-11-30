@@ -6,6 +6,7 @@ import {
   descreverEventos,
   estadoPainel,
   golpesHojeTexto,
+  itensProtecao,
   pendencias,
   tempoDesde,
 } from '../src/familia/textos';
@@ -37,6 +38,16 @@ describe('tempoDesde', () => {
 });
 
 describe('estadoPainel', () => {
+  it('leitura do WhatsApp desligada → aviso de golpe desligado', () => {
+    expect(estadoPainel(acompanhado({ estado: { ...tudoLigado, leitorWhatsapp: false, responsavel: true } }), agora)).toBe(
+      'aviso_desligado',
+    );
+  });
+  it('só sem o código do responsável → continua protegida (o app ainda avisa)', () => {
+    expect(estadoPainel(acompanhado({ estado: { ...tudoLigado, leitorWhatsapp: true, responsavel: false } }), agora)).toBe(
+      'protegida',
+    );
+  });
   it('nunca visto vem primeiro', () => {
     expect(estadoPainel(acompanhado({ vistoEm: null, estado: null }), agora)).toBe('nunca_visto');
   });
@@ -75,7 +86,39 @@ describe('golpesHojeTexto', () => {
   });
 });
 
+describe('itensProtecao', () => {
+  it('celular com a leitura de mensagens: os dois passos entram na ordem do celular da pessoa', () => {
+    const itens = itensProtecao({ ...tudoLigado, leitorWhatsapp: false, responsavel: true });
+    expect(itens.map((i) => i.texto)).toEqual([
+      'Tela inicial simples',
+      'Aviso de golpe nas ligações',
+      'Aviso na tela quando o telefone toca',
+      'Aviso de golpe no WhatsApp',
+      'Código para liberar o WhatsApp',
+      'Desligar golpista com um toque',
+    ]);
+    expect(pendencias({ ...tudoLigado, leitorWhatsapp: false, responsavel: true })).toEqual([
+      { chave: 'leitorWhatsapp', texto: 'Aviso de golpe no WhatsApp' },
+    ]);
+  });
+  it('celular sem a leitura de mensagens (versão antiga): só os quatro passos', () => {
+    expect(itensProtecao(tudoLigado)).toHaveLength(4);
+  });
+});
+
 describe('descreverEventos', () => {
+  it('mensagem de golpe com apps pausados e só avisada', () => {
+    const base = { ocorridoEm: '2026-11-30T12:00:00.000Z', dados: { tipoGolpe: 'falso_parente' as const } };
+    const itens = descreverEventos([
+      { ...base, id: 'm1', tipo: 'mensagem_bloqueada' },
+      { ...base, id: 'm2', tipo: 'mensagem_avisada' },
+    ]);
+    expect(itens.map((i) => [i.titulo, i.icone, i.tom])).toEqual([
+      ['Mensagem de golpe pausou o WhatsApp', 'mensagem', 'atencao'],
+      ['Mensagem de golpe avisada', 'mensagem', 'atencao'],
+    ]);
+    expect(itens[0].detalhe).toContain('WhatsApp, Facebook e SMS pausados até liberar');
+  });
   const avisada: Evento = {
     id: 'e1',
     tipo: 'ligacao_avisada',

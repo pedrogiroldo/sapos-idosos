@@ -26,6 +26,9 @@ export const esquemaEstadoProtecao = z.object({
   telaInicial: z.boolean(),
   triagem: z.boolean(),
   avisar: z.boolean(),
+  // Passos da leitura de mensagens do WhatsApp. Opcionais: versões antigas do app não mandam.
+  leitorWhatsapp: z.boolean().optional(),
+  responsavel: z.boolean().optional(),
   encerrar: z.boolean(),
 });
 export type EstadoProtecao = z.infer<typeof esquemaEstadoProtecao>;
@@ -62,6 +65,10 @@ const baseEvento = { id: z.string().min(1), ocorridoEm: z.iso.datetime() };
 export const esquemaEvento = z.discriminatedUnion('tipo', [
   z.object({ ...baseEvento, tipo: z.literal('ligacao_avisada'), dados: z.object({ tipoGolpe: esquemaTipoGolpe }) }),
   z.object({ ...baseEvento, tipo: z.literal('ligacao_bloqueada'), dados: z.object({ tipoGolpe: esquemaTipoGolpe }) }),
+  // Leitura do WhatsApp: só o tipo e a hora; nada da conversa sai do celular.
+  // Bloqueada: WhatsApp, Facebook e SMS pausados até o responsável liberar. Avisada: só a notificação.
+  z.object({ ...baseEvento, tipo: z.literal('mensagem_bloqueada'), dados: z.object({ tipoGolpe: esquemaTipoGolpe }) }),
+  z.object({ ...baseEvento, tipo: z.literal('mensagem_avisada'), dados: z.object({ tipoGolpe: esquemaTipoGolpe }) }),
   z.object({
     ...baseEvento,
     tipo: z.literal('alerta_respondido'),

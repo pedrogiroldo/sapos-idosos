@@ -24,7 +24,8 @@ export type EstadoPainel = 'nunca_visto' | 'sem_sinal' | 'aviso_desligado' | 'pr
 export function estadoPainel(a: Acompanhado, agora: Date): EstadoPainel {
   if (!a.vistoEm || !a.estado) return 'nunca_visto';
   if (agora.getTime() - Date.parse(a.vistoEm) > SEM_SINAL_APOS) return 'sem_sinal';
-  if (!a.estado.triagem || !a.estado.avisar) return 'aviso_desligado';
+  // A leitura do WhatsApp também é aviso de golpe. `false` só: versões antigas não mandam o campo.
+  if (!a.estado.triagem || !a.estado.avisar || a.estado.leitorWhatsapp === false) return 'aviso_desligado';
   return 'protegida';
 }
 
@@ -39,14 +40,29 @@ const TEXTO_PROTECAO: Record<keyof EstadoProtecao, string> = {
   telaInicial: 'Tela inicial simples',
   triagem: 'Aviso de golpe nas ligações',
   avisar: 'Aviso na tela quando o telefone toca',
+  leitorWhatsapp: 'Aviso de golpe no WhatsApp',
+  responsavel: 'Código para liberar o WhatsApp',
   encerrar: 'Desligar golpista com um toque',
 };
-const ORDEM_PROTECAO: (keyof EstadoProtecao)[] = ['telaInicial', 'triagem', 'avisar', 'encerrar'];
+// Mesma ordem dos passos no celular da pessoa (src/estadoPermissoes.ts).
+const ORDEM_PROTECAO: (keyof EstadoProtecao)[] = [
+  'telaInicial',
+  'triagem',
+  'avisar',
+  'leitorWhatsapp',
+  'responsavel',
+  'encerrar',
+];
 
 export const DICA_PENDENCIA = 'No celular da pessoa, a faixa “Falta ativar a proteção” leva direto ao pedido.';
 
 export function itensProtecao(estado: EstadoProtecao) {
-  return ORDEM_PROTECAO.map((chave) => ({ chave, texto: TEXTO_PROTECAO[chave], ligado: estado[chave] }));
+  // Passo que o celular não mandou (versão sem a leitura de mensagens) não aparece.
+  return ORDEM_PROTECAO.filter((chave) => estado[chave] !== undefined).map((chave) => ({
+    chave,
+    texto: TEXTO_PROTECAO[chave],
+    ligado: estado[chave] === true,
+  }));
 }
 
 export function pendencias(estado: EstadoProtecao): { chave: keyof EstadoProtecao; texto: string }[] {
@@ -94,6 +110,18 @@ export function descreverEventos(eventos: Evento[]): ItemEvento[] {
       }
       case 'ligacao_bloqueada':
         itens.push({ ...base, titulo: 'Ligação de golpe barrada', detalhe: `${tipo(e.dados.tipoGolpe)} · nem tocou`, tom: 'atencao', icone: 'ligacao' });
+        break;
+      case 'mensagem_bloqueada':
+        itens.push({
+          ...base,
+          titulo: 'Mensagem de golpe pausou o WhatsApp',
+          detalhe: `${tipo(e.dados.tipoGolpe)} · WhatsApp, Facebook e SMS pausados até liberar`,
+          tom: 'atencao',
+          icone: 'mensagem',
+        });
+        break;
+      case 'mensagem_avisada':
+        itens.push({ ...base, titulo: 'Mensagem de golpe avisada', detalhe: tipo(e.dados.tipoGolpe), tom: 'atencao', icone: 'mensagem' });
         break;
       case 'mensagem_conferida':
         if (e.dados.veredito === 'golpe') {
