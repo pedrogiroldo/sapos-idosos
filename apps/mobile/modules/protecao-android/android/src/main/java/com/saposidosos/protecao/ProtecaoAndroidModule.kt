@@ -160,7 +160,7 @@ class ProtecaoAndroidModule : Module() {
       AlertaMensagem.mostrar(context, resultadoJson, conversa)
     }
 
-    // Golpe das regras: pausa os apps. Sem chave do responsável não bloqueia (false).
+    // Golpe (das regras ou da IA): pausa os apps. Sem chave do responsável não bloqueia (false).
     Function("bloquear") { motivo: String, frase: String, contexto: List<String>, conversa: String ->
       if (!bloqueioDoAparelho(context).bloquear(motivo, frase, conversa)) return@Function false
       LeitorWhatsappService.tratadas(context).marcar(contexto)

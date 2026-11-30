@@ -2,7 +2,7 @@
 
 App família anti-golpe (Hack Brasil 2026, trilha Cibersegurança). Instalado pelo filho ou neto no celular do idoso, junta um launcher simplificado, o aviso de ligações de números denunciados e a **proteção do WhatsApp**.
 
-A proteção lê as mensagens que o idoso recebe enquanto o WhatsApp está aberto. Quando uma delas é golpe, o celular mostra **"Pare. É golpe."**, com os motivos e o que fazer. Se as regras tiverem certeza, o app também pausa o WhatsApp, o Facebook e o SMS até o responsável liberar. Também dá para encaminhar uma mensagem suspeita para o nosso número de WhatsApp, que responde **"Pare. É golpe."**, **"Parece seguro"** ou **"Não deu para ter certeza"**.
+A proteção lê as mensagens que o idoso recebe enquanto o WhatsApp está aberto. Quando uma delas é golpe, o celular mostra **"Pare. É golpe."**, com os motivos e o que fazer. O app também pausa o WhatsApp, o Facebook e o SMS até o responsável liberar. Também dá para encaminhar uma mensagem suspeita para o nosso número de WhatsApp, que responde **"Pare. É golpe."**, **"Parece seguro"** ou **"Não deu para ter certeza"**.
 
 ## Como o verificador decide
 
@@ -62,7 +62,7 @@ pnpm --filter api test && pnpm --filter api test:e2e   # e2e precisa do Postgres
 5. **Alerta:**
    - golpe gera a notificação "Pare. É golpe.", no máximo uma por conversa a cada 10 minutos; o toque abre as instruções e o botão "Ligar para o Pedro";
    - "sem certeza" e "parece seguro" não mostram nada.
-6. **Bloqueio (só quando as regras têm certeza):**
+6. **Bloqueio (golpe das regras ou da IA, que entende gírias e jeitos de falar fora do dicionário):**
    - o WhatsApp fecha e a tela inicial mostra o quadro "WhatsApp, Facebook e SMS estão pausados.", com "Ligar para o Pedro" e 190, 192 e 193;
    - abrir o WhatsApp, o Facebook, o Messenger ou o SMS volta para a tela inicial;
    - telefone, câmera e fotos continuam livres;

@@ -85,15 +85,26 @@ test('dúvida: o corpo do fetch só tem as mensagens com sinal, mascaradas', asy
   expect(texto).not.toContain('98888');
 });
 
-test('golpe da IA: notifica e não bloqueia', async () => {
+// A IA entende gírias e jeitos de falar que o dicionário não cobre: golpe dela também bloqueia
+// (pedido do João, 29/11). Ela só é chamada quando a mensagem já passou pelo portão de sinais.
+test('golpe da IA: bloqueia e notifica', async () => {
   const a = acoes(jest.fn(() => respostaJson(GOLPE_IA)));
   await analisarMensagens(novas('É urgente, responde logo'), a);
+  expect(a.bloquear).toHaveBeenCalledWith(GOLPE_IA, ['É urgente, responde logo'], CONVERSA);
   expect(a.notificar).toHaveBeenCalledWith(GOLPE_IA, CONVERSA);
-  expect(a.bloquear).not.toHaveBeenCalled();
 });
 
 test('sem certeza da IA: não notifica', async () => {
   const a = acoes(jest.fn(() => respostaJson(SEM_CERTEZA_IA)));
+  await analisarMensagens(novas('É urgente, responde logo'), a);
+  expect(a.notificar).not.toHaveBeenCalled();
+  expect(a.bloquear).not.toHaveBeenCalled();
+});
+
+test('parece seguro da IA: não notifica nem bloqueia', async () => {
+  const a = acoes(
+    jest.fn(() => respostaJson({ veredito: 'parece_seguro', frase: 'Parece comum.', motivos: [], origem: 'ia' })),
+  );
   await analisarMensagens(novas('É urgente, responde logo'), a);
   expect(a.notificar).not.toHaveBeenCalled();
   expect(a.bloquear).not.toHaveBeenCalled();

@@ -36,7 +36,7 @@ Isso substitui a ideia de ler as notificações, que o João descartou. A lista 
   - abre a tela de bloqueio;
   - **bloqueia o WhatsApp, o Facebook e o SMS** até o responsável liberar;
   - notifica.
-- Golpe dado **só pela IA notifica, mas não bloqueia**.
+- ~~Golpe dado só pela IA notifica, mas não bloqueia.~~ **Mudou (pedido do João, 29/11, noite):** golpe da IA também bloqueia, porque ela entende gírias e jeitos de falar fora do dicionário. A IA só é chamada quando a mensagem já passou pelo portão de sinais.
 - **Liberação pelo responsável com código TOTP de 6 dígitos (decisão do João):**
   - o código muda a cada 30 s e é gerado no Google Authenticator do celular do responsável;
   - a chave é digitada uma vez, sem QR code;
@@ -166,7 +166,7 @@ Isso substitui a ideia de ler as notificações, que o João descartou. A lista 
 ### 3c-bis. Carência depois de liberar (pedido do João)
 
 - **O que grava:** `bloquear` grava o hash da conversa que causou o bloqueio. `liberar` grava essa conversa e a hora.
-- **Os 5 minutos seguintes (`CARENCIA_MS`):** um golpe das regras **na mesma conversa** não bloqueia. Em outra conversa, bloqueia normalmente.
+- **Os 5 minutos seguintes (`CARENCIA_MS`):** um golpe (das regras ou da IA) **na mesma conversa** não bloqueia. Em outra conversa, bloqueia normalmente.
 - **A notificação continua valendo**, com a regra dela de 1 por conversa a cada 10 min.
 
 ### 3d. TOTP (Kotlin, `Totp.kt`)
@@ -253,7 +253,7 @@ Isso substitui a ideia de ler as notificações, que o João descartou. A lista 
   - o estado continua depois de "reiniciar";
   - sem TOTP, `bloquear` não bloqueia.
 - **JavaScript:**
-  - golpe das regras chama `bloquear` e `mostrarAlertaMensagem`;
+  - golpe das regras ou da IA chama `bloquear` e `mostrarAlertaMensagem`;
   - golpe da IA só chama `mostrarAlertaMensagem`;
   - a tela de bloqueio tem os 4 contatos com `tel:`;
   - o código certo volta para `/inicio`;

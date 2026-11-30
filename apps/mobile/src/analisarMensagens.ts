@@ -49,7 +49,11 @@ export async function analisarMensagens(p: Pedido, acoes: Acoes): Promise<void> 
     ultimaIa = agora;
     // Para a IA vão só as mensagens do contexto que têm sinal (já mascaradas).
     const resultado = await verificar(contexto.filter(temSinal).join('\n'), { fetch: acoes.fetch });
-    if (resultado.veredito === 'golpe') acoes.notificar(resultado, p.conversa);
+    // Golpe da IA também bloqueia: ela entende gírias e jeitos de falar fora do dicionário.
+    if (resultado.veredito === 'golpe') {
+      acoes.bloquear(resultado, p.contexto, p.conversa);
+      acoes.notificar(resultado, p.conversa);
+    }
   } catch {
     // segue em silêncio
   }
