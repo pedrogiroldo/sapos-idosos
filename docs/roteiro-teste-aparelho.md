@@ -152,9 +152,9 @@ Regra "avisar". Faça duas ligações.
 
 ### Preparação do bloqueio de telas (uma vez, depois da proteção)
 
-1. Ao terminar os 4 passos da proteção, a primeira execução mostra "Prender o celular no app".
-   Toque em "Prender o celular": abre a tela de Acessibilidade do Android.
-   Ligue "App família" (o serviço "Mantém o celular nas telas do Sapo Idosos") e volte.
+1. Ao terminar os 5 passos da proteção, a primeira execução mostra "Prender o celular no app".
+   Toque em "Prender o celular": abre a tela de Acessibilidade do Android (no Samsung, com "Aplicativos instalados" destacado).
+   Toque em "Aplicativos instalados" > "App família", ligue a chave e volte.
 2. No Android 13+, o Android pode não deixar ligar ("configuração restrita"), porque o app foi instalado por APK.
    Nesse caso, ao voltar o app mostra a ajuda e o botão "Abrir informações". Na tela de informações do app,
    toque em ⋮ (três pontinhos) > "Permitir configurações restritas", confirme e repita o passo 1.

@@ -206,7 +206,13 @@ class ProtecaoAndroidModule : Module() {
 
     Function("definirBloqueio") { ativo: Boolean -> EstadoLauncher.abrir(context).ativo = ativo }
 
-    Function("abrirAcessibilidade") { abrirTela(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+    Function("abrirAcessibilidade") {
+      val vigia = android.content.ComponentName(context, VigiaService::class.java).flattenToString()
+      abrirTela(
+        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+          .putExtra(EXTRA_DESTAQUE, chaveDestaqueAcessibilidade(Build.MANUFACTURER, vigia)),
+      )
+    }
 
     Function("abrirInfoDoApp") {
       abrirTela(

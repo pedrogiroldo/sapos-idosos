@@ -90,7 +90,7 @@ export default function PrimeiraExecucao() {
       <Tela
         topo={<Text style={[texto.label, styles.contadorTexto]}>Último passo</Text>}
         titulo="Prender o celular no app"
-        frase={'Assim o celular fica só nas telas do Sapo e ninguém se perde. Toque no botão e escolha "App família".'}
+        frase="Assim o celular fica só nas telas do Sapo e ninguém se perde. Toque no botão. Na tela que abrir, toque em Aplicativos instalados, depois em App família, e ligue."
         ajuda={tentouPrender ? AJUDA_RESTRITA : null}
       >
         <Botao

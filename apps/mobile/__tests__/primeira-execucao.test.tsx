@@ -305,6 +305,11 @@ describe('primeira execução', () => {
       await render(<PrimeiraExecucao />);
       expect(await screen.findByText('Prender o celular no app')).toBeTruthy();
       expect(screen.getByText('Último passo')).toBeTruthy();
+      expect(
+        screen.getByText(
+          'Assim o celular fica só nas telas do Sapo e ninguém se perde. Toque no botão. Na tela que abrir, toque em Aplicativos instalados, depois em App família, e ligue.',
+        ),
+      ).toBeTruthy();
       await fireEvent.press(screen.getByText('Prender o celular'));
       expect(nativo.abrirAcessibilidade).toHaveBeenCalled();
       expect(mockRedirect).not.toHaveBeenCalled();
