@@ -31,7 +31,10 @@ export type SinalId =
   | 'encurtador'
   | 'dominio_golpe'
   | 'dominio_parecido'
-  | 'instrucao_ia';
+  | 'instrucao_ia'
+  | 'entrega_taxa'
+  | 'emprego_falso'
+  | 'pedido_intimo';
 
 export type Sinal = { id: SinalId; motivo: string };
 

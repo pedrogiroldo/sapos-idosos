@@ -56,7 +56,7 @@ pnpm --filter api test && pnpm --filter api test:e2e   # e2e precisa do Postgres
 ## Proteção do WhatsApp (no celular do idoso)
 
 1. **Ler a tela:** um serviço de acessibilidade (`LeitorWhatsappService`) escuta só o `com.whatsapp`, e só enquanto ele está na tela. Ele pega as mensagens **recebidas** da conversa aberta; as enviadas pelo idoso e o que ele está digitando ficam de fora. Cada mensagem é analisada uma vez só.
-2. **O dicionário é o portão:** mensagem sem nenhum sinal (dinheiro, Pix, link, código, "troquei de número", banco ou INSS…) não sai do celular e não gera nada.
+2. **O dicionário é o portão:** mensagem sem nenhum sinal (dinheiro, Pix, link, código, "troquei de número", banco ou INSS…) não sai do celular e não gera nada. O dicionário (`packages/regras/src/sinais.ts`) foi ampliado com uma coletânea dos golpes mais comuns no Brasil (Febraban, Aliança Nacional de Combate a Fraudes Bancárias Digitais/MJ, Serasa): falsa central e compra suspeita, valores a receber, CPF irregular, Receita, Detran e FGTS, falsa taxa de encomenda, falso emprego e renda extra, pedido de foto íntima, Pix "por engano", ameaças e prazos, prêmios. Cada termo tem teste dos dois lados, o golpe e a frase de família parecida (`coletanea.test.ts`).
 3. **Regras no celular, sobre as últimas 5 mensagens recebidas:** pegam o golpe dividido em várias mensagens ("troquei de número" e depois "faz um Pix"). Combinação forte é golpe na hora, sem internet.
 4. **IA só na dúvida:** vão para a API apenas as mensagens que têm sinal, mascaradas. No máximo uma chamada a cada 10 s.
 5. **Alerta:**

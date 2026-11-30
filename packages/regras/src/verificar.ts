@@ -27,6 +27,21 @@ const COMBINACOES: Combinacao[] = [
   { tipo: 'pix_urgente', motivo: 'Link escondido pedindo Pix', exige: ['encurtador', 'pedido_dinheiro'] },
   { tipo: 'falso_inss', motivo: 'Diz ser do INSS e manda link', exige: ['autoridade_inss', ['link', 'dominio_parecido']] },
   { tipo: 'falso_banco', motivo: 'Diz ser do banco e manda link', exige: ['autoridade_banco', ['link', 'dominio_parecido']] },
+  // Coletânea 29/11 (Febraban, MJ, Serasa): golpes comuns que antes só a IA pegava.
+  {
+    tipo: 'outro',
+    motivo: 'Cobra taxa para liberar encomenda',
+    exige: ['entrega_taxa', ['link', 'pedido_dinheiro', 'dominio_parecido', 'encurtador']],
+  },
+  {
+    tipo: 'outro',
+    motivo: 'Promete dinheiro fácil',
+    exige: ['emprego_falso', ['link', 'pedido_dinheiro', 'pedido_envio', 'encurtador']],
+  },
+  { tipo: 'outro', motivo: 'Pede foto íntima', exige: ['pedido_intimo'] },
+  { tipo: 'pix_urgente', motivo: 'Ameaça e pede dinheiro', exige: ['ameaca', 'pedido_dinheiro'] },
+  { tipo: 'link_falso', motivo: 'Promete prêmio e manda link', exige: ['premio', ['link', 'dominio_parecido', 'encurtador']] },
+  { tipo: 'falso_banco', motivo: 'Diz ser do banco e pede código', exige: ['autoridade_banco', 'codigo'] },
 ];
 
 const MAX_MOTIVOS = 3;
