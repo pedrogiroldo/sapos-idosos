@@ -21,10 +21,14 @@ export function derivar(codigo: string, salBase64?: string): { sal: string; hash
   return { sal: sal.toString('base64'), hash: hash.toString('base64') };
 }
 
-/** Devolve o código gravado; se o idoso ainda não tem um, cria e grava. */
+/**
+ * Devolve o código gravado; se o idoso ainda não tem um completo (código, sal e hash), cria e grava.
+ * Tenta de novo uma vez se outra chamada gravou ao mesmo tempo; se ainda assim não houver código, falha.
+ */
 export async function garantirCodigo(
   db: Banco,
   idosoId: string,
+  tentativa = 1,
 ): Promise<{ codigo: string; sal: string; hash: string }> {
   const atual = await db.dispositivo.findUniqueOrThrow({ where: { id: idosoId } });
   if (atual.codigoDestravar && atual.salDestravar && atual.hashDestravar) {
@@ -32,13 +36,15 @@ export async function garantirCodigo(
   }
   const codigo = sortearCodigo();
   const { sal, hash } = derivar(codigo);
-  // Só grava se ninguém gravou antes: duas chamadas ao mesmo tempo ficam com o mesmo código.
+  // Só grava se ninguém gravou um código completo antes: duas chamadas ao mesmo tempo ficam com o mesmo
+  // código. Um registro pela metade (código sem sal ou hash) também é regravado.
   const gravado = await db.dispositivo.updateMany({
-    where: { id: idosoId, codigoDestravar: null },
+    where: { id: idosoId, OR: [{ codigoDestravar: null }, { salDestravar: null }, { hashDestravar: null }] },
     data: { codigoDestravar: codigo, salDestravar: sal, hashDestravar: hash },
   });
   if (gravado.count === 1) return { codigo, sal, hash };
-  return garantirCodigo(db, idosoId);
+  if (tentativa >= 2) throw new Error(`não foi possível gravar o código de destravar de ${idosoId}`);
+  return garantirCodigo(db, idosoId, tentativa + 1);
 }
 
 /** Código, sal e hash novos; o antigo deixa de valer na próxima sincronização do celular. */
