@@ -64,6 +64,12 @@ describe('Meu celular', () => {
     expect(screen.getByText(frase)).toBeTruthy();
   });
 
+  it('cartão de internet abre o Wi-Fi', async () => {
+    await montar({ internet: 'nenhuma' });
+    await fireEvent.press(screen.getByText('Sem internet'));
+    expect(router.push).toHaveBeenCalledWith('/wifi');
+  });
+
   it('lanterna acende ao tocar', async () => {
     await montar();
     fireEvent.press(screen.getByText('Acender lanterna'));

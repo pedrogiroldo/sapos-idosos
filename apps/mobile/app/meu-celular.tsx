@@ -1,4 +1,5 @@
 import { Flashlight, Signal, SignalLow, SignalZero, Wifi, WifiOff } from 'lucide-react-native';
+import { router } from 'expo-router';
 import { useContext, type ComponentType } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -15,9 +16,25 @@ type Icone = ComponentType<{ size?: number; color?: string; strokeWidth?: number
 
 const NAO_VIU = 'Não deu para ver agora';
 
-function Cartao({ Icone, titulo, frase }: { Icone: Icone; titulo: string; frase: string }) {
+function Cartao({
+  Icone,
+  titulo,
+  frase,
+  onPress,
+}: {
+  Icone: Icone;
+  titulo: string;
+  frase: string;
+  onPress?: () => void;
+}) {
+  const Caixa = onPress ? Pressable : View;
   return (
-    <View testID="cartao" style={styles.cartao}>
+    <Caixa
+      testID="cartao"
+      accessibilityRole={onPress ? 'button' : undefined}
+      onPress={onPress}
+      style={styles.cartao}
+    >
       <Icone size={52} color={cor.ink} strokeWidth={2.2} />
       <View style={styles.cartaoTexto}>
         <Text
@@ -39,7 +56,7 @@ function Cartao({ Icone, titulo, frase }: { Icone: Icone; titulo: string; frase:
           {frase}
         </Text>
       </View>
-    </View>
+    </Caixa>
   );
 }
 
@@ -92,7 +109,7 @@ export default function MeuCelular() {
           {...cartaoBateria}
         />
         <Cartao {...cartaoSinal} />
-        <Cartao {...cartaoInternet} />
+        <Cartao {...cartaoInternet} onPress={() => router.push('/wifi')} />
       </View>
 
       {lanterna.disponivel ? (

@@ -214,6 +214,19 @@ describe('tela inicial', () => {
     expect(await screen.findByText('Sem internet')).toBeTruthy();
   });
 
+  it('sem internet abre o Wi-Fi', async () => {
+    mock(useEstadoCelular).mockReturnValue({ bateria: 80, carregando: false, internet: 'nenhuma', sinal: 3 });
+    await render(<Inicio />);
+    await fireEvent.press(await screen.findByText('Sem internet'));
+    expect(router.push).toHaveBeenCalledWith('/wifi');
+  });
+
+  it('com internet abre Meu celular', async () => {
+    await render(<Inicio />);
+    await fireEvent.press(await screen.findByText('Internet'));
+    expect(router.push).toHaveBeenCalledWith('/meu-celular');
+  });
+
   it('lanterna acende e mostra Acesa', async () => {
     mock(nativo.definirLanterna).mockReturnValue(true);
     await render(<Inicio />);

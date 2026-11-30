@@ -169,7 +169,7 @@ export default function Inicio() {
             Icone={semInternet ? WifiOff : Wifi}
             rotulo={semInternet ? 'Sem internet' : 'Internet'}
             alerta={semInternet}
-            onPress={abrirMeuCelular}
+            onPress={semInternet ? () => router.push('/wifi') : abrirMeuCelular}
           />
           {lanterna.disponivel ? (
             <Parte
