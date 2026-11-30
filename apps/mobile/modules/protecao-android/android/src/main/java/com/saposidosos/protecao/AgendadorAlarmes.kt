@@ -12,6 +12,7 @@ import java.time.ZoneId
 /** Agenda cada alarme ligado com `setAlarmClock`, o tipo que o Android trata como despertador. */
 object AgendadorAlarmes {
   const val EXTRA_ID = "id"
+  const val EXTRA_ADIADO = "adiado"
   private const val ARQUIVO = "launcher_alarmes_agendados"
   private const val CHAVE = "ids"
 
@@ -47,8 +48,12 @@ object AgendadorAlarmes {
       .setAlarmClock(AlarmManager.AlarmClockInfo(ms, abrirAlarmes(context)), disparo(context, id, adiado = true))
   }
 
+  fun cancelarAdiado(context: Context, id: String) {
+    context.getSystemService(AlarmManager::class.java).cancel(disparo(context, id, adiado = true))
+  }
+
   private fun disparo(context: Context, id: String, adiado: Boolean): PendingIntent {
-    val intent = Intent(context, AlarmeReceiver::class.java).putExtra(EXTRA_ID, id)
+    val intent = Intent(context, AlarmeReceiver::class.java).putExtra(EXTRA_ID, id).putExtra(EXTRA_ADIADO, adiado)
     val codigo = if (adiado) id.hashCode() xor 0x5A5A else id.hashCode()
     return PendingIntent.getBroadcast(
       context,

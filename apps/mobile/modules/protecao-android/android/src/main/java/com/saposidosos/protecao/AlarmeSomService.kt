@@ -1,6 +1,5 @@
 package com.saposidosos.protecao
 
-import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -51,24 +50,43 @@ class AlarmeSomService : Service() {
     idAtual = id
     instancia = this
     criarCanal(this)
-    iniciarPrimeiroPlano(notificacao(id, telaCheia = false))
     handler.removeCallbacks(tempoEsgotado)
-    handler.postDelayed(tempoEsgotado, DecisaoAlarme.TOCAR_NO_MAXIMO_MINUTOS * 60_000L)
-    tentarTocar()
+    if (podeTocar()) {
+      // A tela cheia só abre quando a notificação é publicada pela primeira vez, então ela já nasce assim.
+      iniciarPrimeiroPlano(ID_TOCANDO, notificacao(id, telaCheia = true))
+      comecarATocar(id)
+    } else {
+      iniciarPrimeiroPlano(ID_ESPERANDO, notificacao(id, telaCheia = false))
+      handler.postDelayed(tentar, 5_000)
+    }
     return START_NOT_STICKY
   }
 
+  private fun podeTocar() = DecisaoAlarme.podeTocarAgora(getSystemService(AudioManager::class.java).mode)
+
+  /** Depois de uma ligação: troca a notificação de espera por uma nova, com tela cheia. */
   private fun tentarTocar() {
     val id = idAtual ?: return
-    val modo = getSystemService(AudioManager::class.java).mode
-    if (!DecisaoAlarme.podeTocarAgora(modo)) {
+    if (!podeTocar()) {
       handler.postDelayed(tentar, 5_000)
       return
     }
+    iniciarPrimeiroPlano(ID_TOCANDO, notificacao(id, telaCheia = true))
+    NotificationManagerCompat.from(this).cancel(ID_ESPERANDO)
+    comecarATocar(id)
+  }
+
+  private fun comecarATocar(id: String) {
     tocar()
-    NotificationManagerCompat.from(this).let {
-      @SuppressLint("MissingPermission") // sem permissão de avisos o som toca do mesmo jeito
-      if (it.areNotificationsEnabled()) it.notify(ID_NOTIFICACAO, notificacao(id, telaCheia = true))
+    // Os 10 minutos contam a partir do som, não da hora marcada (uma ligação longa não "gasta" o alarme).
+    handler.postDelayed(tempoEsgotado, DecisaoAlarme.TOCAR_NO_MAXIMO_MINUTOS * 60_000L)
+    // Com o app na frente, a SystemUI só mostraria o aviso no topo: abre a tela "Hora do alarme" direto.
+    if (AppVisivel.visivel) {
+      try {
+        startActivity(intentTela(id))
+      } catch (e: Exception) {
+        Log.w(TAG, "Não foi possível abrir a tela do alarme direto", e)
+      }
     }
   }
 
@@ -104,7 +122,10 @@ class AlarmeSomService : Service() {
     AgendadorAlarmes.reagendarTodos(this)
     idAtual = null
     instancia = null
-    NotificationManagerCompat.from(this).cancel(ID_NOTIFICACAO)
+    NotificationManagerCompat.from(this).run {
+      cancel(ID_ESPERANDO)
+      cancel(ID_TOCANDO)
+    }
     stopForeground(STOP_FOREGROUND_REMOVE)
     stopSelf()
   }
@@ -119,21 +140,24 @@ class AlarmeSomService : Service() {
   @Suppress("DEPRECATION")
   private fun vibrador(): Vibrator? = getSystemService(Vibrator::class.java)
 
-  private fun iniciarPrimeiroPlano(n: Notification) {
+  private fun iniciarPrimeiroPlano(idNotificacao: Int, n: Notification) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-      startForeground(ID_NOTIFICACAO, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+      startForeground(idNotificacao, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
     } else {
-      startForeground(ID_NOTIFICACAO, n)
+      startForeground(idNotificacao, n)
     }
   }
+
+  private fun intentTela(id: String): Intent =
+    Intent(Intent.ACTION_VIEW, Uri.parse("saposidosos://alarme-tocando?id=${Uri.encode(id)}"))
+      .setPackage(packageName)
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
   private fun notificacao(id: String, telaCheia: Boolean): Notification {
     val abrir = PendingIntent.getActivity(
       this,
       1,
-      Intent(Intent.ACTION_VIEW, Uri.parse("saposidosos://alarme-tocando?id=${Uri.encode(id)}"))
-        .setPackage(packageName)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+      intentTela(id),
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
     val b = NotificationCompat.Builder(this, CANAL)
@@ -144,7 +168,6 @@ class AlarmeSomService : Service() {
       .setPriority(NotificationCompat.PRIORITY_MAX)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
       .setOngoing(true)
-      .setSilent(true)
       .setContentIntent(abrir)
     if (telaCheia) b.setFullScreenIntent(abrir, true)
     return b.build()
@@ -153,7 +176,8 @@ class AlarmeSomService : Service() {
   companion object {
     const val CANAL = "alarme"
     private const val TAG = "AlarmeSom"
-    private const val ID_NOTIFICACAO = 4002
+    private const val ID_ESPERANDO = 4002
+    private const val ID_TOCANDO = 4003
     private const val ACAO_PARAR = "com.saposidosos.protecao.PARAR_ALARME"
 
     @Volatile var instancia: AlarmeSomService? = null
@@ -170,7 +194,9 @@ class AlarmeSomService : Service() {
     fun criarCanal(context: Context) {
       val canal = NotificationChannel(CANAL, "Alarmes", NotificationManager.IMPORTANCE_HIGH)
       canal.description = "Toca na hora dos alarmes."
+      // O som e a vibração vêm do serviço. Sem setSilent na notificação: ele impede a tela cheia.
       canal.setSound(null, null)
+      canal.enableVibration(false)
       context.getSystemService(NotificationManager::class.java).createNotificationChannel(canal)
     }
   }

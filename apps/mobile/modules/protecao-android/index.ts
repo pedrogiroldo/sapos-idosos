@@ -32,6 +32,7 @@ export const gravarAlarmes = (lista: Alarme[]): boolean => Nativo.gravarAlarmes(
 export const podeAgendarAlarmes = (): boolean => Nativo.podeAgendarAlarmes();
 export const pararAlarme = (): void => Nativo.pararAlarme();
 export const adiarAlarme = (): void => Nativo.adiarAlarme();
+export const mostrarSobreBloqueio = (mostrar: boolean): Promise<void> => Nativo.mostrarSobreBloqueio(mostrar);
 export const procurarRedes = (): Promise<RedeWifi[]> => Nativo.procurarRedes();
 export const salvarRede = (nome: string, senha: string | null): Promise<ResultadoSalvar> =>
   Nativo.salvarRede(nome, senha);

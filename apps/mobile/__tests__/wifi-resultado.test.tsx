@@ -59,6 +59,13 @@ describe('4d · resultado', () => {
     expect(screen.queryByText('Pronto!')).toBeNull();
   });
 
+  it('Android que esconde o nome da rede: Wi-Fi ligado logo depois de salvar conta como pronto', async () => {
+    await render(<WifiResultado />);
+    mock(nativo.redeAtual).mockReturnValue(null);
+    await act(async () => aoMudarRede({ isConnected: true, type: 'wifi' }));
+    expect(screen.getByText('Pronto!')).toBeTruthy();
+  });
+
   it('falhou mostra as duas saídas', async () => {
     mock(nativo.salvarRede).mockResolvedValue('falhou');
     await render(<WifiResultado />);

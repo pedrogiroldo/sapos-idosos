@@ -29,6 +29,7 @@ declare class ProtecaoAndroidModule extends NativeModule<{}> {
   podeAgendarAlarmes(): boolean;
   pararAlarme(): void;
   adiarAlarme(): void;
+  mostrarSobreBloqueio(mostrar: boolean): Promise<void>;
   procurarRedes(): Promise<RedeWifi[]>;
   salvarRede(nome: string, senha: string | null): Promise<ResultadoSalvar>;
   redeAtual(): string | null;

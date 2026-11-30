@@ -184,6 +184,7 @@ Com o bloqueio ligado, a partir da tela inicial:
 - Ligue do celular de teste para o aparelho, com a tela ligada e depois com a tela bloqueada.
   Esperado: a tela de chamada do fabricante aparece e "Atender" funciona. Nada fecha a chamada.
 - Ligue de um número da base de golpes: o alerta "Cuidado!" continua aparecendo como em (a).
+- Se houver um celular Xiaomi ou de outra marca, repita: a tela de chamada não pode ser fechada.
 
 ### (l) Voltar ao celular normal
 
@@ -215,7 +216,11 @@ Com o bloqueio ligado, a partir da tela inicial:
   Esperado: volta à lista com "Pronto! O alarme das … vai tocar hoje." e o ícone de alarme aparece na barra do Android.
 - Espere tocar com o app aberto. Esperado: som de alarme, vibração e a tela "Hora do alarme"; "Desligar" para tudo.
   O alarme "Só uma vez" fica "Desligado" na lista.
-- Repita com o app fechado há algumas horas e com a tela desligada. Esperado: a tela acende e mostra "Hora do alarme".
+- Repita com o app fechado há algumas horas e com a tela desligada. Esperado: a tela acende e mostra "Hora do alarme"
+  por cima da tela de bloqueio do Android, sem precisar desbloquear.
+- Com o bloqueio de telas ligado e o celular desbloqueado em outra tela do app: a tela "Hora do alarme" abre sozinha.
+- Durante o adiamento de 10 minutos, apague o alarme. Esperado: não toca de novo.
+- Faça uma ligação de mais de 10 minutos passando pela hora de um alarme. Esperado: toca quando a ligação acaba.
 - Crie um alarme, reinicie o celular e espere a hora. Esperado: toca.
 - "Tocar de novo em 10 minutos". Esperado: para agora e toca de novo 10 minutos depois.
 - Durante uma ligação, deixe chegar a hora de um alarme. Esperado: não toca durante a conversa; toca quando a ligação acaba.
@@ -248,4 +253,4 @@ Uma linha por passo. Preencher "Resultado" com OK / FALHOU / PARCIAL.
 | m | Wi-Fi no app | | |
 | n | Alarmes | | |
 | o | Bateria | | |
-| — | Android 10 (Wi-Fi por sugestão) | não testado | Sem aparelho com Android 10 na equipe. |
+| — | Android 10 (Wi-Fi por sugestão) | não testado | Sem aparelho com Android 10 na equipe. A sugestão pede aprovação numa notificação, que o vigia fecha: esperar "Não deu certo" mesmo com a senha certa. |

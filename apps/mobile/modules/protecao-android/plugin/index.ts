@@ -78,6 +78,7 @@ export function aplicarManifesto(manifesto: Manifesto): Manifesto {
     { acao: 'android.media.action.VIDEO_CAPTURE' },
     { acao: 'android.media.action.STILL_IMAGE_CAMERA' },
     { acao: 'android.settings.SETTINGS' },
+    { acao: 'android.telecom.InCallService' },
     { acao: 'android.intent.action.MAIN', categoria: 'android.intent.category.APP_GALLERY' },
     { acao: 'android.intent.action.MAIN', categoria: 'android.intent.category.HOME' },
   ];

@@ -200,6 +200,7 @@ describe('plugin protecao-android', () => {
         'android.settings.SETTINGS',
         'android.intent.category.APP_GALLERY',
         'android.intent.category.HOME',
+        'android.telecom.InCallService',
       ]) {
         expect(texto).toContain(nome);
       }

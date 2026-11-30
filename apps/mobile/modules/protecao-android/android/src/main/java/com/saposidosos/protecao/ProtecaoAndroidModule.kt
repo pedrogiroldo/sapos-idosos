@@ -187,12 +187,23 @@ class ProtecaoAndroidModule : Module() {
     }
 
     Function("abrirEscolhaTelaInicial") {
-      val intent = Intent(Settings.ACTION_HOME_SETTINGS)
-      val atividade = appContext.currentActivity
-      if (atividade != null) {
-        atividade.startActivity(intent)
-      } else {
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      abrirTela(Intent(Settings.ACTION_HOME_SETTINGS))
+    }
+
+    // A 6f aparece por cima da tela de bloqueio do Android e acende a tela enquanto o alarme toca.
+    AsyncFunction("mostrarSobreBloqueio") { mostrar: Boolean ->
+      appContext.currentActivity?.run {
+        setShowWhenLocked(mostrar)
+        setTurnScreenOn(mostrar)
+      }
+    }.runOnQueue(Queues.MAIN)
+
+    // Uma parada forçada apaga os alarmes do AlarmManager: ao abrir o app, agenda tudo de novo.
+    OnCreate {
+      try {
+        AgendadorAlarmes.reagendarTodos(context)
+      } catch (e: Exception) {
+        Log.w(TAG, "Não foi possível reagendar os alarmes", e)
       }
     }
 
@@ -307,9 +318,14 @@ class ProtecaoAndroidModule : Module() {
     // Grava e reagenda. false se o Android não deixa agendar ou se a lista foi recusada.
     Function("gravarAlarmes") { lista: List<AlarmeRecord> ->
       if (!AgendadorAlarmes.podeAgendar(context)) return@Function false
-      val ok = AlarmesLocais.abrir(context)
-        .gravar(lista.map { AlarmeLocal(it.id, it.hora, it.minuto, it.repetir, it.dias, it.ligado) })
-      if (ok) AgendadorAlarmes.reagendarTodos(context)
+      val locais = AlarmesLocais.abrir(context)
+      val antes = locais.lista()
+      val depois = lista.map { AlarmeLocal(it.id, it.hora, it.minuto, it.repetir, it.dias, it.ligado) }
+      val ok = locais.gravar(depois)
+      if (ok) {
+        DecisaoAlarme.adiadosParaCancelar(antes, depois).forEach { AgendadorAlarmes.cancelarAdiado(context, it) }
+        AgendadorAlarmes.reagendarTodos(context)
+      }
       ok
     }
 
@@ -346,12 +362,17 @@ class ProtecaoAndroidModule : Module() {
     }
   }
 
+  /** Abre uma tela do Android; se o aparelho não tiver essa tela, abre as Configurações. */
   private fun abrirTela(intent: Intent) {
-    val atividade = appContext.currentActivity
-    if (atividade != null) {
-      atividade.startActivity(intent)
-    } else {
-      context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    fun abrir(i: Intent) {
+      val atividade = appContext.currentActivity
+      if (atividade != null) atividade.startActivity(i) else context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    try {
+      abrir(intent)
+    } catch (e: android.content.ActivityNotFoundException) {
+      Log.w(TAG, "Tela ${intent.action} não existe neste aparelho", e)
+      abrir(Intent(Settings.ACTION_SETTINGS))
     }
   }
 

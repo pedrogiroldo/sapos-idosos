@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -54,6 +55,7 @@ class VigiaService : AccessibilityService() {
         outrasTelasIniciais = outrasTelasIniciais,
         pacoteConfiguracoes = pacoteConfiguracoes,
         janelaWifiLiberada = estado.janelaWifiLiberada,
+        emLigacao = emLigacao(),
       ),
     )
     when (acao) {
@@ -102,6 +104,11 @@ class VigiaService : AccessibilityService() {
     }
   }
 
+  private fun emLigacao(): Boolean = when (getSystemService(AudioManager::class.java).mode) {
+    AudioManager.MODE_RINGTONE, AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION -> true
+    else -> false
+  }
+
   private fun ehTelaInicialPadrao(): Boolean {
     val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
     return packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)
@@ -120,6 +127,9 @@ class VigiaService : AccessibilityService() {
       Intent(MediaStore.ACTION_VIDEO_CAPTURE),
       Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_GALLERY),
     ).forEach { pacoteDe(it)?.let(lista::add) }
+    // Telas de chamada de todos os fabricantes (no Xiaomi e em AOSP são um pacote separado do discador).
+    packageManager.queryIntentServices(Intent("android.telecom.InCallService"), 0)
+      .forEach { lista += it.serviceInfo.packageName }
     try {
       getSystemService(TelecomManager::class.java).defaultDialerPackage?.let(lista::add)
     } catch (_: Exception) {

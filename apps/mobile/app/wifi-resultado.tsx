@@ -13,11 +13,16 @@ const ESPERA_MS = 20_000;
 
 type Estado = 'conectando' | 'pronto' | 'erro';
 
+/**
+ * O Wi-Fi acabou de ligar depois de salvar. Sem localização (ou só com "dispositivos por perto") o
+ * Android esconde o nome da rede: aí aceita. Só recusa quando o nome vem e é de outra rede.
+ */
 function estaNela(nome: string): boolean {
   try {
-    return redeAtual() === nome;
+    const atual = redeAtual();
+    return atual === null || atual === nome;
   } catch {
-    return false;
+    return true;
   }
 }
 

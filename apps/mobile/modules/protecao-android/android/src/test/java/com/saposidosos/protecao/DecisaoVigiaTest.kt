@@ -21,6 +21,7 @@ class DecisaoVigiaTest {
     ehTelaInicial: Boolean = true,
     telaBloqueada: Boolean = false,
     janelaWifiLiberada: Boolean = false,
+    emLigacao: Boolean = false,
   ) = EntradaVigia(
     pacote = pacote,
     ativo = ativo,
@@ -31,6 +32,7 @@ class DecisaoVigiaTest {
     outrasTelasIniciais = setOf("com.sec.android.app.launcher"),
     pacoteConfiguracoes = "com.android.settings",
     janelaWifiLiberada = janelaWifiLiberada,
+    emLigacao = emLigacao,
   )
 
   @Test fun inativoLiberaTudo() {
@@ -73,5 +75,11 @@ class DecisaoVigiaTest {
     assertTrue(podeMostrarAviso(null, 0))
     assertFalse(podeMostrarAviso(0, 9_999))
     assertTrue(podeMostrarAviso(0, 10_000))
+  }
+
+  @Test fun durantePedidoOuLigacaoLiberaQualquerTelaDeChamada() {
+    assertEquals(AcaoVigia.LIBERAR, decidirVigia(entrada("com.android.incallui", emLigacao = true)))
+    assertEquals(AcaoVigia.LIBERAR, decidirVigia(entrada("com.android.systemui", emLigacao = true)))
+    assertEquals(AcaoVigia.INICIO_COM_AVISO, decidirVigia(entrada("com.android.incallui", emLigacao = false)))
   }
 }

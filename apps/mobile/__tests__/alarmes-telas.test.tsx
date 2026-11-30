@@ -25,6 +25,7 @@ jest.mock('../modules/protecao-android', () => ({
   podeAgendarAlarmes: jest.fn(),
   pararAlarme: jest.fn(),
   adiarAlarme: jest.fn(),
+  mostrarSobreBloqueio: jest.fn(),
 }));
 
 const mock = (f: unknown) => f as jest.Mock;
@@ -238,6 +239,13 @@ describe('6f · alarme tocando', () => {
     expect(screen.getByText('da manhã')).toBeTruthy();
     expect(screen.getByText('Domingo, 29 de novembro')).toBeTruthy();
     expect(screen.getByText('Toque uma vez. Não precisa arrastar.')).toBeTruthy();
+  });
+
+  it('aparece por cima da tela de bloqueio enquanto está aberta', async () => {
+    const tela = await render(<AlarmeTocando />);
+    expect(nativo.mostrarSobreBloqueio).toHaveBeenCalledWith(true);
+    await tela.unmount();
+    expect(nativo.mostrarSobreBloqueio).toHaveBeenLastCalledWith(false);
   });
 
   it('Desligar para o alarme', async () => {

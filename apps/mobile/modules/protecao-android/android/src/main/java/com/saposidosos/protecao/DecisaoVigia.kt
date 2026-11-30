@@ -18,10 +18,12 @@ data class EntradaVigia(
   val pacoteConfiguracoes: String,
   /** O app está esperando a resposta de "Salvar esta rede?". */
   val janelaWifiLiberada: Boolean,
+  /** Tocando ou em ligação (modo de áudio): nada é fechado, em nenhum aparelho. */
+  val emLigacao: Boolean = false,
 )
 
 fun decidirVigia(e: EntradaVigia): AcaoVigia = when {
-  !e.ativo || !e.ehTelaInicial || e.telaBloqueada -> AcaoVigia.LIBERAR
+  !e.ativo || !e.ehTelaInicial || e.telaBloqueada || e.emLigacao -> AcaoVigia.LIBERAR
   e.pacote in e.liberados -> AcaoVigia.LIBERAR
   e.pacote == e.pacoteConfiguracoes && e.janelaWifiLiberada -> AcaoVigia.LIBERAR
   e.pacote == e.sistemaUi -> AcaoVigia.FECHAR_BARRA

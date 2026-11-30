@@ -3,7 +3,7 @@ import { AlarmClock, Check, RotateCcw } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { BackHandler, StyleSheet, Text, View } from 'react-native';
 
-import { adiarAlarme, pararAlarme } from '../modules/protecao-android';
+import { adiarAlarme, mostrarSobreBloqueio, pararAlarme } from '../modules/protecao-android';
 import { horaTexto, periodo } from '../src/alarmes';
 import { Botao } from '../src/componentes/Botao';
 import { lerAlarmes } from '../src/listaAlarmes';
@@ -25,6 +25,19 @@ export default function AlarmeTocando() {
   useEffect(() => {
     const s = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => s.remove();
+  }, []);
+
+  // Aparece por cima da tela de bloqueio do Android (e acende a tela) só enquanto o alarme está aberto.
+  useEffect(() => {
+    const sobre = (v: boolean) => {
+      try {
+        Promise.resolve(mostrarSobreBloqueio(v)).catch(() => undefined);
+      } catch {
+        // sem o módulo nativo
+      }
+    };
+    sobre(true);
+    return () => sobre(false);
   }, []);
 
   const acao = (f: () => void) => () => {
