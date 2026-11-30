@@ -186,16 +186,31 @@ Com o bloqueio ligado, a partir da tela inicial:
 - Ligue de um número da base de golpes: o alerta "Cuidado!" continua aparecendo como em (a).
 - Se houver um celular Xiaomi ou de outra marca, repita: a tela de chamada não pode ser fechada.
 
-### (l) Voltar ao celular normal
+### (l) Voltar ao celular normal (código do responsável)
 
-- No painel de demonstração, toque em "Voltar ao celular normal".
+Antes: o idoso já pareado, e o app da família aberto na tela dele, no cartão "Código para destravar o celular".
+
+- Na tela inicial, segure o relógio por 1 s.
+  Esperado: abre a tela do código, com 4 caixas. O painel de demonstração não abre.
+- Digite 4 números errados e toque em "Liberar o celular".
+  Esperado: "Código errado. Tente de novo." e as caixas se limpam. Nada é liberado.
+- Erre mais 4 vezes (5 no total).
+  Esperado: "Muitas tentativas. Espere 5 minutos e tente de novo." Mesmo o código certo não vale até passar
+  5 minutos. Fechar e abrir o app não zera a espera.
+- Depois de 5 minutos, digite o código que aparece no app da família.
+  Esperado: abre o menu com "Voltar ao celular normal", "Painel de demonstração" e "Cancelar".
+- "Cancelar" volta para a tela inicial. Segure o relógio de novo e digite o código para voltar ao menu.
+- "Painel de demonstração": o painel não tem mais "Voltar ao celular normal" nem "Digitar o código do responsável".
+- No menu, toque em "Voltar ao celular normal".
   Esperado: o serviço sai da lista de Acessibilidade ligada e abre a escolha de tela inicial do Android.
 - Escolha a tela inicial do fabricante.
   Esperado: o botão Home leva à tela do fabricante e a barra de cima funciona normalmente.
 - Reabra o app sem trocar a tela inicial (outra vez, para testar): aparece "Celular liberado",
   com "Escolher a tela inicial" e "Bloquear de novo".
-- No painel, "Digitar o código do responsável": digite 4 números e toque em "Liberar o celular".
-  Esperado: "Ainda não dá para conferir o código neste celular." e nada é liberado.
+- Sem internet (Wi-Fi e dados desligados), o código certo também libera: a conferência é no próprio celular.
+- Trocar o código: no app da família, toque em "Trocar código" e confirme com "Trocar".
+  Esperado: aparece um código novo. Deixe o app do idoso aberto por ~1 min, com internet.
+  Depois, o código antigo dá "Código errado. Tente de novo." e só o novo libera.
 
 ### (m) Wi-Fi no app
 
@@ -327,6 +342,8 @@ depois de pareado, a regra só muda pela família.
 - Esperado: em até ~3 s o celular do idoso mostra "Pronto! Sua família já acompanha você." e segue para a
   primeira execução. O apelido ("Mãe") nunca aparece no celular do idoso.
 - Abra o app de novo: vai direto para a tela inicial, sem perguntar o modo outra vez.
+- A tela do código de pareamento não tem "Fazer isso depois". Sem internet, aparece "Sem internet agora. Ligue a
+  internet para continuar." com "Tentar de novo". O celular do idoso não chega à tela inicial sem parear.
 
 #### (ii) Ver a proteção à distância
 
@@ -376,7 +393,7 @@ Uma linha por passo. Preencher "Resultado" com OK / FALHOU / PARCIAL.
 | i | Saídas fechadas pelo vigia | | |
 | j | Apps liberados abrem | | |
 | k | Ligação com o bloqueio ligado | | |
-| l | Voltar ao celular normal e tela do código | | |
+| l | Código do responsável, trava de 5 min, trocar código e voltar ao celular normal | | |
 | m | Wi-Fi no app | | |
 | n | Alarmes | | |
 | o | Bateria | | |
