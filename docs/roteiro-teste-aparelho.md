@@ -150,6 +150,83 @@ Regra "avisar". Faça duas ligações.
 - Esperado: o telefone TOCA normalmente, sem alerta e sem silenciar (o app não pode avisar, então deixa a ligação passar).
 - Ao terminar, religue as notificações.
 
+### Preparação do bloqueio de telas (uma vez, depois da proteção)
+
+1. Ao terminar os 4 passos da proteção, a primeira execução mostra "Prender o celular no app".
+   Toque em "Prender o celular": abre a tela de Acessibilidade do Android.
+   Ligue "App família" (o serviço "Mantém o celular nas telas do Sapo Idosos") e volte.
+2. No Android 13+, o Android pode não deixar ligar ("configuração restrita"), porque o app foi instalado por APK.
+   Nesse caso, ao voltar o app mostra a ajuda e o botão "Abrir informações". Na tela de informações do app,
+   toque em ⋮ (três pontinhos) > "Permitir configurações restritas", confirme e repita o passo 1.
+3. Confira no painel de demonstração (segurar o relógio 1 s): "Bloqueio: sim".
+
+### (i) Saídas fechadas
+
+Com o bloqueio ligado, a partir da tela inicial:
+- Puxe a barra de cima (avisos e configurações rápidas).
+  Esperado: ela fecha sozinha logo em seguida, sem aviso.
+- Toque no botão de apps recentes (ou o gesto).
+  Esperado: volta para a tela inicial, sem aviso.
+- Abra o WhatsApp, toque num link de uma conversa.
+  Esperado: o navegador aparece por um instante, o celular volta à tela inicial e mostra
+  "Essa parte do celular está fechada". O aviso some sozinho em 10 s ou em "Ir para o início".
+- Tente chegar às Configurações por qualquer caminho (por exemplo, pelo ícone de engrenagem de algum app).
+  Esperado: o mesmo aviso. Insistindo várias vezes seguidas, o aviso não aparece mais de uma vez a cada 10 s.
+
+### (j) Apps liberados abrem
+
+- Com o bloqueio ligado, abra pelos blocos: WhatsApp, Tirar foto, Gravar vídeo e Ver fotos.
+  Esperado: cada um abre e continua aberto (o vigia não fecha). O teclado do celular aparece normalmente
+  quando se digita no WhatsApp.
+
+### (k) Ligação com o bloqueio ligado
+
+- Ligue do celular de teste para o aparelho, com a tela ligada e depois com a tela bloqueada.
+  Esperado: a tela de chamada do fabricante aparece e "Atender" funciona. Nada fecha a chamada.
+- Ligue de um número da base de golpes: o alerta "Cuidado!" continua aparecendo como em (a).
+
+### (l) Voltar ao celular normal
+
+- No painel de demonstração, toque em "Voltar ao celular normal".
+  Esperado: o serviço sai da lista de Acessibilidade ligada e abre a escolha de tela inicial do Android.
+- Escolha a tela inicial do fabricante.
+  Esperado: o botão Home leva à tela do fabricante e a barra de cima funciona normalmente.
+- Reabra o app sem trocar a tela inicial (outra vez, para testar): aparece "Celular liberado",
+  com "Escolher a tela inicial" e "Bloquear de novo".
+- No painel, "Digitar o código do responsável": digite 4 números e toque em "Liberar o celular".
+  Esperado: "Ainda não dá para conferir o código neste celular." e nada é liberado.
+
+### (m) Wi-Fi no app
+
+- Na tela inicial, sem internet (desligue o Wi-Fi e os dados), toque em "Sem internet".
+  Esperado: "Escolha a internet" pede a permissão (localização ou dispositivos por perto), procura e lista as redes.
+- Escolha uma rede com senha, digite a senha certa, toque em "Conectar".
+  Na primeira vez aparece "Falta só um toque"; toque em "Entendi". Na janela do Android "Salvar esta rede?", toque em "Salvar".
+  Esperado: "Conectando…" e depois "Pronto!". A janela do Android não é fechada pelo vigia.
+- Repita com a senha errada. Esperado: "Não deu certo", com "Digitar a senha de novo" e "Escolher outra internet".
+- Escolha uma rede aberta (sem cadeado). Esperado: pula a senha.
+- Toque em "Cancelar" na janela do Android. Esperado: volta para a tela anterior, sem mensagem de erro.
+- Com a localização do celular desligada, abra "Escolha a internet".
+  Esperado: lista as redes ou mostra "Peça para alguém da família ligar a localização deste celular" (anote qual).
+
+### (n) Alarmes
+
+- Pelo bloco Alarmes, crie um alarme para daqui a 2 minutos ("Mais tarde" / "+ 5 min", depois "Só uma vez", "Salvar alarme").
+  Esperado: volta à lista com "Pronto! O alarme das … vai tocar hoje." e o ícone de alarme aparece na barra do Android.
+- Espere tocar com o app aberto. Esperado: som de alarme, vibração e a tela "Hora do alarme"; "Desligar" para tudo.
+  O alarme "Só uma vez" fica "Desligado" na lista.
+- Repita com o app fechado há algumas horas e com a tela desligada. Esperado: a tela acende e mostra "Hora do alarme".
+- Crie um alarme, reinicie o celular e espere a hora. Esperado: toca.
+- "Tocar de novo em 10 minutos". Esperado: para agora e toca de novo 10 minutos depois.
+- Durante uma ligação, deixe chegar a hora de um alarme. Esperado: não toca durante a conversa; toca quando a ligação acaba.
+- Sem tocar em nada, deixe o alarme tocando. Esperado: para sozinho depois de 10 minutos.
+
+### (o) Bateria
+
+- Confira a porcentagem da faixa com a do Android; o ícone enche na mesma proporção.
+- Com 15% ou menos e sem cabo: a faixa fica escura e diz "Carregar".
+- Ligue o cabo: aparece "Carregando", com um raio no ícone, mesmo com a bateria fraca.
+
 ## Resultados
 
 Uma linha por passo. Preencher "Resultado" com OK / FALHOU / PARCIAL.
@@ -164,3 +241,11 @@ Uma linha por passo. Preencher "Resultado" com OK / FALHOU / PARCIAL.
 | f | "Não atender" e "Atender mesmo assim" | | |
 | g | Home e voltar ficam na tela inicial | | |
 | h | Notificações negadas: toca sem silenciar | | |
+| i | Saídas fechadas pelo vigia | | |
+| j | Apps liberados abrem | | |
+| k | Ligação com o bloqueio ligado | | |
+| l | Voltar ao celular normal e tela do código | | |
+| m | Wi-Fi no app | | |
+| n | Alarmes | | |
+| o | Bateria | | |
+| — | Android 10 (Wi-Fi por sugestão) | não testado | Sem aparelho com Android 10 na equipe. |
