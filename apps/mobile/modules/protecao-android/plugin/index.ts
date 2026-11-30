@@ -18,6 +18,8 @@ const PERMISSOES = [
   'android.permission.POST_NOTIFICATIONS',
   'android.permission.ANSWER_PHONE_CALLS',
   'android.permission.CALL_PHONE',
+  // O relógio do Samsung recusa o atalho Alarmes (SHOW_ALARMS) de quem não declara SET_ALARM.
+  'com.android.alarm.permission.SET_ALARM',
 ];
 
 const nome = (valor: string) => ({ $: { 'android:name': valor } });

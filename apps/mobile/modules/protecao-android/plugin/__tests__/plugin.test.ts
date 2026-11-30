@@ -57,6 +57,8 @@ describe('plugin protecao-android', () => {
         'android.permission.CALL_PHONE',
         'android.permission.READ_PHONE_STATE',
         'android.permission.READ_CALL_LOG',
+        // O relógio do Samsung recusa SHOW_ALARMS de quem não declara SET_ALARM.
+        'com.android.alarm.permission.SET_ALARM',
       ]),
     );
   });
