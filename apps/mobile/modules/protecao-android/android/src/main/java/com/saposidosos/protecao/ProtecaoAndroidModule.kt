@@ -10,6 +10,8 @@ import android.os.Build
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.net.Uri
+import android.os.Bundle
 import android.provider.Settings
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
@@ -56,15 +58,24 @@ class EstadoBloqueioRecord : Record {
   @Field var ativo: Boolean = false
 }
 
+class PerdidaDeContatoRecord : Record {
+  @Field var nome: String = ""
+  @Field var numero: String = ""
+  @Field var quantidade: Int = 0
+}
+
 class ProtecaoAndroidModule : Module() {
   private var pedidoPapel: Promise? = null
   private var pedidoRede: Promise? = null
+  private var pedidoTelefone: Promise? = null
 
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
   private val roleManager: RoleManager
     get() = context.getSystemService(RoleManager::class.java)
+
+  private fun temPapelTelefone() = roleManager.isRoleHeld(RoleManager.ROLE_DIALER)
 
   private fun base() = TriagemService.base(context)
 
@@ -81,13 +92,40 @@ class ProtecaoAndroidModule : Module() {
         return@AsyncFunction
       }
       val atividade = appContext.currentActivity ?: throw Exceptions.MissingActivity()
+      val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)
       pedidoPapel?.resolve(false)
-      pedidoPapel = promise
-      atividade.startActivityForResult(
-        roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING),
-        PEDIDO_PAPEL_TRIAGEM,
-      )
+      pedidoPapel = null
+      atividade.startActivityForResult(intent, PEDIDO_PAPEL_TRIAGEM)
+      pedidoPapel = promise // só guarda depois de iniciar: se a activity falhar, nada fica pendurado
     }.runOnQueue(Queues.MAIN) // pedidoPapel só é tocado na main thread (como OnActivityResult)
+
+    Function("ehTelefonePadrao") { temPapelTelefone() }
+
+    AsyncFunction("pedirPapelTelefone") { promise: Promise ->
+      if (temPapelTelefone()) {
+        promise.resolve(true)
+        return@AsyncFunction
+      }
+      val atividade = appContext.currentActivity ?: throw Exceptions.MissingActivity()
+      val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER)
+      pedidoTelefone?.resolve(false)
+      pedidoTelefone = null
+      atividade.startActivityForResult(intent, PEDIDO_PAPEL_TELEFONE)
+      pedidoTelefone = promise // só guarda depois de iniciar: se a activity falhar, nada fica pendurado
+    }.runOnQueue(Queues.MAIN)
+
+    // Liga pelo Telecom; como telefone padrão, a chamada cai na nossa tela. Nunca lança.
+    Function("ligarComoTelefone") { numero: String ->
+      try {
+        if (!temPapelTelefone()) return@Function false
+        context.getSystemService(TelecomManager::class.java)
+          .placeCall(Uri.fromParts("tel", numero, null), Bundle())
+        true
+      } catch (e: Exception) {
+        Log.w(TAG, "Não foi possível ligar", e)
+        false
+      }
+    }
 
     OnActivityResult { _, payload ->
       when (payload.requestCode) {
@@ -99,6 +137,10 @@ class ProtecaoAndroidModule : Module() {
           EstadoLauncher.abrir(context).janelaWifiLiberada = false
           pedidoRede?.resolve(resultadoSalvarRede(payload.resultCode, payload.data))
           pedidoRede = null
+        }
+        PEDIDO_PAPEL_TELEFONE -> {
+          pedidoTelefone?.resolve(temPapelTelefone())
+          pedidoTelefone = null
         }
       }
     }
@@ -217,6 +259,20 @@ class ProtecaoAndroidModule : Module() {
     Function("podeUsarTelaCheia") { AlertaNotificacao.podeUsarTelaCheia(context) }
 
     Function("cancelarAlerta") { AlertaNotificacao.cancelar(context) }
+
+    // Tira o aviso de ligação perdida e marca as perdidas como vistas (se for o Telefone padrão).
+    Function("cancelarAvisoPerdidas") { NotificacaoPerdidas.cancelar(context) }
+
+    // Perdida mais recente de um contato da lista (com a quantidade), para a tela inicial; null se não há.
+    Function("perdidaDeContato") {
+      NotificacaoPerdidas.perdidaDeContato(context)?.let { p ->
+        PerdidaDeContatoRecord().apply {
+          nome = p.nome
+          numero = p.numero
+          quantidade = p.quantidade
+        }
+      }
+    }
 
     // Abre outro app pelo pacote (tela inicial dele). Devolve false se não estiver instalado.
     Function("abrirApp") { pacote: String ->
@@ -388,6 +444,7 @@ class ProtecaoAndroidModule : Module() {
   companion object {
     private const val TAG = "ProtecaoAndroid"
     private const val PEDIDO_PAPEL_TRIAGEM = 7301
+    private const val PEDIDO_PAPEL_TELEFONE = 7303
     private const val PEDIDO_SALVAR_REDE = 7302
 
     /** RESULT_OK com sucesso (ou rede que já existia) → 'salva'; RESULT_CANCELED → 'cancelada'; o resto → 'falhou'. */

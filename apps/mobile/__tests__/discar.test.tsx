@@ -1,11 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import Discar from '../app/discar';
 import * as nativo from '../modules/protecao-android';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn() },
+  useLocalSearchParams: jest.fn(),
   useFocusEffect: (efeito: () => void | (() => void)) => {
     const { useEffect } = jest.requireActual('react');
     useEffect(() => efeito(), [efeito]);
@@ -19,6 +20,7 @@ const ana = { id: '1', nome: 'Ana', numero: '+5511987654321', relacao: null };
 beforeEach(() => {
   jest.clearAllMocks();
   mock(nativo.contatos).mockReturnValue([ana]);
+  mock(useLocalSearchParams).mockReturnValue({});
 });
 
 async function digitar(digitos: string) {
@@ -89,5 +91,23 @@ describe('teclado de discar', () => {
     expect(screen.queryByText(/^É a /)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Ligar' }));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/ligar', params: { numero: '*144#' } });
+  });
+
+  it('abre com o número vindo de DIAL (?numero=)', async () => {
+    mock(useLocalSearchParams).mockReturnValue({ numero: '11987654321' });
+    await render(<Discar />);
+    expect(screen.getByText('(11) 98765-4321')).toBeTruthy();
+  });
+
+  it('número de DIAL ignora caracteres inválidos', async () => {
+    mock(useLocalSearchParams).mockReturnValue({ numero: 'ab11987654321xyz' });
+    await render(<Discar />);
+    expect(screen.getByText('(11) 98765-4321')).toBeTruthy();
+  });
+
+  it('número de DIAL limita a 15', async () => {
+    mock(useLocalSearchParams).mockReturnValue({ numero: '111111111111111999' });
+    await render(<Discar />);
+    expect(screen.getByText('111111111111111')).toBeTruthy();
   });
 });

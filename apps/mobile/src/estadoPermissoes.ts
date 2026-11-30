@@ -5,18 +5,21 @@ import { AppState, Linking, PermissionsAndroid, Platform } from 'react-native';
 import {
   abrirEscolhaTelaInicial,
   ehTelaInicialPadrao,
+  ehTelefonePadrao,
+  pedirPapelTelefone,
   pedirPapelTriagem,
   podeAvisar,
   podeUsarTelaCheia,
   temPapelTriagem,
 } from '../modules/protecao-android';
 
-export type Passo = 'telaInicial' | 'triagem' | 'avisar' | 'encerrar';
+export type Passo = 'telaInicial' | 'telefone' | 'triagem' | 'avisar' | 'encerrar';
 export type EstadoPermissoes = Record<Passo, boolean>;
 
 // Estado do módulo, vale por execução do app.
 let primeiraVisitaFeita = false;
 let negacoesTriagem = 0;
+let negacoesTelefone = 0;
 
 /** Só a primeira visita a /inicio em cada execução do app redireciona para a configuração. */
 export function consumirPrimeiraVisita(): boolean {
@@ -28,17 +31,20 @@ export function consumirPrimeiraVisita(): boolean {
 export function reiniciarEstadoDaExecucao() {
   primeiraVisitaFeita = false;
   negacoesTriagem = 0;
+  negacoesTelefone = 0;
 }
 
-const ORDEM: Passo[] = ['telaInicial', 'triagem', 'avisar', 'encerrar'];
+// `telefone` fica por último: recusá-lo não pode travar os passos anti-golpe.
+const ORDEM: Passo[] = ['telaInicial', 'triagem', 'avisar', 'encerrar', 'telefone'];
 const TUDO_PENDENTE: EstadoPermissoes = {
   telaInicial: false,
+  telefone: false,
   triagem: false,
   avisar: false,
   encerrar: false,
 };
-// Depois de duas negações o Android não mostra mais o pedido do papel.
-const MAX_PEDIDOS_TRIAGEM = 2;
+// Depois de duas negações o Android não mostra mais o pedido de um papel.
+const MAX_PEDIDOS_PAPEL = 2;
 const PACOTE = 'package:com.saposidosos.app';
 
 // Abre uma tela de configuração específica; se o aparelho não tiver, abre as configurações do app.
@@ -53,9 +59,12 @@ async function abrirConfiguracao(acao: string, params?: IntentLauncher.IntentLau
 }
 
 export async function estadoPermissoes(): Promise<EstadoPermissoes> {
+  const telefone = ehTelefonePadrao();
   return {
     telaInicial: ehTelaInicialPadrao(),
-    triagem: temPapelTriagem(),
+    telefone,
+    // Quem é o Telefone padrão também recebe a triagem de chamadas.
+    triagem: temPapelTriagem() || telefone,
     avisar: podeAvisar(),
     encerrar: await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ANSWER_PHONE_CALLS),
   };
@@ -70,11 +79,19 @@ export async function executarPasso(passo: Passo): Promise<void> {
     case 'telaInicial':
       abrirEscolhaTelaInicial();
       return;
+    case 'telefone':
+      if (negacoesTelefone < MAX_PEDIDOS_PAPEL) {
+        if (await pedirPapelTelefone()) return;
+        negacoesTelefone += 1;
+        if (negacoesTelefone < MAX_PEDIDOS_PAPEL) return;
+      }
+      await abrirConfiguracao('android.settings.MANAGE_DEFAULT_APPS_SETTINGS');
+      return;
     case 'triagem':
-      if (negacoesTriagem < MAX_PEDIDOS_TRIAGEM) {
+      if (negacoesTriagem < MAX_PEDIDOS_PAPEL) {
         if (await pedirPapelTriagem()) return;
         negacoesTriagem += 1;
-        if (negacoesTriagem < MAX_PEDIDOS_TRIAGEM) return;
+        if (negacoesTriagem < MAX_PEDIDOS_PAPEL) return;
       }
       await abrirConfiguracao('android.settings.MANAGE_DEFAULT_APPS_SETTINGS');
       return;

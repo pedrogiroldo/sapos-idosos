@@ -14,6 +14,7 @@ const PASSOS: Record<Passo, { frase: string; botao: string }> = {
     frase: 'Este app vai ser a tela do seu celular. Toque no botão e escolha "App família".',
     botao: 'Usar como tela inicial',
   },
+  telefone: { frase: 'Usar este app para as ligações', botao: 'Ativar' },
   triagem: {
     frase: 'Para avisar quando uma ligação for golpe, precisamos da sua permissão.',
     botao: 'Ativar aviso de golpe',

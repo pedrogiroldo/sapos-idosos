@@ -1,9 +1,14 @@
 import * as IntentLauncher from 'expo-intent-launcher';
 import { Linking, PermissionsAndroid } from 'react-native';
 
+import * as nativo from '../modules/protecao-android';
 import { ligar } from '../src/ligar';
 
 jest.mock('expo-intent-launcher', () => ({ startActivityAsync: jest.fn() }));
+jest.mock('../modules/protecao-android', () => ({
+  ehTelefonePadrao: jest.fn(),
+  ligarComoTelefone: jest.fn(),
+}));
 
 const iniciar = IntentLauncher.startActivityAsync as jest.Mock;
 const verificar = jest.spyOn(PermissionsAndroid, 'check');
@@ -16,6 +21,57 @@ beforeEach(() => {
   pedir.mockResolvedValue('denied');
   iniciar.mockResolvedValue(undefined);
   abrirUrl.mockResolvedValue(undefined as never);
+  (nativo.ehTelefonePadrao as jest.Mock).mockReturnValue(false);
+  (nativo.ligarComoTelefone as jest.Mock).mockReturnValue(true);
+});
+
+describe('ligar como Telefone padrão', () => {
+  beforeEach(() => (nativo.ehTelefonePadrao as jest.Mock).mockReturnValue(true));
+
+  it('telefone padrão liga direto', async () => {
+    verificar.mockResolvedValue(true);
+    await ligar('11987654321');
+    expect(nativo.ligarComoTelefone).toHaveBeenCalledWith('11987654321');
+    expect(iniciar).not.toHaveBeenCalled();
+    expect(abrirUrl).not.toHaveBeenCalled();
+  });
+
+  it('telefone padrão liga emergência direto', async () => {
+    verificar.mockResolvedValue(true);
+    await ligar('(190)');
+    expect(nativo.ligarComoTelefone).toHaveBeenCalledWith('190');
+    expect(iniciar).not.toHaveBeenCalled();
+    expect(abrirUrl).not.toHaveBeenCalled();
+  });
+
+  it('pede CALL_PHONE se faltar', async () => {
+    verificar.mockResolvedValue(false);
+    pedir.mockResolvedValue('granted');
+    await ligar('11987654321');
+    expect(pedir).toHaveBeenCalled();
+    expect(nativo.ligarComoTelefone).toHaveBeenCalledWith('11987654321');
+  });
+
+  it('com CALL_PHONE negada ainda chama ligarComoTelefone', async () => {
+    verificar.mockResolvedValue(false);
+    pedir.mockResolvedValue('denied');
+    await ligar('11987654321');
+    expect(nativo.ligarComoTelefone).toHaveBeenCalledWith('11987654321');
+  });
+
+  it('com CALL_PHONE negada e ligarComoTelefone devolvendo false rejeita', async () => {
+    verificar.mockResolvedValue(false);
+    pedir.mockResolvedValue('denied');
+    (nativo.ligarComoTelefone as jest.Mock).mockReturnValue(false);
+    await expect(ligar('11987654321')).rejects.toThrow('nao-ligou');
+  });
+
+  it('telefone padrão que não liga rejeita', async () => {
+    verificar.mockResolvedValue(true);
+    (nativo.ligarComoTelefone as jest.Mock).mockReturnValue(false);
+    await expect(ligar('11987654321')).rejects.toThrow('nao-ligou');
+    expect(abrirUrl).not.toHaveBeenCalled();
+  });
 });
 
 describe('ligar', () => {

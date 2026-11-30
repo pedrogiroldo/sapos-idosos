@@ -1,5 +1,6 @@
 package com.saposidosos.protecao
 
+import android.app.role.RoleManager
 import android.content.Context
 import android.telecom.Call
 import android.telecom.CallScreeningService
@@ -25,8 +26,11 @@ class TriagemService : CallScreeningService() {
       when (decisao) {
         Decisao.Permitir -> Unit
         is Decisao.Avisar -> {
-          AlertaNotificacao.mostrar(this, decisao.numero, decisao.tipo)
-          if (AppVisivel.visivel) abrirAlertaDireto(decisao.numero, decisao.tipo)
+          // Como Telefone padrão, o aviso é a tela de golpe do SaposInCallService: nada de alerta React.
+          if (!ehTelefonePadrao()) {
+            AlertaNotificacao.mostrar(this, decisao.numero, decisao.tipo)
+            if (AppVisivel.visivel) abrirAlertaDireto(decisao.numero, decisao.tipo)
+          }
           resposta = CallResponse.Builder().setSilenceCall(true).build()
         }
         is Decisao.Bloquear -> {
@@ -46,6 +50,14 @@ class TriagemService : CallScreeningService() {
   }
 
   private fun permitir() = CallResponse.Builder().build()
+
+  // Na dúvida, não é: segue o alerta de hoje (melhor dois avisos que nenhum).
+  private fun ehTelefonePadrao(): Boolean = try {
+    getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER) == true
+  } catch (e: Exception) {
+    Log.w(TAG, "Não foi possível saber se o app é o Telefone padrão", e)
+    false
+  }
 
   // Com o app na frente, o Android pode mostrar a notificação só no topo; abre o alerta direto.
   private fun abrirAlertaDireto(numero: String, tipo: String) {

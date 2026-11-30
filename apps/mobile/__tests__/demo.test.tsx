@@ -10,6 +10,7 @@ import { CONTATOS_DEMO } from '../src/contatos';
 jest.mock('expo-router', () => ({ router: { replace: jest.fn(), push: jest.fn() } }));
 jest.mock('../modules/protecao-android', () => ({
   ehTelaInicialPadrao: jest.fn(() => true),
+  ehTelefonePadrao: jest.fn(() => false),
   temPapelTriagem: jest.fn(() => false),
   podeAvisar: jest.fn(() => true),
   versaoBase: jest.fn(() => 7),

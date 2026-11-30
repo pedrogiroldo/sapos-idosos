@@ -7,20 +7,21 @@ import {
   Image as Foto,
   MessageCircle,
   Phone,
-  ShieldCheck,
   Video,
   Wifi,
   WifiOff,
 } from 'lucide-react-native';
 import { useCallback, useContext, useEffect, useRef, useState, type ComponentType } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
+import { perdidaDeContato } from '../modules/protecao-android';
 import { atalhos, type AtalhoId } from '../src/atalhos';
 import { foiRestaurado, useBloqueio } from '../src/bloqueio';
 import { IconeBateria } from '../src/componentes/IconeBateria';
 import { BATERIA_FRACA, useEstadoCelular } from '../src/estadoCelular';
 import { consumirPrimeiraVisita, proximaPendente, usePermissoes } from '../src/estadoPermissoes';
+import { corDoContato, inicial } from '../src/contatos';
 import { useLanterna } from '../src/lanterna';
 import { senior } from '../src/temaSenior';
 
@@ -87,9 +88,64 @@ function Parte({
   );
 }
 
+type Perdida = { nome: string; numero: string; quantidade: number };
+
+// Perdida mais recente de um contato da lista; sem ela (ou se o nativo falhar) não há faixa.
+// Relê ao montar, ao ganhar foco e quando o app volta ao primeiro plano.
+function usePerdida(): Perdida | null {
+  const [perdida, setPerdida] = useState<Perdida | null>(null);
+  const reler = useCallback(() => {
+    try {
+      setPerdida(perdidaDeContato());
+    } catch {
+      setPerdida(null);
+    }
+  }, []);
+  useFocusEffect(reler);
+  useEffect(() => {
+    reler();
+    const assinatura = AppState.addEventListener('change', (s) => {
+      if (s === 'active') reler();
+    });
+    return () => assinatura.remove();
+  }, [reler]);
+  return perdida;
+}
+
+function FaixaPerdida({ perdida }: { perdida: Perdida }) {
+  const { nome, numero, quantidade } = perdida;
+  return (
+    <View style={styles.perdida}>
+      <View style={styles.perdidaQuem}>
+        <View style={[styles.perdidaInicial, { backgroundColor: corDoContato(numero) }]}>
+          <Text style={[texto.label, { color: cor.inkInverse }]}>{inicial(nome)}</Text>
+        </View>
+        <View style={styles.perdidaTextos}>
+          <Text numberOfLines={1} style={[texto.body, styles.perdidaNome]}>
+            {nome} ligou
+          </Text>
+          <Text style={[texto.caption, { color: cor.inkMuted }]}>
+            {quantidade > 1 ? `Você perdeu ${quantidade} ligações` : 'Você perdeu uma ligação'}
+          </Text>
+        </View>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Ligar de volta para ${nome}`}
+        onPress={() => router.push({ pathname: '/ligar', params: { numero } })}
+        style={styles.perdidaBotao}
+      >
+        <Phone size={28} color={cor.inkInverse} strokeWidth={2.2} />
+        <Text style={styles.perdidaBotaoTexto}>Ligar de volta</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export default function Inicio() {
   const { estado } = usePermissoes();
   const { estado: bloqueio } = useBloqueio();
+  const perdida = usePerdida();
   const agora = useAgora();
   const celular = useEstadoCelular();
   const lanterna = useLanterna();
@@ -199,12 +255,9 @@ export default function Inicio() {
             <Text style={[texto.label, { color: cor.ink }]}>Ativar a proteção</Text>
             <ArrowRight size={32} color={cor.ink} strokeWidth={2.5} />
           </Pressable>
-        ) : (
-          <View style={[styles.protecao, { backgroundColor: cor.surfaceMuted }]}>
-            <ShieldCheck size={32} color={cor.fnLigar} strokeWidth={2.2} />
-            <Text style={[texto.label, { color: cor.ink }]}>Protegida</Text>
-          </View>
-        )}
+        ) : perdida ? (
+          <FaixaPerdida perdida={perdida} />
+        ) : null}
 
         <View style={styles.grade}>
           {[0, 2, 4].map((i) => (
@@ -271,6 +324,45 @@ const styles = StyleSheet.create({
     borderRadius: raio.md,
   },
   protecaoPendente: { backgroundColor: cor.surfaceRaised, borderWidth: 3, borderColor: cor.ink },
+  perdida: {
+    minHeight: 88,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espaco[3],
+    padding: espaco[3],
+    backgroundColor: cor.surfaceRaised,
+    borderWidth: 3,
+    borderColor: cor.ink,
+    borderRadius: raio.lg,
+  },
+  perdidaQuem: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: espaco[3] },
+  perdidaInicial: {
+    width: 52,
+    height: 52,
+    borderRadius: raio.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  perdidaTextos: { flex: 1 },
+  perdidaNome: { fontFamily: texto.label.fontFamily, fontSize: 24, color: cor.ink },
+  perdidaBotao: {
+    minHeight: tamanho.alvoMin,
+    maxWidth: 130,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: espaco[2],
+    paddingHorizontal: espaco[3],
+    backgroundColor: cor.fnLigar,
+    borderRadius: raio.md,
+  },
+  perdidaBotaoTexto: {
+    flexShrink: 1,
+    fontFamily: texto.label.fontFamily,
+    fontSize: 20,
+    lineHeight: 22,
+    color: cor.inkInverse,
+  },
   // Três linhas iguais que dividem o espaço que sobra: nada sai da tela.
   grade: { flex: 1, gap: espaco[3] },
   linha: { flex: 1, flexDirection: 'row', gap: espaco[3] },

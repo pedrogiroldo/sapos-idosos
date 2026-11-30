@@ -13,7 +13,11 @@ jest.mock('expo-router', () => ({
     useEffect(() => efeito(), [efeito]);
   },
 }));
-jest.mock('../modules/protecao-android', () => ({ contatos: jest.fn() }));
+jest.mock('../modules/protecao-android', () => ({
+  contatos: jest.fn(),
+  ehTelefonePadrao: jest.fn(),
+  cancelarAvisoPerdidas: jest.fn(),
+}));
 jest.mock('../src/ligar', () => ({ ligar: jest.fn() }));
 
 const mock = (f: unknown) => f as jest.Mock;
@@ -28,6 +32,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mock(nativo.contatos).mockReturnValue([ana]);
   mock(ligar).mockResolvedValue(undefined);
+  mock(nativo.ehTelefonePadrao).mockReturnValue(false);
 });
 
 describe('confirmação antes de ligar', () => {
@@ -59,6 +64,25 @@ describe('confirmação antes de ligar', () => {
     expect(screen.getByText('Ligar para 190?')).toBeTruthy();
     await fireEvent.press(screen.getByText('Sim, ligar'));
     expect(ligar).toHaveBeenCalledWith('190');
+  });
+
+  it('com o papel de Telefone, Sim, ligar vai aos contatos e não mostra Chamando', async () => {
+    mock(nativo.ehTelefonePadrao).mockReturnValue(true);
+    await abrir('+5511987654321');
+    await fireEvent.press(screen.getByText('Sim, ligar'));
+    expect(ligar).toHaveBeenCalledWith('+5511987654321');
+    expect(router.dismissTo).toHaveBeenCalledWith('/contatos');
+    expect(screen.queryByText(/Chamando/)).toBeNull();
+  });
+
+  it('com o papel, ligar rejeitando mostra a falha, sem Chamando nem dismissTo', async () => {
+    mock(nativo.ehTelefonePadrao).mockReturnValue(true);
+    mock(ligar).mockRejectedValueOnce(new Error('nao-ligou'));
+    await abrir('+5511987654321');
+    await fireEvent.press(screen.getByText('Sim, ligar'));
+    expect(screen.getByText('Não deu para ligar. Tente de novo.')).toBeTruthy();
+    expect(screen.queryByText(/Chamando/)).toBeNull();
+    expect(router.dismissTo).not.toHaveBeenCalled();
   });
 
   it('Não, voltar volta', async () => {
@@ -104,6 +128,21 @@ describe('confirmação antes de ligar', () => {
     await abrir('*1234567890#');
     await fireEvent.press(screen.getByText('Sim, ligar'));
     expect(ligar).toHaveBeenCalledWith('*1234567890#');
+  });
+
+  it('abrir a tela cancela o aviso de ligação perdida uma vez', async () => {
+    await abrir('+5511987654321');
+    expect(nativo.cancelarAvisoPerdidas).toHaveBeenCalledTimes(1);
+  });
+
+  it('se cancelar o aviso falhar, a tela abre normalmente', async () => {
+    mock(nativo.cancelarAvisoPerdidas).mockImplementationOnce(() => {
+      throw new Error('modulo-indisponivel');
+    });
+    await abrir('+5511987654321');
+    expect(nativo.cancelarAvisoPerdidas).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Ligar para Ana?')).toBeTruthy();
+    expect(screen.getByText('Sim, ligar')).toBeTruthy();
   });
 
   it('sem número na rota volta sem oferecer ligar', async () => {

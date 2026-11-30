@@ -4,6 +4,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
+import { cancelarAvisoPerdidas, ehTelefonePadrao } from '../modules/protecao-android';
 import { acharContato, corDoContato, inicial, useContatos } from '../src/contatos';
 import { ligar } from '../src/ligar';
 import { senior } from '../src/temaSenior';
@@ -30,6 +31,16 @@ export default function Ligar() {
   const bonito = formatarDigitando(contato ? digitos.replace(/^\+55/, '') : digitos.startsWith('0') ? '' : digitos) || digitos;
   const semNumero = bruto.replace(/[^\d*#+]/g, '') === '';
 
+  // Abrir a confirmação (pelo aviso ou pelo app) tira o aviso de ligação perdida.
+  // Falhar aqui nunca pode impedir a tela de abrir.
+  useEffect(() => {
+    try {
+      cancelarAvisoPerdidas();
+    } catch {
+      // Sem o módulo nativo (ou erro nele): o aviso só fica até a pessoa tocar nele.
+    }
+  }, []);
+
   useEffect(() => {
     if (semNumero) router.back();
   }, [semNumero]);
@@ -38,9 +49,12 @@ export default function Ligar() {
     if (jaToquei.current) return;
     jaToquei.current = true;
     setFalhou(false);
-    setChamando(true);
+    // Como Telefone padrão, a tela nativa da chamada assume: não mostra "Chamando…" aqui.
+    const nativa = ehTelefonePadrao();
+    if (!nativa) setChamando(true);
     try {
       await ligar(aLigar);
+      if (nativa) router.dismissTo('/contatos');
     } catch {
       // O discador do sistema falhou: volta à confirmação para tentar de novo,
       // em vez de fingir que está chamando.

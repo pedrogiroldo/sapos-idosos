@@ -5,11 +5,16 @@ import type { Alarme, Contato, EstadoBloqueio, RedeWifi, ResultadoSalvar, Numero
 declare class ProtecaoAndroidModule extends NativeModule<{}> {
   temPapelTriagem(): boolean;
   pedirPapelTriagem(): Promise<boolean>;
+  ehTelefonePadrao(): boolean;
+  pedirPapelTelefone(): Promise<boolean>;
+  ligarComoTelefone(numero: string): boolean;
   ehTelaInicialPadrao(): boolean;
   abrirEscolhaTelaInicial(): void;
   podeAvisar(): boolean;
   podeUsarTelaCheia(): boolean;
   cancelarAlerta(): void;
+  cancelarAvisoPerdidas(): void;
+  perdidaDeContato(): { nome: string; numero: string; quantidade: number } | null;
   abrirApp(pacote: string): boolean;
   mostrarTelaChamada(): void;
   gravarBase(numeros: NumeroGolpe[], versao: number): void;
