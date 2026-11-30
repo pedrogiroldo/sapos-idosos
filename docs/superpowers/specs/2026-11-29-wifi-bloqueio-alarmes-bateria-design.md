@@ -19,13 +19,14 @@ Por fim, o ícone de bateria passa a **encher conforme a porcentagem**. Hoje só
 1. O idoso não chega a nenhuma tela fora do app e dos apps liberados. Se tentar, volta para a tela inicial com um aviso que ele entende.
 2. Sem internet, o idoso conecta numa rede nova pelo app, sem passar pelas configurações do Android.
 3. O idoso cria, desliga e apaga um alarme pelo app. O alarme toca na hora certa com o app fechado e depois de reiniciar o celular.
-4. O responsável digita o código e o celular volta ao normal.
+4. Pelo painel escondido, quem apresenta desliga o bloqueio com um toque, e o celular volta ao normal.
 5. O ícone de bateria mostra o nível certo (por exemplo, 64% ≈ dois terços cheio).
 
 ## Referências
 
 - **Mockups (canvas):** https://claude.ai/artifact/SzoDFtroWuaC2CzzXg5yVQ. Cada grupo tem uma nota com o comportamento, e alguns quadros têm estados extras em Tweaks.
-  - `3a · Parte fechada`, `3b · Código do responsável`, `3c · Celular liberado`
+  - `3a · Parte fechada`, `3c · Celular liberado`
+  - `3b · Código do responsável`: só referência, porque o código fica no app do responsável (ver Bloqueio)
   - `4a · Escolha a internet`, `4b · Senha da internet`, `4c · Falta um toque`, `4d · Conectando / pronto / senha errada`
   - `5a · Ícone da bateria`
   - `6a · Alarmes`, `6b · Novo alarme: que horas?`, `6c · Novo alarme: quando?`, `6d · Um alarme`, `6e · Apagar?`, `6f · Alarme tocando`
@@ -36,7 +37,7 @@ Por fim, o ícone de bateria passa a **encher conforme a porcentagem**. Hoje só
 
 ## Objetivos
 
-1. **Bloqueio de telas** por um serviço de acessibilidade (o "vigia"), com lista fixa de apps liberados e saída pelo código do responsável.
+1. **Bloqueio de telas** por um serviço de acessibilidade (o "vigia"), com lista fixa de apps liberados e, por enquanto, saída por um botão no painel escondido.
 2. **Wi-Fi no app:** listar as redes por perto, digitar a senha e conectar.
 3. **Alarmes próprios:** lista, criar, ligar/desligar, mudar, apagar, tocar e adiar, com até 4 alarmes.
 4. **Ícone de bateria proporcional**, na faixa da tela inicial e em "Meu celular".
@@ -45,9 +46,9 @@ Por fim, o ícone de bateria passa a **encher conforme a porcentagem**. Hoje só
 ## Fora do escopo
 
 - **Ser "dono do aparelho"** (device owner / modo quiosque com `setLockTaskPackages`). A Ingridy não quer exigir resetar o celular nem tirar a conta Google.
-- **Proteger a tela de bloqueio** do Android, inclusive a barra de cima puxada a partir dela. A Ingridy ainda está decidindo o que fazer com a tela de bloqueio (vale o design anterior).
+- **Tela de bloqueio própria** (um "launcher" da tela de bloqueio, que também resolveria a barra de cima puxada a partir dela). Vai ser outra task, e como fazer ainda vai ser decidido (decisão da Ingridy).
 - **Escolher os apps liberados.** A lista é fixa por enquanto. Quem vai escolher é o responsável, na versão dele.
-- **Trocar o código à distância** e a versão do responsável.
+- **Código do responsável** e a ligação com o app do responsável, que outro dev vai fazer. Aqui só fica preparada a função `definirBloqueio` (ver Bloqueio).
 - **Alarme de remédio**, nome no alarme, som escolhido pelo idoso, alarmes em sequência.
 - **Redes Wi-Fi corporativas** (EAP/802.1X), redes ocultas, esquecer uma rede salva.
 - iPhone.
@@ -68,7 +69,8 @@ Por fim, o ícone de bateria passa a **encher conforme a porcentagem**. Hoje só
 | Por que bloquear | Principalmente para o idoso não se perder. Também para não cair em golpe mexendo em configurações. |
 | Como bloquear | Vigia por acessibilidade (abordagem B abaixo). Nada de device owner nem reset. |
 | O que bloquear | Qualquer app fora dos permitidos, a barra de cima (configurações rápidas e avisos) e os apps recentes. |
-| Saída | Um código informado pelo responsável devolve o celular às configurações normais. |
+| Saída | O código fica fixo no app do responsável, feito por outro dev, e a ligação entre os apps vem depois. Por enquanto, um botão no painel escondido desliga o bloqueio. |
+| Tela de bloqueio | Ter uma tela de bloqueio própria, mas numa task separada. |
 | Wi-Fi | Conectar em rede não cadastrada dentro do app. Sem isso, fechar a barra de cima não funciona. |
 | Bateria | O ícone enche conforme a porcentagem. |
 | Alarmes | Telas próprias no Launcher Sênior, na estrutura do relógio da Samsung, mais fáceis para o idoso. |
@@ -126,24 +128,25 @@ A lista fica num lugar só, em Kotlin, com teste. Pacotes que o aparelho não te
 
 **Ligar o bloqueio.** É um passo novo no fim da primeira execução, "Prender o celular no app". Ele:
 - explica, abre a tela de acessibilidade do Android e espera o serviço ser ligado;
-- pede para criar o código (abaixo).
+- ao voltar com o serviço ligado, ativa o bloqueio.
 
 Esse passo **não entra em `ORDEM`** (`src/estadoPermissoes.ts`) e não mexe na faixa "Protegida", igual ao `CALL_PHONE` no design anterior.
 
 **Configuração restrita (Android 13+).** Como o app é instalado por APK, o Android bloqueia ligar a acessibilidade até alguém tocar em "Permitir configurações restritas" no menu ⋮ da tela de informações do app. O passo da primeira execução detecta isso (o serviço continua desligado depois de voltar) e mostra a instrução com os três toques. Isso também entra no roteiro de preparo.
 
-**Com o bloqueio ativo, o app não abre configurações do Android.** Os passos pendentes da primeira execução e o lembrete em "Meu celular" ficam escondidos enquanto o bloqueio estiver ativo. Eles voltam quando o responsável libera o celular com o código. *(Decisão do Claude: abrir uma tela de configuração seria uma saída para o idoso se perder.)*
+**Com o bloqueio ativo, o app não abre configurações do Android.** Os passos pendentes da primeira execução e o lembrete em "Meu celular" ficam escondidos enquanto o bloqueio estiver ativo. Eles voltam quando o bloqueio é desligado. *(Decisão do Claude: abrir uma tela de configuração seria uma saída para o idoso se perder.)*
 
-**Código do responsável:**
-- 4 dígitos, criados no passo da primeira execução. Digita duas vezes para confirmar.
-- Guardado só como hash com sal (SHA-256), no armazenamento interno, gravado pelo Kotlin. Nunca em texto.
-- Onde se digita: no painel escondido, segurando o relógio por 1 s, como o demo. O painel ganha o botão "Liberar o celular", que abre a tela **3b**. *(Decisão do Claude: nada novo aparece para o idoso.)*
-- **3b:** teclado 3×4, quatro caixas e "Liberar o celular". Código errado mostra "Código errado. Tente de novo." Depois de 5 erros seguidos, espera 1 minuto. *(Decisão do Claude.)*
-- **Código certo → 3c "Celular liberado":**
+**Sair do bloqueio (por enquanto): botão no painel escondido.**
+- O painel escondido (segurar o relógio por 1 s, como o demo) ganha o botão "Desligar o bloqueio". O botão funciona com um toque, sem código, e leva à tela **3c "Celular liberado"**:
   - o bloqueio fica inativo no estado (o vigia continua ligado, mas não age);
   - "Escolher a tela inicial" abre `Settings.ACTION_HOME_SETTINGS` (já existe `abrirEscolhaTelaInicial`);
   - "Bloquear de novo" reativa o bloqueio.
-- **Esqueceu o código:** a saída é desligar o vigia nas configurações de acessibilidade, que o responsável consegue fazer pelo computador (`adb`) ou pela tela de bloqueio/configurações se ainda alcançar. Isso fica documentado no roteiro. Não existe "recuperar código" no aparelho.
+- Com o bloqueio inativo, o mesmo lugar do painel mostra "Ligar o bloqueio".
+
+**Código do responsável (depois, fora desta task).** A decisão da Ingridy é que o código fica fixo no app do responsável, que outro dev vai fazer. A ligação entre os dois apps ainda não está definida. Nesta task:
+- não se cria, guarda nem confere código no celular do idoso;
+- a tela **3b** do canvas fica só como referência do que vem depois e não é construída;
+- desligar e ligar o bloqueio passa por uma função só (`definirBloqueio(ativo)` no módulo Kotlin). Assim, o caminho que vier do app do responsável usa a mesma função que o botão do painel.
 
 **Dentro dos apps liberados.** Se o WhatsApp abrir um link no navegador, ou um app liberado abrir outro, o vigia trata como tela não liberada e mostra a 3a. Isso é esperado e entra no roteiro de teste.
 
@@ -281,20 +284,20 @@ Todas entram em `PERMISSOES` do plugin (`modules/protecao-android/plugin/index.t
     - período, formato de 12 horas e texto da repetição;
   - armazenamento de alarmes com o módulo nativo simulado: limite de 4, desligar, apagar, editar;
   - `IconeBateria`: largura do miolo em 0, 15, 64 e 100; carregando; desconhecido;
-  - telas 3b, 4a–4d, 6a–6e: render, estados dos mockups e navegação;
+  - telas 3a, 3c, 4a–4d, 6a–6e: render, estados dos mockups e navegação;
   - faixa da tela inicial: "Sem internet" abre `/wifi`;
-  - estado do bloqueio: código certo, código errado, espera depois de 5 erros. O hash é verificado no Kotlin; no teste, o módulo é simulado.
+  - painel escondido: "Desligar o bloqueio" chama `definirBloqueio(false)` e leva à 3c; "Ligar o bloqueio" chama `definirBloqueio(true)`. O módulo é simulado.
 - **Plugin:** serviço de acessibilidade (com o XML), receptores, serviço do alarme, permissões e `usesPermissionFlags` no manifesto.
 - **Kotlin:**
   - a decisão do vigia (pacote → liberar, voltar ao início ou fechar a barra) e o cálculo do próximo alarme ficam em funções puras;
   - testes JVM (`src/test`) se o módulo já aceitar. Senão, a cobertura fica no roteiro, e isso precisa ser anotado.
 - **Aparelho real:** `docs/roteiro-teste-aparelho.md` ganha os passos abaixo, com o resultado no Samsung.
-  - **Preparo:** "Permitir configurações restritas", ligar o vigia, criar o código.
+  - **Preparo:** "Permitir configurações restritas" e ligar o vigia.
   - **Bloqueio:**
     - cada saída: barra de cima, recentes, link do WhatsApp, Configurações por qualquer caminho;
     - cada app liberado abrindo;
     - receber uma ligação com o bloqueio ligado;
-    - código certo, código errado e o caso de esquecer o código.
+    - desligar e religar o bloqueio pelo painel escondido.
   - **Wi-Fi:** rede com senha certa, senha errada, rede aberta, "Cancelar" na janela do Android, localização desligada.
   - **Alarmes:**
     - toca com o app aberto, fechado há horas, com a tela desligada e depois de reiniciar;
