@@ -8,13 +8,16 @@ import {
   ehTelaInicialPadrao,
   pedirPapelTriagem,
   podeAvisar,
+  pedirPapelDiscador,
   podeUsarTelaCheia,
   leitorAtivo,
+  temPapelDiscador,
   temPapelTriagem,
   temTotp,
 } from '../modules/protecao-android';
 
-export type Passo = 'telaInicial' | 'triagem' | 'avisar' | 'leitorWhatsapp' | 'responsavel' | 'encerrar';
+export type PassoProtecao = 'telaInicial' | 'triagem' | 'avisar' | 'leitorWhatsapp' | 'responsavel' | 'encerrar';
+export type Passo = PassoProtecao | 'assistente';
 export type EstadoPermissoes = Record<Passo, boolean>;
 
 // Estado do módulo, vale por execução do app.
@@ -34,7 +37,7 @@ export function reiniciarEstadoDaExecucao() {
 }
 
 // Quem lê o WhatsApp precisa poder avisar; o responsável vem depois da leitura, porque só bloqueia quem lê.
-const ORDEM: Passo[] = ['telaInicial', 'triagem', 'avisar', 'leitorWhatsapp', 'responsavel', 'encerrar'];
+const ORDEM: PassoProtecao[] = ['telaInicial', 'triagem', 'avisar', 'leitorWhatsapp', 'responsavel', 'encerrar'];
 const TUDO_PENDENTE: EstadoPermissoes = {
   telaInicial: false,
   triagem: false,
@@ -42,6 +45,7 @@ const TUDO_PENDENTE: EstadoPermissoes = {
   leitorWhatsapp: false,
   responsavel: false,
   encerrar: false,
+  assistente: false,
 };
 // Depois de duas negações o Android não mostra mais o pedido do papel.
 const MAX_PEDIDOS_TRIAGEM = 2;
@@ -58,6 +62,15 @@ async function abrirConfiguracao(acao: string, params?: IntentLauncher.IntentLau
   }
 }
 
+// A assistente é opcional: sem a leitura nativa conta como pendente, sem derrubar as outras permissões.
+function lerPapelDiscador(): boolean {
+  try {
+    return temPapelDiscador();
+  } catch {
+    return false;
+  }
+}
+
 export async function estadoPermissoes(): Promise<EstadoPermissoes> {
   return {
     telaInicial: ehTelaInicialPadrao(),
@@ -66,11 +79,17 @@ export async function estadoPermissoes(): Promise<EstadoPermissoes> {
     leitorWhatsapp: leitorAtivo(),
     responsavel: temTotp(),
     encerrar: await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ANSWER_PHONE_CALLS),
+    assistente: lerPapelDiscador(),
   };
 }
 
-export const proximaPendente = (e: EstadoPermissoes): Passo | null =>
+// Só as proteções de verdade: é o que a tela inicial usa para avisar "Falta ativar a proteção".
+export const proximaPendente = (e: EstadoPermissoes): PassoProtecao | null =>
   ORDEM.find((passo) => !e[passo]) ?? null;
+
+// Passos da configuração: as proteções e, por último, a assistente (opcional, não gera aviso).
+export const proximoPasso = (e: EstadoPermissoes): Passo | null =>
+  proximaPendente(e) ?? (e.assistente ? null : 'assistente');
 
 // Executa a ação do passo. Quem chama relê o estado depois (também ao voltar das configurações).
 export async function executarPasso(passo: Passo): Promise<void> {
@@ -108,6 +127,10 @@ export async function executarPasso(passo: Passo): Promise<void> {
       return;
     case 'responsavel':
       // A tela do passo cuida da chave e do primeiro código (confirmarTotp).
+      return;
+    case 'assistente':
+      // Só o papel de discador; o número e o jeito de chamar a pessoa vêm da tela.
+      if (!temPapelDiscador()) await pedirPapelDiscador();
       return;
     case 'encerrar':
       if (

@@ -13,9 +13,6 @@ import { descreverTipo, ehTipoGolpe, formatarTelefone } from '../src/textos';
 import { radius, size, space, type } from '../src/theme';
 import { useTema } from '../src/useTema';
 
-// Cor opaca do botão secundário: branco a 16% sobre dangerDeep (sem transparência no modo protegido).
-const BOTAO_SECUNDARIO = '#8f3138';
-
 // Falha nativa nunca prende a pessoa nesta tela.
 function tentar(acao: () => unknown) {
   try {
@@ -98,7 +95,7 @@ export default function AlertaLigacao() {
         <Pressable
           accessibilityRole="button"
           onPress={atenderMesmoAssim}
-          style={[styles.botao, { backgroundColor: BOTAO_SECUNDARIO }]}
+          style={[styles.botao, { backgroundColor: tema.dangerDeepAction }]}
         >
           <Text style={[type.pAction, { color: tema.onDangerDeep }]}>Atender mesmo assim</Text>
         </Pressable>

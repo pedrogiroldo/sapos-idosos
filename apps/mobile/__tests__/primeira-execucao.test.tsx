@@ -5,11 +5,14 @@ import { AppState, Linking, PermissionsAndroid, Platform } from 'react-native';
 
 import PrimeiraExecucao from '../app/primeira-execucao';
 import * as nativo from '../modules/protecao-android';
-import { proximaPendente, reiniciarEstadoDaExecucao } from '../src/estadoPermissoes';
+import { configurarAssistente } from '../src/configurarAssistente';
+import { proximaPendente, proximoPasso, reiniciarEstadoDaExecucao } from '../src/estadoPermissoes';
 
 const mockRedirect = jest.fn();
+let mockParams: { passo?: string } = {};
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn() },
+  useLocalSearchParams: () => mockParams,
   Redirect: ({ href }: { href: string }) => {
     mockRedirect(href);
     return null;
@@ -28,7 +31,11 @@ jest.mock('../modules/protecao-android', () => ({
   temTotp: jest.fn(),
   gerarSegredoTotp: jest.fn(),
   confirmarTotp: jest.fn(),
+  temPapelDiscador: jest.fn(),
+  pedirPapelDiscador: jest.fn(),
+  numeroDoAparelho: jest.fn(),
 }));
+jest.mock('../src/configurarAssistente', () => ({ configurarAssistente: jest.fn() }));
 
 const mock = (f: unknown) => f as jest.Mock;
 const todos = {
@@ -38,6 +45,7 @@ const todos = {
   leitorWhatsapp: true,
   responsavel: true,
   encerrar: true,
+  assistente: true,
 };
 
 function definir(e: typeof todos) {
@@ -46,6 +54,7 @@ function definir(e: typeof todos) {
   mock(nativo.podeAvisar).mockReturnValue(e.avisar);
   mock(nativo.leitorAtivo).mockReturnValue(e.leitorWhatsapp);
   mock(nativo.temTotp).mockReturnValue(e.responsavel);
+  mock(nativo.temPapelDiscador).mockReturnValue(e.assistente);
   jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(e.encerrar);
 }
 
@@ -53,13 +62,24 @@ const abrirIntent = IntentLauncher.startActivityAsync as jest.Mock;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockParams = {};
   reiniciarEstadoDaExecucao();
   definir(todos);
   mock(nativo.podeUsarTelaCheia).mockReturnValue(true);
+  mock(nativo.numeroDoAparelho).mockReturnValue(null);
+  mock(nativo.pedirPapelDiscador).mockResolvedValue(true);
+  mock(configurarAssistente).mockResolvedValue('ligada');
   abrirIntent.mockReset().mockResolvedValue({ resultCode: 0 });
 });
 
 describe('proximaPendente', () => {
+  it('a assistente é opcional: fica fora do aviso da tela inicial, mas é o último passo da configuração', () => {
+    expect(proximaPendente({ ...todos, assistente: false })).toBeNull();
+    expect(proximoPasso({ ...todos, assistente: false })).toBe('assistente');
+    expect(proximoPasso({ ...todos, encerrar: false, assistente: false })).toBe('encerrar');
+    expect(proximoPasso(todos)).toBeNull();
+  });
+
   it('segue a ordem tela inicial, triagem, avisar, leitura do WhatsApp, responsável, encerrar', () => {
     const nada = Object.fromEntries(Object.keys(todos).map((k) => [k, false])) as typeof todos;
     expect(proximaPendente(nada)).toBe('telaInicial');
@@ -79,6 +99,7 @@ describe('primeira execução', () => {
     ['avisar', 'Permitir avisos'],
     ['leitorWhatsapp', 'Ativar proteção do WhatsApp'],
     ['encerrar', 'Permitir desligar golpista'],
+    ['assistente', 'Ligar a assistente'],
   ] as const)('passo %s mostra o botão "%s"', async (passo, botao) => {
     definir({ ...todos, [passo]: false });
     await render(<PrimeiraExecucao />);
@@ -317,6 +338,139 @@ describe('primeira execução', () => {
       await render(<PrimeiraExecucao />);
       await fireEvent.press(await screen.findByText('Fazer isso depois'));
       expect(router.replace).toHaveBeenCalledWith('/inicio');
+    });
+  });
+
+  describe('passo da assistente', () => {
+    const passoAssistente = () => definir({ ...todos, assistente: false });
+
+    it('vem depois dos passos de proteção', async () => {
+      definir({ ...todos, encerrar: false, assistente: false });
+      await render(<PrimeiraExecucao />);
+      expect(await screen.findByText('Permitir desligar golpista')).toBeTruthy();
+      expect(screen.queryByText('Ligar a assistente')).toBeNull();
+    });
+
+    it('mostra o título, o exemplo "dona Maria" e "Fazer isso depois"', async () => {
+      passoAssistente();
+      await render(<PrimeiraExecucao />);
+      expect(await screen.findByText('Deixar a assistente atender desconhecidos')).toBeTruthy();
+      expect(screen.getByPlaceholderText('dona Maria')).toBeTruthy();
+      expect(screen.getByText('Fazer isso depois')).toBeTruthy();
+    });
+
+    it('com o número do aparelho, o campo já vem preenchido', async () => {
+      passoAssistente();
+      mock(nativo.numeroDoAparelho).mockReturnValue('+5511900000001');
+      await render(<PrimeiraExecucao />);
+      expect((await screen.findByLabelText('Seu número de celular')).props.value).toBe('+5511900000001');
+    });
+
+    it('sem o número do aparelho, o campo começa vazio', async () => {
+      passoAssistente();
+      await render(<PrimeiraExecucao />);
+      expect((await screen.findByLabelText('Seu número de celular')).props.value).toBe('');
+    });
+
+    it('pede o papel de discador e liga com o número e o jeito de chamar', async () => {
+      passoAssistente();
+      mock(nativo.temPapelDiscador).mockReturnValue(false);
+      mock(nativo.numeroDoAparelho).mockReturnValue('+5511900000001');
+      await render(<PrimeiraExecucao />);
+      await fireEvent.changeText(await screen.findByPlaceholderText('dona Maria'), 'dona Maria');
+      await fireEvent.press(screen.getByText('Ligar a assistente'));
+      await waitFor(() =>
+        expect(configurarAssistente).toHaveBeenCalledWith(
+          expect.objectContaining({ telefone: '+5511900000001', tratamento: 'dona Maria' }),
+        ),
+      );
+      expect(nativo.pedirPapelDiscador).toHaveBeenCalled();
+    });
+
+    it('falhou: mostra a frase de falha e continua na tela', async () => {
+      passoAssistente();
+      mock(configurarAssistente).mockResolvedValue('falhou');
+      mock(nativo.pedirPapelDiscador).mockImplementation(async () => {
+        mock(nativo.temPapelDiscador).mockReturnValue(true);
+        return true;
+      });
+      await render(<PrimeiraExecucao />);
+      await fireEvent.press(await screen.findByText('Ligar a assistente'));
+      expect(
+        await screen.findByText('Não deu para ligar a assistente agora. As outras proteções continuam.'),
+      ).toBeTruthy();
+      expect(mockRedirect).not.toHaveBeenCalled();
+    });
+
+    const CHIP = 'Neste chip a assistente não funciona. As outras proteções continuam.';
+    const TESTANDO = 'Testando… o celular vai receber duas ligações. Não precisa atender.';
+
+    it('enquanto o teste roda, avisa que vêm duas ligações; ao terminar, o aviso sai', async () => {
+      passoAssistente();
+      let terminar: (r: string) => void = () => undefined;
+      mock(configurarAssistente).mockImplementation(
+        (c: { aoTestar?: () => void }) =>
+          new Promise((resolver) => {
+            c.aoTestar?.();
+            terminar = resolver;
+          }),
+      );
+      await render(<PrimeiraExecucao />);
+      expect(screen.queryByText(TESTANDO)).toBeNull();
+      const botao = await screen.findByText('Ligar a assistente');
+      // Sem await: o toque só termina quando o teste termina.
+      void fireEvent.press(botao);
+      expect(await screen.findByText(TESTANDO)).toBeTruthy();
+      await act(async () => terminar('chip_nao_permite'));
+      expect(screen.queryByText(TESTANDO)).toBeNull();
+    });
+
+    it('chip_nao_permite: mostra a frase do chip e "Continuar" vai para /inicio', async () => {
+      passoAssistente();
+      mock(configurarAssistente).mockResolvedValue('chip_nao_permite');
+      await render(<PrimeiraExecucao />);
+      await fireEvent.press(await screen.findByText('Ligar a assistente'));
+      expect(await screen.findByText(CHIP)).toBeTruthy();
+      expect(screen.queryByText('Não deu para ligar a assistente agora. As outras proteções continuam.')).toBeNull();
+      expect(screen.queryByText('Ligar a assistente')).toBeNull();
+      expect(router.replace).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByText('Continuar'));
+      expect(router.replace).toHaveBeenCalledWith('/inicio');
+    });
+
+    it('chip_nao_permite com passo=assistente também fica na tela com a frase do chip', async () => {
+      mockParams = { passo: 'assistente' };
+      mock(configurarAssistente).mockResolvedValue('chip_nao_permite');
+      await render(<PrimeiraExecucao />);
+      await fireEvent.press(await screen.findByText('Ligar a assistente'));
+      expect(await screen.findByText(CHIP)).toBeTruthy();
+      expect(router.replace).not.toHaveBeenCalled();
+    });
+
+    it('com passo=assistente mostra o passo mesmo com tudo concedido, inclusive com o papel já em mãos', async () => {
+      mockParams = { passo: 'assistente' };
+      definir(todos);
+      await render(<PrimeiraExecucao />);
+      expect(await screen.findByText('Deixar a assistente atender desconhecidos')).toBeTruthy();
+      expect(mockRedirect).not.toHaveBeenCalled();
+    });
+
+    it('com passo=assistente mostra o passo antes dos outros pendentes e, ao dar certo, vai para /inicio', async () => {
+      mockParams = { passo: 'assistente' };
+      definir({ ...todos, telaInicial: false });
+      await render(<PrimeiraExecucao />);
+      await fireEvent.changeText(await screen.findByLabelText('Seu número de celular'), '+5511900000001');
+      await fireEvent.press(screen.getByText('Ligar a assistente'));
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/inicio'));
+      expect(screen.queryByText('Usar como tela inicial')).toBeNull();
+    });
+
+    it('"Fazer isso depois" vai para /inicio sem chamar configurarAssistente', async () => {
+      passoAssistente();
+      await render(<PrimeiraExecucao />);
+      await fireEvent.press(await screen.findByText('Fazer isso depois'));
+      expect(router.replace).toHaveBeenCalledWith('/inicio');
+      expect(configurarAssistente).not.toHaveBeenCalled();
     });
   });
 });

@@ -6,8 +6,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import android.telecom.TelecomManager
+import android.telephony.SubscriptionManager
+import android.telephony.TelephonyManager
 import android.util.Log
 import java.security.SecureRandom
 import androidx.core.content.ContextCompat
@@ -26,9 +31,18 @@ class NumeroGolpe : Record {
   @Field val tipo: String = ""
 }
 
+class ConfigAssistente : Record {
+  @Field val ligada: Boolean = false
+  @Field val numeroAssistente: String? = null
+  @Field val contaDeTeste: Boolean = false
+  @Field val modoLigar: Boolean = false
+  @Field val numeroDiscagem: String? = null
+}
+
 class ProtecaoAndroidModule : Module() {
   private var pedidoPapel: Promise? = null
   private var segredoPendente: ByteArray? = null
+  private var pedidoDiscador: Promise? = null
 
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
@@ -39,6 +53,11 @@ class ProtecaoAndroidModule : Module() {
   private fun base() = TriagemService.base(context)
 
   private fun temPapel() = roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
+
+  private fun temDiscador() = roleManager.isRoleHeld(RoleManager.ROLE_DIALER)
+
+  private fun permitido(permissao: String) =
+    ContextCompat.checkSelfPermission(context, permissao) == PackageManager.PERMISSION_GRANTED
 
   override fun definition() = ModuleDefinition {
     Name("ProtecaoAndroid")
@@ -59,11 +78,115 @@ class ProtecaoAndroidModule : Module() {
       )
     }.runOnQueue(Queues.MAIN) // pedidoPapel só é tocado na main thread (como OnActivityResult)
 
+    AsyncFunction("pedirPapelDiscador") { promise: Promise ->
+      if (temDiscador()) {
+        promise.resolve(true)
+        return@AsyncFunction
+      }
+      val atividade = appContext.currentActivity ?: throw Exceptions.MissingActivity()
+      pedidoDiscador?.resolve(false)
+      pedidoDiscador = promise
+      atividade.startActivityForResult(
+        roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER),
+        PEDIDO_PAPEL_DISCADOR,
+      )
+    }.runOnQueue(Queues.MAIN)
+
     OnActivityResult { _, payload ->
-      if (payload.requestCode != PEDIDO_PAPEL_TRIAGEM) return@OnActivityResult
-      pedidoPapel?.resolve(temPapel())
-      pedidoPapel = null
+      when (payload.requestCode) {
+        PEDIDO_PAPEL_TRIAGEM -> {
+          pedidoPapel?.resolve(temPapel())
+          pedidoPapel = null
+        }
+        PEDIDO_PAPEL_DISCADOR -> {
+          pedidoDiscador?.resolve(temDiscador())
+          pedidoDiscador = null
+        }
+      }
     }
+
+    Events("aoMudarChamada")
+
+    OnCreate {
+      ServicoChamadas.ouvinte = { estado -> sendEvent("aoMudarChamada", mapa(estado)) }
+    }
+
+    OnDestroy { ServicoChamadas.ouvinte = null }
+
+    Function("temPapelDiscador") { temDiscador() }
+
+    Function("devolverPapelDiscador") {
+      val intent = Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
+      val atividade = appContext.currentActivity
+      if (atividade != null) {
+        atividade.startActivity(intent)
+      } else {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      }
+    }
+
+    // O token nunca vai para o log.
+    Function("definirConexao") { url: String, token: String ->
+      val base = base()
+      base.urlApi = url
+      base.tokenApi = token
+    }
+
+    Function("definirAssistente") { config: ConfigAssistente ->
+      val base = base()
+      base.numeroAssistente = config.numeroAssistente
+      base.contaDeTeste = config.contaDeTeste
+      base.modoLigar = config.modoLigar
+      base.numeroDiscagem = config.numeroDiscagem
+      base.assistenteLigada = config.ligada
+    }
+
+    Function("assistenteLigada") { base().assistenteLigada }
+
+    // Teste da instalação: a API liga duas vezes do número da assistente; true se juntaram (até 40 s).
+    AsyncFunction("testarConferencia") { promise: Promise ->
+      try {
+        TesteConferencia.iniciar(base().numeroAssistente, ServicoChamadas.ocupado()) { passou -> promise.resolve(passou) }
+      } catch (e: Exception) {
+        Log.w(TAG, "Falha ao começar o teste de conferência", e)
+        promise.resolve(false)
+      }
+    }.runOnQueue(Queues.MAIN) // o teste e o serviço só são tocados na main thread
+
+    Function("estadoChamada") { mapa(ServicoChamadas.ultimoEstado) }
+
+    Function("atender") { ServicoChamadas.executar { atender() } }
+    Function("recusar") { ServicoChamadas.executar { recusar() } }
+    Function("desligar") { ServicoChamadas.executar { desligar() } }
+    Function("alternarMudo") { ServicoChamadas.executar { alternarMudo() } }
+    Function("alternarVivaVoz") { ServicoChamadas.executar { alternarVivaVoz() } }
+
+    Function("enviarTecla") { digito: String ->
+      val tecla = digito.singleOrNull()?.takeIf { it in TECLAS } ?: throw IllegalArgumentException("Tecla inválida")
+      ServicoChamadas.executar { enviarTecla(tecla) }
+    }
+
+    Function("ligar") { numero: String ->
+      // O papel de discador concede CALL_PHONE; sem ele, não há como ligar por aqui.
+      if (!permitido(Manifest.permission.CALL_PHONE)) {
+        Log.w(TAG, "Sem CALL_PHONE; não dá para ligar")
+        return@Function
+      }
+      try {
+        context.getSystemService(TelecomManager::class.java)
+          .placeCall(Uri.fromParts("tel", numero, null), Bundle())
+      } catch (e: Exception) {
+        Log.w(TAG, "Não foi possível ligar", e)
+      }
+    }
+
+    Function("atendidas") {
+      RegistroLocal.abrir(context).listar().map {
+        mapOf("tipo" to it.tipo, "numero" to it.numero, "frase" to it.frase, "quando" to it.quandoMs.toDouble())
+      }
+    }
+
+    Function("numeroDoAparelho") { numeroDoAparelho() }
 
     Function("ehTelaInicialPadrao") {
       val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
@@ -234,8 +357,63 @@ class ProtecaoAndroidModule : Module() {
     }
   }
 
+  private fun mapa(estado: EstadoChamada) = mapOf(
+    "ativa" to estado.ativa,
+    "recebendo" to estado.recebendo,
+    "numero" to estado.numero,
+    "mudo" to estado.mudo,
+    "vivaVoz" to estado.vivaVoz,
+    "cuidado" to estado.cuidado,
+  )
+
+  /**
+   * Número do próprio aparelho em E.164, se o Android souber. Usa a assinatura padrão de voz
+   * (no aparelho de referência o número vem do IMS). Sem permissão ou desconhecido → null.
+   */
+  private fun numeroDoAparelho(): String? = try {
+    val assinatura = SubscriptionManager.getDefaultVoiceSubscriptionId()
+    val bruto = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      if (!permitido(Manifest.permission.READ_PHONE_NUMBERS)) {
+        null
+      } else {
+        val assinaturas = context.getSystemService(SubscriptionManager::class.java)
+        val id = if (assinatura != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+          assinatura
+        } else {
+          SubscriptionManager.getDefaultSubscriptionId()
+        }
+        assinaturas.getPhoneNumber(id).takeIf { it.isNotBlank() }
+          ?: assinaturas.getPhoneNumber(id, SubscriptionManager.PHONE_NUMBER_SOURCE_IMS).takeIf { it.isNotBlank() }
+      }
+    } else if (permitido(Manifest.permission.READ_PHONE_NUMBERS) || permitido(Manifest.permission.READ_PHONE_STATE)) {
+      var telefonia = context.getSystemService(TelephonyManager::class.java)
+      if (assinatura != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+        telefonia = telefonia.createForSubscriptionId(assinatura)
+      }
+      @Suppress("DEPRECATION")
+      telefonia.line1Number
+    } else {
+      null
+    }
+    paraE164(bruto)
+  } catch (e: SecurityException) {
+    null
+  } catch (e: Exception) {
+    Log.w(TAG, "Não foi possível ler o número do aparelho", e)
+    null
+  }
+
+  private fun paraE164(bruto: String?): String? {
+    if (bruto.isNullOrBlank()) return null
+    Numero.normalizar(bruto)?.let { return it }
+    val digitos = bruto.filter { it.isDigit() }
+    return if (bruto.trimStart().startsWith("+") && digitos.length in 8..15) "+$digitos" else null
+  }
+
   companion object {
     private const val TAG = "ProtecaoAndroid"
     private const val PEDIDO_PAPEL_TRIAGEM = 7301
+    private const val PEDIDO_PAPEL_DISCADOR = 7302
+    private const val TECLAS = "0123456789*#"
   }
 }

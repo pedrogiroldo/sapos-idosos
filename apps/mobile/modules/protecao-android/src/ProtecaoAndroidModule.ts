@@ -1,8 +1,19 @@
 import { NativeModule, requireNativeModule } from 'expo';
 
-import type { EstadoBloqueio, NumeroGolpe, Regra, ResultadoLiberar, TipoGolpe } from './ProtecaoAndroid.types';
+import type {
+  Atendida,
+  ConfigAssistente,
+  EstadoBloqueio,
+  EstadoChamada,
+  NumeroGolpe,
+  Regra,
+  ResultadoLiberar,
+  TipoGolpe,
+} from './ProtecaoAndroid.types';
 
-declare class ProtecaoAndroidModule extends NativeModule<{}> {
+type Eventos = { aoMudarChamada: (estado: EstadoChamada) => void };
+
+declare class ProtecaoAndroidModule extends NativeModule<Eventos> {
   temPapelTriagem(): boolean;
   pedirPapelTriagem(): Promise<boolean>;
   ehTelaInicialPadrao(): boolean;
@@ -32,6 +43,23 @@ declare class ProtecaoAndroidModule extends NativeModule<{}> {
   temTotp(): boolean;
   gerarSegredoTotp(): string;
   confirmarTotp(codigo: string): boolean;
+  temPapelDiscador(): boolean;
+  pedirPapelDiscador(): Promise<boolean>;
+  definirConexao(url: string, token: string): void;
+  definirAssistente(config: ConfigAssistente): void;
+  assistenteLigada(): boolean;
+  testarConferencia(): Promise<boolean>;
+  estadoChamada(): EstadoChamada;
+  atender(): void;
+  recusar(): void;
+  desligar(): void;
+  alternarMudo(): void;
+  alternarVivaVoz(): void;
+  enviarTecla(digito: string): void;
+  ligar(numero: string): void;
+  atendidas(): Atendida[];
+  devolverPapelDiscador(): void;
+  numeroDoAparelho(): string | null;
 }
 
 export default requireNativeModule<ProtecaoAndroidModule>('ProtecaoAndroid');

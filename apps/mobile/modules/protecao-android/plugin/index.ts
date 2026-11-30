@@ -6,6 +6,7 @@ type FiltroIntent = NonNullable<AndroidConfig.Manifest.ManifestActivity['intent-
 const SERVICO_TRIAGEM = 'com.saposidosos.protecao.TriagemService';
 const SERVICO_LEITOR = 'com.saposidosos.protecao.LeitorWhatsappService';
 const SERVICO_ANALISE = 'com.saposidosos.protecao.AnaliseTaskService';
+const SERVICO_CHAMADAS = 'com.saposidosos.protecao.ServicoChamadas';
 
 // Apps que o app abre ou que o bloqueio pausa: sem declarar, o Android 11+ esconde o pacote.
 const PACOTES_CONSULTADOS = [
@@ -22,17 +23,34 @@ const PERMISSOES = [
   'android.permission.ANSWER_PHONE_CALLS',
   // O HeadlessJsTaskService segura o celular acordado enquanto a análise roda.
   'android.permission.WAKE_LOCK',
+  // Discador padrão: ligar, falar com a API, mexer no áudio e ler o próprio número.
+  'android.permission.CALL_PHONE',
+  'android.permission.INTERNET',
+  'android.permission.ACCESS_NETWORK_STATE',
+  'android.permission.MODIFY_AUDIO_SETTINGS',
+  'android.permission.READ_PHONE_NUMBERS',
 ];
 
 const nome = (valor: string) => ({ $: { 'android:name': valor } });
+const metadado = (valor: string) => ({ $: { 'android:name': valor, 'android:value': 'true' } });
 
-/** Registra os serviços (triagem, leitor do WhatsApp, análise), as permissões e a opção de ser a tela inicial. */
+/** Registra os serviços (triagem, leitor do WhatsApp, análise, chamadas), as permissões, o discador e a tela inicial. */
 export function aplicarManifesto(manifesto: Manifesto): Manifesto {
   AndroidConfig.Permissions.ensurePermissions(manifesto, PERMISSOES);
 
   const app = AndroidConfig.Manifest.getMainApplicationOrThrow(manifesto);
-  const nossos = [SERVICO_TRIAGEM, SERVICO_LEITOR, SERVICO_ANALISE];
+  const nossos = [SERVICO_TRIAGEM, SERVICO_LEITOR, SERVICO_ANALISE, SERVICO_CHAMADAS];
   const servicos = (app.service ?? []).filter((s) => !nossos.includes(s.$['android:name']));
+    // O app desenha a tela da ligação e toca ele mesmo (IN_CALL_SERVICE_RINGING).
+  servicos.push({
+    $: {
+      'android:name': SERVICO_CHAMADAS,
+      'android:permission': 'android.permission.BIND_INCALL_SERVICE',
+      'android:exported': 'true',
+    },
+    'meta-data': [metadado('android.telecom.IN_CALL_SERVICE_UI'), metadado('android.telecom.IN_CALL_SERVICE_RINGING')],
+    'intent-filter': [{ action: [nome('android.telecom.InCallService')] }],
+  } as unknown as NonNullable<typeof app.service>[number]);
   servicos.push({
     $: {
       'android:name': SERVICO_TRIAGEM,
@@ -59,10 +77,22 @@ export function aplicarManifesto(manifesto: Manifesto): Manifesto {
   const atividade = AndroidConfig.Manifest.getMainActivityOrThrow(manifesto);
   const ehFiltroHome = (f: FiltroIntent) =>
     (f.category ?? []).some((c) => c.$['android:name'] === 'android.intent.category.HOME');
-  const filtros = (atividade['intent-filter'] ?? []).filter((f) => !ehFiltroHome(f));
+  const ehFiltroDial = (f: FiltroIntent) =>
+    (f.action ?? []).some((a) => a.$['android:name'] === 'android.intent.action.DIAL');
+  const filtros = (atividade['intent-filter'] ?? []).filter((f) => !ehFiltroHome(f) && !ehFiltroDial(f));
   filtros.push({
     action: [nome('android.intent.action.MAIN')],
     category: [nome('android.intent.category.HOME'), nome('android.intent.category.DEFAULT')],
+  });
+  // Exigido para ser o discador padrão: DIAL sem dados e DIAL com tel:.
+  filtros.push({
+    action: [nome('android.intent.action.DIAL')],
+    category: [nome('android.intent.category.DEFAULT')],
+  });
+  filtros.push({
+    action: [nome('android.intent.action.DIAL')],
+    category: [nome('android.intent.category.DEFAULT')],
+    data: [{ $: { 'android:scheme': 'tel' } }],
   });
   atividade['intent-filter'] = filtros;
 

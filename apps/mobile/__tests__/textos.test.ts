@@ -1,4 +1,4 @@
-import { descreverTipo, formatarTelefone } from '../src/textos';
+import { descreverAtendida, descreverTipo, formatarNumero, formatarTelefone } from '../src/textos';
 
 describe('formatarTelefone', () => {
   it('formata celular com 9 dígitos', () => {
@@ -23,5 +23,26 @@ describe('descreverTipo', () => {
     expect(descreverTipo('codigo_verificacao')).toBe('Pede um código que chegou para você');
     expect(descreverTipo('link_falso')).toBe('Manda um link falso');
     expect(descreverTipo('outro')).toBe('Esse número já foi denunciado');
+  });
+});
+
+describe('formatarNumero', () => {
+  it('formata celular e fixo brasileiros', () => {
+    expect(formatarNumero('+5511988880001')).toBe('(11) 98888-0001');
+    expect(formatarNumero('+551133334444')).toBe('(11) 3333-4444');
+  });
+  it('diz "Número oculto" quando não há número', () => {
+    expect(formatarNumero(null)).toBe('Número oculto');
+  });
+  it('devolve outros formatos como estão', () => {
+    expect(formatarNumero('+14155550100')).toBe('+14155550100');
+  });
+});
+
+describe('descreverAtendida', () => {
+  it('descreve cada tipo', () => {
+    expect(descreverAtendida('golpe_barrado')).toBe('A assistente não deixou passar');
+    expect(descreverAtendida('ligacao_aprovada')).toBe('A assistente passou para você');
+    expect(descreverAtendida('desistiu')).toBe('Desligou antes de dizer quem era');
   });
 });

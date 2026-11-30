@@ -21,6 +21,10 @@ jest.mock('../modules/protecao-android', () => ({
   regra: jest.fn(() => 'avisar'),
   definirRegra: jest.fn(),
   adicionarNumeroTeste: jest.fn(),
+  temPapelDiscador: jest.fn(() => true),
+  assistenteLigada: jest.fn(() => false),
+  definirAssistente: jest.fn(),
+  devolverPapelDiscador: jest.fn(),
 }));
 
 const mock = (f: unknown) => f as jest.Mock;
@@ -30,6 +34,8 @@ beforeEach(() => {
   mock(nativo.totalNumeros).mockReturnValue(3);
   mock(nativo.regra).mockReturnValue('avisar');
   mock(lerPareado).mockResolvedValue(false);
+  mock(nativo.temPapelDiscador).mockReturnValue(true);
+  mock(nativo.assistenteLigada).mockReturnValue(false);
   jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(false);
 });
 
@@ -114,5 +120,38 @@ describe('painel de demo', () => {
     await fireEvent.press(screen.getByText('Trocar'));
     expect(escolherModo).toHaveBeenCalledWith('responsavel');
     expect(mockRecomecar).toHaveBeenCalledWith('familia');
+  });
+
+  it('mostra o interruptor da assistente e ligar chama definirAssistente', async () => {
+    await render(<Demo />);
+    const chave = await screen.findByRole('switch', { name: 'Assistente atende desconhecidos' });
+    await fireEvent(chave, 'valueChange', true);
+    expect(nativo.definirAssistente).toHaveBeenCalledWith(expect.objectContaining({ ligada: true }));
+  });
+
+  it('sem papel de discador: interruptor desativado e explica', async () => {
+    mock(nativo.temPapelDiscador).mockReturnValue(false);
+    await render(<Demo />);
+    const chave = await screen.findByRole('switch', { name: 'Assistente atende desconhecidos' });
+    expect(chave.props.disabled || chave.props.accessibilityState?.disabled).toBeTruthy();
+    expect(screen.getByText('Falta virar o telefone padrão')).toBeTruthy();
+  });
+
+  it('"Ligações atendidas" navega', async () => {
+    await render(<Demo />);
+    await fireEvent.press(await screen.findByText('Ligações atendidas'));
+    expect(router.push).toHaveBeenCalledWith('/ligacoes-atendidas');
+  });
+
+  it('"Configurar a assistente" abre o passo da assistente', async () => {
+    await render(<Demo />);
+    await fireEvent.press(await screen.findByText('Configurar a assistente'));
+    expect(router.push).toHaveBeenCalledWith('/primeira-execucao?passo=assistente');
+  });
+
+  it('"Devolver o telefone ao aparelho" chama devolverPapelDiscador', async () => {
+    await render(<Demo />);
+    await fireEvent.press(await screen.findByText('Devolver o telefone ao aparelho'));
+    expect(nativo.devolverPapelDiscador).toHaveBeenCalledTimes(1);
   });
 });

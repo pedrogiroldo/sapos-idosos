@@ -62,7 +62,8 @@ export async function entrarAnonimo(): Promise<string> {
   return token;
 }
 
-async function tokenAtual(): Promise<string> {
+/** Token da sessão; cria uma anônima se ainda não houver. Usado também pela ponte da assistente (src/api.ts). */
+export async function tokenDaSessao(): Promise<string> {
   const guardado = await SecureStore.getItemAsync(CHAVE_TOKEN);
   if (guardado) return guardado;
   const novo = await entrarAnonimo();
@@ -74,7 +75,7 @@ export async function api<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
   let renovou = false;
   let registrou = false;
   for (;;) {
-    const r = await chamar(caminho, opcoes, await tokenAtual());
+    const r = await chamar(caminho, opcoes, await tokenDaSessao());
     if (r.status === 401 && !renovou) {
       renovou = true;
       await SecureStore.deleteItemAsync(CHAVE_TOKEN);
