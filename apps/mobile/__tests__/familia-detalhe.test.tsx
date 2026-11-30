@@ -179,6 +179,24 @@ describe('código para destravar o celular', () => {
     await fireEvent.press(screen.getByText('Trocar'));
     expect(trocarCodigoDestravar).toHaveBeenCalledWith('idoso-1');
     expect(await screen.findByLabelText('Código 9 0 8 1')).toBeTruthy();
+    expect(screen.getByText('O celular dela passa a usar o código novo quando tiver internet.')).toBeTruthy();
+  });
+
+  it('sem trocar, não mostra o aviso do código novo', async () => {
+    await render(<Detalhe />);
+    await screen.findByText('Código para destravar o celular');
+    expect(screen.queryByText('O celular dela passa a usar o código novo quando tiver internet.')).toBeNull();
+  });
+
+  it('se o código mudar no servidor (outra pessoa trocou), mostra o do servidor', async () => {
+    m(trocarCodigoDestravar).mockResolvedValue({ codigoDestravar: '9081' });
+    await render(<Detalhe />);
+    await fireEvent.press(await screen.findByText('Trocar código'));
+    await fireEvent.press(screen.getByText('Trocar'));
+    await screen.findByLabelText('Código 9 0 8 1');
+    m(detalhe).mockResolvedValue({ ...dados, codigoDestravar: '5555' });
+    await jest.advanceTimersByTimeAsync(30_000);
+    expect(await screen.findByLabelText('Código 5 5 5 5')).toBeTruthy();
   });
 
   it('cancelar não troca o código', async () => {

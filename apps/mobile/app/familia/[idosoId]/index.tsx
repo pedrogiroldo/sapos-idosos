@@ -49,6 +49,9 @@ function CartaoCodigo({ idosoId, codigo }: { idosoId: string; codigo: string }) 
         {separar(atual)}
       </Text>
       <Text style={[texto.corpo, estilos.muted]}>Digite no celular dela, segurando o relógio por 1 segundo.</Text>
+      {novo ? (
+        <Text style={[texto.corpoForte, estilos.ink]}>O celular dela passa a usar o código novo quando tiver internet.</Text>
+      ) : null}
       {confirmando ? (
         <View style={{ gap: espaco[2] }}>
           <Pressable
@@ -148,7 +151,10 @@ export default function Detalhe() {
             )}
           </View>
 
-          {dados.codigoDestravar ? <CartaoCodigo idosoId={idosoId} codigo={dados.codigoDestravar} /> : null}
+          {dados.codigoDestravar ? (
+            // A chave troca o cartão quando o código muda no servidor (outra pessoa trocou).
+            <CartaoCodigo key={dados.codigoDestravar} idosoId={idosoId} codigo={dados.codigoDestravar} />
+          ) : null}
 
           <View style={{ gap: espaco[2] }}>
             <Text style={[texto.secao, estilos.ink]}>Ajustar o celular</Text>
