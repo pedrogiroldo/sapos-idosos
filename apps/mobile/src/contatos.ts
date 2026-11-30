@@ -1,7 +1,8 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { contatos, type Contato } from '../modules/protecao-android';
+import { assinarConfig } from './avisoConfig';
 import { normalizarNumero } from './textos';
 import { senior } from './temaSenior';
 
@@ -22,7 +23,8 @@ function ler(): Contato[] {
   }
 }
 
-// Lê os contatos ao montar e sempre que a tela volta ao foco.
+// Lê os contatos ao montar, sempre que a tela volta ao foco e quando chega uma configuração nova
+// da família (a sincronização grava os contatos antes de avisar).
 export function useContatos(): Contato[] {
   const [lista, setLista] = useState<Contato[]>(ler);
   useFocusEffect(
@@ -30,6 +32,7 @@ export function useContatos(): Contato[] {
       setLista(ler());
     }, []),
   );
+  useEffect(() => assinarConfig(() => setLista(ler())), []);
   return lista;
 }
 

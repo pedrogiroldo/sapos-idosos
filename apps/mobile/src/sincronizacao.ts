@@ -8,8 +8,10 @@ import {
   definirCodigoDestravar,
   definirRegra,
   eventosPendentes,
+  gravarContatos,
   gravarExtras,
   regra,
+  type Contato as ContatoDoCelular,
   versaoBase,
 } from '../modules/protecao-android';
 import { api } from './api/cliente';
@@ -37,9 +39,22 @@ function eventosValidos(): Evento[] {
   return validos;
 }
 
+// A lista de contatos da família vira a lista que a tela do idoso lê (nativo). Os nomes dos campos
+// são diferentes: telefone → numero, parentesco → relacao (sem parentesco, fica sem relação).
+function paraContatosDoCelular(config: ConfigIdoso): ContatoDoCelular[] {
+  return config.contatos.map((c) => ({
+    id: c.id,
+    nome: c.nome,
+    numero: c.telefone,
+    ...(c.parentesco ? { relacao: c.parentesco } : {}),
+  }));
+}
+
 export async function aplicarConfig(config: ConfigIdoso): Promise<void> {
   definirRegra(config.regraLigacoes);
   gravarExtras(config.numerosExtras);
+  // A família é a dona da lista: uma lista vazia limpa os contatos do celular.
+  gravarContatos(paraContatosDoCelular(config));
   await gravarConfigLocal(config);
 }
 

@@ -27,6 +27,7 @@ jest.mock('../modules/protecao-android', () => ({
   regra: jest.fn(),
   versaoBase: jest.fn(),
   definirCodigoDestravar: jest.fn(),
+  gravarContatos: jest.fn(() => true),
 }));
 
 const m = (f: unknown) => f as jest.Mock;
@@ -88,6 +89,31 @@ describe('sincronizar', () => {
     await gravarConfigLocal(config2);
     await sincronizar();
     expect(m(api).mock.calls[0][1].corpo.versaoConfig).toBe(2);
+  });
+
+  // Os contatos que a família cadastra precisam ir para a lista que a tela do idoso lê (nativo).
+  it('grava os contatos da família na lista do celular, traduzindo os campos', async () => {
+    await marcarPareado();
+    const comContatos: ConfigIdoso = {
+      ...config2,
+      contatos: [
+        { id: 'c1', nome: 'Ana', parentesco: 'Filha', telefone: '+5511987654321', cor: 'ligar', ajuda: true },
+        { id: 'c2', nome: 'Rosa', parentesco: '', telefone: '+5511900000022', cor: 'fotos', ajuda: false },
+      ],
+    };
+    m(api).mockResolvedValue({ eventosRecebidos: [], config: comContatos });
+    await sincronizar();
+    expect(nativo.gravarContatos).toHaveBeenCalledWith([
+      { id: 'c1', nome: 'Ana', numero: '+5511987654321', relacao: 'Filha' },
+      { id: 'c2', nome: 'Rosa', numero: '+5511900000022' },
+    ]);
+  });
+
+  it('lista vazia da família limpa os contatos do celular', async () => {
+    await marcarPareado();
+    m(api).mockResolvedValue({ eventosRecebidos: [], config: config2 });
+    await sincronizar();
+    expect(nativo.gravarContatos).toHaveBeenCalledWith([]);
   });
 
   it('aplica a configuração nova', async () => {

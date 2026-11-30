@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
 import Contatos from '../app/contatos';
 import * as nativo from '../modules/protecao-android';
+import { assinarConfig } from '../src/avisoConfig';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn() },
@@ -12,6 +13,7 @@ jest.mock('expo-router', () => ({
   },
 }));
 jest.mock('../modules/protecao-android', () => ({ contatos: jest.fn() }));
+jest.mock('../src/avisoConfig', () => ({ assinarConfig: jest.fn(() => jest.fn()) }));
 
 const mock = (f: unknown) => f as jest.Mock;
 const ana = { id: '1', nome: 'Ana', numero: '+5511987654321', relacao: 'Filha' };
@@ -70,5 +72,20 @@ describe('tela de contatos', () => {
     expect(screen.getByText('Rosa')).toBeTruthy();
     expect(screen.getByText('Pedro')).toBeTruthy();
     expect(screen.queryByText('null')).toBeNull();
+  });
+});
+
+describe('contatos vindos da família', () => {
+  it('a lista troca na hora quando chega uma configuração nova, sem reabrir a tela', async () => {
+    let aoMudar: () => void = () => undefined;
+    mock(assinarConfig).mockImplementation((f) => {
+      aoMudar = f;
+      return jest.fn();
+    });
+    await render(<Contatos />);
+    expect(screen.queryByText('Rosa')).toBeNull();
+    mock(nativo.contatos).mockReturnValue([ana, { id: '3', nome: 'Rosa', numero: '+5511900000022' }]);
+    await act(async () => aoMudar());
+    expect(screen.getByText('Rosa')).toBeTruthy();
   });
 });
