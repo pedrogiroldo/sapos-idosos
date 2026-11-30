@@ -3,7 +3,17 @@ import { useContext, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
-import { abrirAcessibilidade, abrirInfoDoApp, confirmarTotp, gerarSegredoTotp, numeroDoAparelho } from '../modules/protecao-android';
+import {
+  abrirAcessibilidade,
+  abrirAcessoNotificacoes,
+  abrirInfoDoApp,
+  abrirTravaDoAndroid,
+  acessoNotificacoesLigado,
+  confirmarTotp,
+  estadoTrava,
+  gerarSegredoTotp,
+  numeroDoAparelho,
+} from '../modules/protecao-android';
 import { Botao } from '../src/componentes/Botao';
 import { configurarAssistente, type ResultadoAssistente } from '../src/configurarAssistente';
 import { executarPasso, ORDEM, proximaPendente, usePermissoes, type Passo, type PassoProtecao } from '../src/estadoPermissoes';
@@ -45,9 +55,29 @@ const PASSOS: Record<Exclude<Passo, 'assistente'>, { frase: string; botao: strin
 // "Fazer isso depois" nos passos opcionais (assistente e vigia) vale até o app fechar.
 let pulouPrender = false;
 let pulouAssistente = false;
+let pulouMensagens = false;
 export function reiniciarPassoBloqueio() {
   pulouPrender = false;
   pulouAssistente = false;
+  pulouMensagens = false;
+}
+
+// Tela de bloqueio: a trava do Android precisa ficar em "Nenhum". Se não der para ler, não trava o preparo.
+function senhaPendente(): boolean {
+  try {
+    const trava = estadoTrava();
+    return !!trava && (trava.comSenha || trava.viuTrava);
+  } catch {
+    return false;
+  }
+}
+
+function avisoMensagensLigado(): boolean {
+  try {
+    return acessoNotificacoesLigado();
+  } catch {
+    return true;
+  }
 }
 
 const FALHA_ASSISTENTE = 'Não deu para ligar a assistente agora. As outras proteções continuam.';
@@ -113,6 +143,9 @@ export default function PrimeiraExecucao() {
   const { estado, reler } = usePermissoes();
   const { estado: vigia } = useVigia();
   const [tentouPrender, setTentouPrender] = useState(false);
+  const [tentouMensagens, setTentouMensagens] = useState(false);
+  // Força reler a trava e o aviso depois de "Fazer isso depois" (o vigia relê ao voltar ao app).
+  const [, setPulou] = useState(0);
   // Depois do primeiro toque o passo da assistente fica na tela até dar certo (ou a pessoa sair).
   const [naAssistente, setNaAssistente] = useState(false);
   // Vindo do painel de demo, o passo da assistente aparece direto.
@@ -142,6 +175,58 @@ export default function PrimeiraExecucao() {
   if (!passo) {
     // Fora de ORDEM: o passo do vigia não conta no "Passo N de M".
     if (!vigia || vigia.vigiaLigado || pulouPrender) return <Redirect href="/inicio" />;
+    // Tela de bloqueio: antes de prender, porque depois o app não abre configurações do Android.
+    if (senhaPendente()) {
+      return (
+        <Tela
+          topo={<Text style={[texto.label, styles.contadorTexto]}>Tela de bloqueio</Text>}
+          titulo="Tirar a senha da tela"
+          botoes={
+            <Botao variante="escuro" altura={112} rotulo="Abrir a tela de bloqueio" onPress={() => abrirTravaDoAndroid()} />
+          }
+        >
+          <Frase>Assim o celular abre com um toque. Na próxima tela, escolha Nenhum.</Frase>
+        </Tela>
+      );
+    }
+    if (!pulouMensagens && !avisoMensagensLigado()) {
+      return (
+        <Tela
+          topo={<Text style={[texto.label, styles.contadorTexto]}>Tela de bloqueio</Text>}
+          titulo="Avisar das mensagens"
+          botoes={
+            <>
+              <Botao
+                variante="escuro"
+                altura={112}
+                rotulo="Ligar o aviso"
+                onPress={() => {
+                  setTentouMensagens(true);
+                  abrirAcessoNotificacoes();
+                }}
+              />
+              {tentouMensagens ? (
+                <Botao variante="contorno" altura={96} rotulo="Abrir informações" onPress={() => abrirInfoDoApp()} />
+              ) : null}
+              <Botao
+                variante="contorno"
+                altura={96}
+                rotulo="Fazer isso depois"
+                onPress={() => {
+                  pulouMensagens = true;
+                  setPulou((n) => n + 1);
+                }}
+              />
+            </>
+          }
+        >
+          <Frase>
+            Para a tela de bloqueio dizer quando chegar mensagem no WhatsApp. Ligue o App família na próxima tela.
+          </Frase>
+          {tentouMensagens ? <Frase forte>{AJUDA_RESTRITA}</Frase> : null}
+        </Tela>
+      );
+    }
     return (
       <Tela
         topo={<Text style={[texto.label, styles.contadorTexto]}>Último passo</Text>}

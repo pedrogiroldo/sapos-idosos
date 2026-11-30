@@ -42,6 +42,10 @@ jest.mock('../modules/protecao-android', () => ({
   assistenteLigada: jest.fn(),
   pedirPapelDiscador: jest.fn(),
   numeroDoAparelho: jest.fn(),
+  estadoTrava: jest.fn(),
+  abrirTravaDoAndroid: jest.fn(),
+  acessoNotificacoesLigado: jest.fn(),
+  abrirAcessoNotificacoes: jest.fn(),
 }));
 jest.mock('../src/configurarAssistente', () => ({ configurarAssistente: jest.fn() }));
 
@@ -84,6 +88,8 @@ beforeEach(() => {
   mock(configurarAssistente).mockResolvedValue('ligada');
   abrirIntent.mockReset().mockResolvedValue({ resultCode: 0 });
   mock(nativo.estadoVigia).mockReturnValue({ vigiaLigado: true, ativo: true });
+  mock(nativo.estadoTrava).mockReturnValue({ comSenha: false, viuTrava: false });
+  mock(nativo.acessoNotificacoesLigado).mockReturnValue(true);
 });
 
 describe('proximaPendente', () => {
@@ -415,6 +421,61 @@ describe('primeira execução', () => {
       await render(<PrimeiraExecucao />);
       await fireEvent.press(await screen.findByText('Fazer isso depois'));
       expect(router.replace).toHaveBeenCalledWith('/inicio');
+    });
+  });
+
+  describe('tela de bloqueio: senha e aviso das mensagens', () => {
+    beforeEach(() => mock(nativo.estadoVigia).mockReturnValue({ vigiaLigado: false, ativo: false }));
+
+    it('pede para tirar a senha antes de prender', async () => {
+      mock(nativo.estadoTrava).mockReturnValue({ comSenha: true, viuTrava: false });
+      await render(<PrimeiraExecucao />);
+      expect(await screen.findByText('Tirar a senha da tela')).toBeTruthy();
+      expect(screen.getByText('Assim o celular abre com um toque. Na próxima tela, escolha Nenhum.')).toBeTruthy();
+      await fireEvent.press(screen.getByText('Abrir a tela de bloqueio'));
+      expect(nativo.abrirTravaDoAndroid).toHaveBeenCalled();
+    });
+
+    it('senha não tem Fazer isso depois', async () => {
+      mock(nativo.estadoTrava).mockReturnValue({ comSenha: true, viuTrava: false });
+      await render(<PrimeiraExecucao />);
+      await screen.findByText('Tirar a senha da tela');
+      expect(screen.queryByText('Fazer isso depois')).toBeNull();
+    });
+
+    it('viu a trava conta como pendente', async () => {
+      mock(nativo.estadoTrava).mockReturnValue({ comSenha: false, viuTrava: true });
+      await render(<PrimeiraExecucao />);
+      expect(await screen.findByText('Tirar a senha da tela')).toBeTruthy();
+    });
+
+    it('pede o aviso das mensagens depois da senha', async () => {
+      mock(nativo.acessoNotificacoesLigado).mockReturnValue(false);
+      await render(<PrimeiraExecucao />);
+      expect(await screen.findByText('Avisar das mensagens')).toBeTruthy();
+      expect(
+        screen.getByText(
+          'Para a tela de bloqueio dizer quando chegar mensagem no WhatsApp. Ligue o App família na próxima tela.',
+        ),
+      ).toBeTruthy();
+      await fireEvent.press(screen.getByText('Ligar o aviso'));
+      expect(nativo.abrirAcessoNotificacoes).toHaveBeenCalled();
+    });
+
+    it('pular mensagens leva a Prender o celular', async () => {
+      mock(nativo.acessoNotificacoesLigado).mockReturnValue(false);
+      await render(<PrimeiraExecucao />);
+      await fireEvent.press(await screen.findByText('Fazer isso depois'));
+      expect(await screen.findByText('Prender o celular no app')).toBeTruthy();
+    });
+
+    it('com o celular preso não mostra os passos novos', async () => {
+      mock(nativo.estadoVigia).mockReturnValue({ vigiaLigado: true, ativo: true });
+      mock(nativo.estadoTrava).mockReturnValue({ comSenha: true, viuTrava: false });
+      mock(nativo.acessoNotificacoesLigado).mockReturnValue(false);
+      await render(<PrimeiraExecucao />);
+      await waitFor(() => expect(mockRedirect).toHaveBeenCalledWith('/inicio'));
+      expect(screen.queryByText('Tirar a senha da tela')).toBeNull();
     });
   });
 
