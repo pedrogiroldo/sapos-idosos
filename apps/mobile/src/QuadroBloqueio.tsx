@@ -66,7 +66,12 @@ export function AreaLiberar({ aoLiberar }: { aoLiberar: () => void }) {
   const [codigo, setCodigo] = useState('');
   const [aviso, setAviso] = useState<string | null>(null);
 
+  // Só confere com os 4 dígitos: cada conferência conta tentativa, e 5 erros travam por 5 min
+  // (o mesmo contador do destravar do launcher).
+  const completo = /^\d{4}$/.test(codigo.trim());
+
   const tentarLiberar = () => {
+    if (!completo) return;
     const resultado = liberar(codigo.trim());
     if (resultado === 'liberado') {
       aoLiberar();
@@ -102,8 +107,10 @@ export function AreaLiberar({ aoLiberar }: { aoLiberar: () => void }) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Liberar"
+        accessibilityState={{ disabled: !completo }}
+        disabled={!completo}
         onPress={tentarLiberar}
-        style={[styles.botao, styles.ligar]}
+        style={[styles.botao, completo ? styles.ligar : styles.desabilitado]}
       >
         <Text style={[texto.label, { color: cor.inkInverse }]}>Liberar</Text>
       </Pressable>
@@ -135,6 +142,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: espaco[3],
   },
   ligar: { backgroundColor: cor.fnLigar },
+  desabilitado: { backgroundColor: cor.desabilitado },
   contorno: { backgroundColor: cor.surfaceRaised, borderWidth: 3, borderColor: cor.ink },
   campo: {
     minHeight: tamanho.alvoMin,

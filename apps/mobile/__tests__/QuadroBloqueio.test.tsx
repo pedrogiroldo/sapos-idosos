@@ -93,3 +93,29 @@ describe('cores do quadro', () => {
     expect(titulo.color).toBe(senior.cor.ink);
   });
 });
+
+// Toque em "Liberar" sem os 4 dígitos contava como erro e podia travar o código por 5 min,
+// inclusive para o responsável (code review, 30/11).
+describe('código incompleto', () => {
+  it.each(['', '12', '123'])('"Liberar" fica desativado com "%s" e não gasta tentativa', async (parcial) => {
+    await render(<AreaLiberar aoLiberar={jest.fn()} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Responsável: liberar' }));
+    await fireEvent.changeText(screen.getByLabelText('Código de 4 números'), parcial);
+    const botao = screen.getByRole('button', { name: 'Liberar' });
+    expect(botao.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    await fireEvent.press(botao);
+    expect(nativo.liberar).not.toHaveBeenCalled();
+  });
+
+  it('com 4 dígitos, "Liberar" confere', async () => {
+    mock(nativo.liberar).mockReturnValue('codigo_errado');
+    await render(<AreaLiberar aoLiberar={jest.fn()} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Responsável: liberar' }));
+    await fireEvent.changeText(screen.getByLabelText('Código de 4 números'), '4321');
+    expect(screen.getByRole('button', { name: 'Liberar' }).props.accessibilityState).toEqual(
+      expect.objectContaining({ disabled: false }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Liberar' }));
+    expect(nativo.liberar).toHaveBeenCalledWith('4321');
+  });
+});
