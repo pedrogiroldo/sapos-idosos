@@ -2,7 +2,7 @@
 
 App família anti-golpe (Hack Brasil 2026, trilha Cibersegurança). Instalado pelo filho ou neto no celular do idoso, junta um launcher simplificado, o aviso de ligações de números denunciados e a **proteção do WhatsApp**.
 
-A proteção lê as mensagens que o idoso recebe enquanto o WhatsApp está aberto. Quando uma delas é golpe, o celular mostra **"Pare. É golpe."**, com os motivos e o que fazer. O app também pausa o WhatsApp, o Facebook e o SMS até o responsável liberar.
+A proteção lê as mensagens que o idoso recebe enquanto o WhatsApp está aberto. Quando uma delas é golpe, o app pausa o WhatsApp, o Facebook e o SMS até o responsável liberar, e a tela inicial mostra o motivo, o que fazer e os contatos de emergência.
 
 ## Como o verificador decide
 
@@ -58,9 +58,7 @@ pnpm --filter api test && pnpm --filter api test:e2e   # e2e precisa do Postgres
 2. **O dicionário é o portão:** mensagem sem nenhum sinal (dinheiro, Pix, link, código, "troquei de número", banco ou INSS…) não sai do celular e não gera nada. O dicionário (`packages/regras/src/sinais.ts`) foi ampliado com uma coletânea dos golpes mais comuns no Brasil (Febraban, Aliança Nacional de Combate a Fraudes Bancárias Digitais/MJ, Serasa): falsa central e compra suspeita, valores a receber, CPF irregular, Receita, Detran e FGTS, falsa taxa de encomenda, falso emprego e renda extra, pedido de foto íntima, Pix "por engano", ameaças e prazos, prêmios. Cada termo tem teste dos dois lados, o golpe e a frase de família parecida (`coletanea.test.ts`).
 3. **Regras no celular, sobre as últimas 5 mensagens recebidas:** pegam o golpe dividido em várias mensagens ("troquei de número" e depois "faz um Pix"). Combinação forte é golpe na hora, sem internet.
 4. **IA só na dúvida:** vão para a API apenas as mensagens que têm sinal, mascaradas. No máximo uma chamada a cada 10 s.
-5. **Alerta:**
-   - golpe gera a notificação "Pare. É golpe.", no máximo uma por conversa a cada 10 minutos; o toque abre as instruções e o botão "Ligar para o Pedro";
-   - "sem certeza" e "parece seguro" não mostram nada.
+5. **Sem notificação:** golpe não gera notificação para o idoso; a reação é só o bloqueio abaixo. "Sem certeza" e "parece seguro" não mostram nada. A família recebe na próxima sincronização só o tipo do golpe e a hora.
 6. **Bloqueio (golpe das regras ou da IA, que entende gírias e jeitos de falar fora do dicionário):**
    - o WhatsApp fecha e a tela inicial mostra o quadro "WhatsApp, Facebook e SMS estão pausados.", com "Ligar para o Pedro" e 190, 192 e 193;
    - abrir o WhatsApp, o Facebook, o Messenger ou o SMS volta para a tela inicial;
@@ -80,7 +78,7 @@ Na primeira execução do app (ou em **"Falta ativar a proteção"** na tela ini
 2. **Cadastrar o responsável:** antes, o responsável precisa **instalar o Google Authenticator no celular dele** (grátis, na Play Store ou na App Store). Só ele libera o bloqueio, e sempre pelo código desse app. O App família mostra uma chave de 32 letras.
    - No celular do responsável, abra o Google Authenticator, toque em **+ → Inserir chave de configuração**, use a conta "App família", digite a chave e deixe o tipo **baseada em tempo**.
    - Digite no celular do idoso o primeiro código para confirmar. Depois disso, a chave não aparece mais.
-   - Sem responsável cadastrado, o app só avisa e não bloqueia, porque ninguém conseguiria liberar.
+   - Sem responsável cadastrado, o app não bloqueia (ninguém conseguiria liberar) e, como não há mais notificação, o idoso não vê nada: só a família recebe o registro do golpe.
 
 Para liberar: no pé da tela inicial, **"Responsável: liberar"** e o código do momento no Google Authenticator.
 

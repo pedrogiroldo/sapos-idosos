@@ -101,7 +101,6 @@ class ProtecaoAndroidModule : Module() {
 
   private fun temPapel() = roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
 
-
   private fun permitido(permissao: String) =
     ContextCompat.checkSelfPermission(context, permissao) == PackageManager.PERMISSION_GRANTED
 
@@ -584,10 +583,6 @@ class ProtecaoAndroidModule : Module() {
       val atividade = appContext.currentActivity
       if (atividade != null) atividade.startActivity(intent)
       else context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
-
-    Function("mostrarAlertaMensagem") { resultadoJson: String, conversa: String ->
-      AlertaMensagem.mostrar(context, resultadoJson, conversa)
     }
 
     // Golpe (das regras ou da IA): pausa os apps. Sem chave do responsável não bloqueia (false).

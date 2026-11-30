@@ -27,8 +27,8 @@ let relogio = 0;
 function acoes(
   fetch?: jest.Mock,
   bloqueou = true,
-): Acoes & { notificar: jest.Mock; bloquear: jest.Mock; registrar: jest.Mock } {
-  return { notificar: jest.fn(), bloquear: jest.fn(() => bloqueou), registrar: jest.fn(), agora: () => relogio, fetch };
+): Acoes & { bloquear: jest.Mock; registrar: jest.Mock } {
+  return { bloquear: jest.fn(() => bloqueou), registrar: jest.fn(), agora: () => relogio, fetch };
 }
 // `chaves`: identidade de cada mensagem do contexto (texto + horário da bolha), vinda do leitor.
 const chave = (t: string) => `21:00|${t}`;
@@ -40,16 +40,16 @@ beforeEach(() => {
   reiniciarLimiteIa();
 });
 
-test('sem sinal nas novas: não chama fetch nem notifica', async () => {
+test('sem sinal nas novas: não chama fetch nem bloqueia', async () => {
   const fetch = jest.fn();
   const a = acoes(fetch);
   await analisarMensagens(novas('Bom dia, mãe!'), a);
   expect(fetch).not.toHaveBeenCalled();
-  expect(a.notificar).not.toHaveBeenCalled();
   expect(a.bloquear).not.toHaveBeenCalled();
 });
 
-test('golpe das regras: bloqueia e notifica, sem fetch', async () => {
+// Golpe só bloqueia: o idoso não recebe notificação (decisão do João, 30/11).
+test('golpe das regras: bloqueia, sem fetch e sem notificação', async () => {
   const fetch = jest.fn();
   const a = acoes(fetch);
   await analisarMensagens(novas(CASO_BASE), a);
@@ -60,7 +60,6 @@ test('golpe das regras: bloqueia e notifica, sem fetch', async () => {
     [chave(CASO_BASE)],
     CONVERSA,
   );
-  expect(a.notificar).toHaveBeenCalledWith(expect.objectContaining({ veredito: 'golpe' }), CONVERSA);
 });
 
 test('golpe dividido em duas mensagens: bloqueia', async () => {
@@ -75,7 +74,6 @@ test('golpe dividido em duas mensagens: bloqueia', async () => {
     ['Oi mãe, troquei de número. Salva esse.', 'Consegue fazer um Pix de R$ 1.800 pra mim?'].map(chave),
     CONVERSA,
   );
-  expect(a.notificar).toHaveBeenCalledTimes(1);
 });
 
 test('dúvida: o corpo do fetch só tem as mensagens com sinal, mascaradas', async () => {
@@ -92,26 +90,23 @@ test('dúvida: o corpo do fetch só tem as mensagens com sinal, mascaradas', asy
 
 // A IA entende gírias e jeitos de falar que o dicionário não cobre: golpe dela também bloqueia
 // (pedido do João, 29/11). Ela só é chamada quando a mensagem já passou pelo portão de sinais.
-test('golpe da IA: bloqueia e notifica', async () => {
+test('golpe da IA: bloqueia', async () => {
   const a = acoes(jest.fn(() => respostaJson(GOLPE_IA)));
   await analisarMensagens(novas('É urgente, responde logo'), a);
   expect(a.bloquear).toHaveBeenCalledWith(GOLPE_IA, [chave('É urgente, responde logo')], CONVERSA);
-  expect(a.notificar).toHaveBeenCalledWith(GOLPE_IA, CONVERSA);
 });
 
-test('sem certeza da IA: não notifica', async () => {
+test('sem certeza da IA: não bloqueia', async () => {
   const a = acoes(jest.fn(() => respostaJson(SEM_CERTEZA_IA)));
   await analisarMensagens(novas('É urgente, responde logo'), a);
-  expect(a.notificar).not.toHaveBeenCalled();
   expect(a.bloquear).not.toHaveBeenCalled();
 });
 
-test('parece seguro da IA: não notifica nem bloqueia', async () => {
+test('parece seguro da IA: não bloqueia', async () => {
   const a = acoes(
     jest.fn(() => respostaJson({ veredito: 'parece_seguro', frase: 'Parece comum.', motivos: [], origem: 'ia' })),
   );
   await analisarMensagens(novas('É urgente, responde logo'), a);
-  expect(a.notificar).not.toHaveBeenCalled();
   expect(a.bloquear).not.toHaveBeenCalled();
 });
 
@@ -129,7 +124,6 @@ test('segunda chamada à IA em menos de 10 s não sai', async () => {
 test('falha de rede: resolve sem lançar', async () => {
   const a = acoes(jest.fn(() => Promise.reject(new Error('sem rede'))));
   await expect(analisarMensagens(novas('É urgente, responde logo'), a)).resolves.toBeUndefined();
-  expect(a.notificar).not.toHaveBeenCalled();
 });
 
 test('falha de uma ação nativa: resolve sem lançar', async () => {

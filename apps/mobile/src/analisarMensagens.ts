@@ -16,7 +16,6 @@ import { verificar } from './verificador';
 export type Pedido = { novas: string[]; contexto: string[]; chaves: string[]; conversa: string };
 
 export type Acoes = {
-  notificar(r: ResultadoVerificacao, conversa: string): void;
   /** true quando pausou os apps; false sem código do responsável ou na carência depois de liberar. */
   bloquear(r: ResultadoVerificacao, chaves: string[], conversa: string): boolean;
   /** Põe o evento na fila que vai para a família na próxima sincronização. */
@@ -34,10 +33,10 @@ export const reiniciarLimiteIa = (): void => {
 
 const temSinal = (texto: string) => extrairSinais(texto).length > 0;
 
-// Golpe achado: pausa (se der), notifica e conta para a família só o tipo e a hora.
+// Golpe achado: pausa os apps (se der) e conta para a família só o tipo e a hora.
+// O idoso não recebe notificação: a reação é o bloqueio (decisão do João, 30/11).
 function agirNoGolpe(resultado: ResultadoVerificacao, p: Pedido, acoes: Acoes) {
   const bloqueou = acoes.bloquear(resultado, p.chaves, p.conversa);
-  acoes.notificar(resultado, p.conversa);
   const agora = acoes.agora();
   acoes.registrar({
     id: `msg-${agora.toString(36)}-${Math.random().toString(36).slice(2, 10)}`,

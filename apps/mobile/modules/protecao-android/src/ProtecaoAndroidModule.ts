@@ -60,7 +60,6 @@ declare class ProtecaoAndroidModule extends NativeModule<Eventos> {
   restaurarCelular(): void;
   leitorAtivo(): boolean;
   abrirConfiguracaoAcessibilidade(): void;
-  mostrarAlertaMensagem(resultadoJson: string, conversa: string): void;
   bloquear(motivo: string, frase: string, chaves: string[], conversa: string): boolean;
   estadoBloqueio(): EstadoBloqueio;
   liberar(codigo: string): ResultadoLiberar;
