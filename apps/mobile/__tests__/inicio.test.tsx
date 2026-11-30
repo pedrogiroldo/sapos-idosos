@@ -82,7 +82,7 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 describe('tela inicial', () => {
-  it('mostra relógio, data, faixa do celular e os 6 blocos, sem "Isso é golpe?"', async () => {
+  it('mostra relógio, data, faixa do celular, os 6 blocos e Emergência, sem "Isso é golpe?"', async () => {
     await render(<Inicio />);
     expect(await screen.findByText('14:30')).toBeTruthy();
     expect(screen.getByText('Quinta-feira, 19 de novembro')).toBeTruthy();
@@ -94,6 +94,13 @@ describe('tela inicial', () => {
       expect(screen.getByText(rotulo)).toBeTruthy();
     }
     expect(screen.queryByText('Isso é golpe?')).toBeNull();
+    expect(screen.getByText('Emergência')).toBeTruthy();
+  });
+
+  it('"Emergência" abre a tela de emergência', async () => {
+    await render(<Inicio />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Emergência' }));
+    expect(router.push).toHaveBeenCalledWith('/emergencia');
   });
 
   it('atualiza o relógio a cada minuto', async () => {
@@ -416,6 +423,8 @@ describe('bloqueio de mensagens', () => {
     expect(screen.getByText('Número novo pedindo dinheiro')).toBeTruthy();
     expect(screen.queryByText('WhatsApp')).toBeNull();
     for (const atalho of ['Ligar', 'Tirar foto', 'Gravar vídeo', 'Ver fotos', 'Alarmes']) expect(screen.getByText(atalho)).toBeTruthy();
+    // A emergência continua à mão durante o bloqueio de mensagens.
+    expect(screen.getByText('Emergência')).toBeTruthy();
     expect(router.push).not.toHaveBeenCalled();
   });
 

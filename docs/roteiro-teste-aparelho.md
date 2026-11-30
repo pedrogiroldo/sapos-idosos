@@ -241,6 +241,19 @@ Com o bloqueio ligado, a partir da tela inicial:
 - Confira a porcentagem da faixa com a do Android; o ícone enche na mesma proporção.
 - Com 15% ou menos e sem cabo: a faixa fica escura e diz "Carregar".
 - Ligue o cabo: aparece "Carregando", com um raio no ícone, mesmo com a bateria fraca.
+
+### (p) Emergência
+
+- Na tela inicial, toque no botão vermelho "Emergência". Esperado: tela "Emergência" com o contato de ajuda
+  (o que a família marcou como "Ajuda" no app dela) e SAMU 192, Bombeiros 193 e Polícia 190.
+- Sem contato marcado como "Ajuda" (ou sem parear): "Peça para a família colocar o contato de quem cuida de você."
+- Toque em "SAMU". Esperado: "Ligar para o SAMU?" e nada liga ainda. "Não, voltar" volta à lista.
+- **Não ligue de verdade para 190, 192 ou 193.** Confira só que "Sim, ligar" abre o discador com o número
+  (sem o app ser o Telefone padrão) e cancele antes de chamar.
+- Toque no contato de ajuda e em "Sim, ligar". Esperado: liga; no app da família aparece "Pediu ajuda" (até ~1 min depois).
+- Com o vigia ligado: o discador abre e não é fechado.
+- Com WhatsApp, Facebook e SMS pausados por golpe, o botão "Emergência" continua na tela inicial.
+
 ## Modo responsável (issue #5)
 
 O celular testado fica no modo **idoso**. O lado do **responsável** pode ser outro celular Android
@@ -367,6 +380,7 @@ Uma linha por passo. Preencher "Resultado" com OK / FALHOU / PARCIAL.
 | m | Wi-Fi no app | | |
 | n | Alarmes | | |
 | o | Bateria | | |
+| p | Emergência | | |
 | — | Android 10 (Wi-Fi por sugestão) | não testado | Sem aparelho com Android 10 na equipe. A sugestão pede aprovação numa notificação, que o vigia fecha: esperar "Não deu certo" mesmo com a senha certa. |
 | i | Escolher o modo e parear | | |
 | ii | Ver a proteção à distância | | |

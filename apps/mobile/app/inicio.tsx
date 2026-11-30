@@ -7,6 +7,7 @@ import {
   Image as Foto,
   MessageCircle,
   Phone,
+  Siren,
   Video,
   Wifi,
   WifiOff,
@@ -312,6 +313,16 @@ export default function Inicio() {
           ))}
         </View>
 
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Emergência"
+          onPress={() => router.push('/emergencia')}
+          style={styles.emergencia}
+        >
+          <Siren size={34} color={cor.inkInverse} strokeWidth={2.4} />
+          <Text style={[texto.action, { color: cor.inkInverse }]}>Emergência</Text>
+        </Pressable>
+
         {bloqueado ? <AreaLiberar aoLiberar={mensagens.reler} /> : null}
     </ScrollView>
   );
@@ -401,6 +412,15 @@ const styles = StyleSheet.create({
   // Três linhas iguais que dividem o espaço que sobra: nada sai da tela.
   grade: { flex: 1, gap: espaco[3] },
   linha: { flex: 1, flexDirection: 'row', gap: espaco[3] },
+  emergencia: {
+    minHeight: tamanho.alvoMin,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: espaco[3],
+    backgroundColor: cor.sos,
+    borderRadius: raio.lg,
+  },
   bloco: {
     flex: 1,
     borderRadius: raio.lg,
