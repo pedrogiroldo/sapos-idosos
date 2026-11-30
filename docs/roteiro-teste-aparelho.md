@@ -200,7 +200,7 @@ Com o bloqueio ligado, a partir da tela inicial:
 ### (m) Wi-Fi no app
 
 - Na tela inicial, sem internet (desligue o Wi-Fi e os dados), toque em "Sem internet".
-  Esperado: "Escolha a internet" pede a permissão (localização ou dispositivos por perto), procura e lista as redes.
+  Esperado: "Escolha a internet" pede a localização (e, no Android 13+, também dispositivos por perto), procura e lista as redes.
 - Escolha uma rede com senha, digite a senha certa, toque em "Conectar".
   Na primeira vez aparece "Falta só um toque"; toque em "Entendi". Na janela do Android "Salvar esta rede?", toque em "Salvar".
   Esperado: "Conectando…" e depois "Pronto!". A janela do Android não é fechada pelo vigia.
