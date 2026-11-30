@@ -1,7 +1,7 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Lock } from 'lucide-react-native';
-import { useContext, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useContext, useEffect, useState } from 'react';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { restaurarCelular } from '../modules/protecao-android';
@@ -21,6 +21,21 @@ export default function CodigoResponsavel() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
 
+  // O app é a tela inicial: o botão de início do Android não troca de rota. O menu liberado não pode
+  // ficar aberto esperando outra pessoa; ao sair da tela ou ir para o fundo, volta ao teclado vazio.
+  const fechar = useCallback(() => {
+    setMenu(false);
+    setDigitos('');
+    setAviso(null);
+  }, []);
+  useFocusEffect(useCallback(() => fechar, [fechar]));
+  useEffect(() => {
+    const assinatura = AppState.addEventListener('change', (s) => {
+      if (s === 'background') fechar();
+    });
+    return () => assinatura.remove();
+  }, [fechar]);
+
   const apertar = (t: string) => {
     setAviso(null);
     setDigitos((d) => (t === 'Apagar' ? d.slice(0, -1) : (d + t).slice(0, TAMANHO)));
@@ -29,6 +44,7 @@ export default function CodigoResponsavel() {
   const liberar = () => {
     const r = conferirCodigo(digitos);
     if (r === 'certo') {
+      setDigitos('');
       setMenu(true);
       return;
     }
@@ -55,7 +71,9 @@ export default function CodigoResponsavel() {
   if (menu) {
     return (
       <View style={[styles.tela, { paddingTop: topo }]}>
-        <Text style={[texto.label, { color: cor.ink }]}>Código certo</Text>
+        <Text accessibilityRole="header" style={[texto.label, { color: cor.ink }]}>
+          Código certo
+        </Text>
         <View style={styles.flex} />
         <Botao rotulo="Voltar ao celular normal" variante="escuro" altura={112} onPress={voltarAoNormal} />
         <Botao rotulo="Painel de demonstração" variante="contorno" altura={96} onPress={() => router.replace('/demo')} />
