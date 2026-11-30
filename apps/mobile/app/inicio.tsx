@@ -26,6 +26,7 @@ import { consumirPrimeiraVisita, proximaPendente, usePermissoes } from '../src/e
 import { corDoContato, inicial } from '../src/contatos';
 import { useLanterna } from '../src/lanterna';
 import { senior } from '../src/temaSenior';
+import { lerModo, lerPareado } from '../src/modo';
 
 const { cor, texto, espaco, raio, tamanho } = senior;
 
@@ -117,6 +118,26 @@ function useBloqueioMensagens() {
   return { estado, reler };
 }
 
+// O launcher do idoso só existe depois de parear (mesma regra da rota inicial). Um link ou a
+// pilha antiga podem abrir /inicio antes disso: aí vai para o parear da primeira vez.
+function useSemParear(): boolean {
+  const [semParear, setSemParear] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      let vivo = true;
+      (async () => (await lerModo()) === 'idoso' && !(await lerPareado()))()
+        .catch(() => false)
+        .then((r) => {
+          if (vivo) setSemParear(r);
+        });
+      return () => {
+        vivo = false;
+      };
+    }, []),
+  );
+  return semParear;
+}
+
 type Perdida = { nome: string; numero: string; quantidade: number };
 
 // Perdida mais recente de um contato da lista; sem ela (ou se o nativo falhar) não há faixa.
@@ -180,6 +201,7 @@ export default function Inicio() {
   const agora = useAgora();
   const celular = useEstadoCelular();
   const lanterna = useLanterna();
+  const semParear = useSemParear();
   const redirecionar = useRef<boolean | null>(null);
   const abrindo = useRef(false);
   // Sem provider (testes) não há recuo; no app o expo-router fornece.
@@ -194,6 +216,7 @@ export default function Inicio() {
     }, []),
   );
 
+  if (semParear) return <Redirect href="/parear?primeira=1" />;
   // A tela é sempre clara, mesmo com o celular em modo escuro.
   if (!estado) return <View testID="tela-inicio" style={styles.tela} />;
   const pendente = proximaPendente(estado) !== null;

@@ -139,6 +139,17 @@ describe('3b · código do responsável', () => {
     await fireEvent.press(botao('Liberar o celular'));
     expect(screen.getByText('Este celular ainda não recebeu o código. Ligue a internet e tente de novo.')).toBeTruthy();
     expect(sincronizar).toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('sem código e sem parear vai para o parear da primeira vez', async () => {
+    responder('sem_codigo');
+    (sincronizar as jest.Mock).mockResolvedValueOnce('nao_pareado');
+    await render(<CodigoResponsavel />);
+    await digitar('1234');
+    await fireEvent.press(botao('Liberar o celular'));
+    await act(async () => undefined);
+    expect(router.replace).toHaveBeenCalledWith('/parear?primeira=1');
   });
 });
 

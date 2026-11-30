@@ -8,6 +8,9 @@ jest.mock('expo-router', () => ({
   Redirect: () => null,
   useFocusEffect: jest.fn(),
 }));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
 jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
 jest.mock('expo-battery', () => ({
   getBatteryLevelAsync: jest.fn().mockResolvedValue(0.8),

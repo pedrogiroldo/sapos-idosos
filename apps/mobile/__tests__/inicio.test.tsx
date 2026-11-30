@@ -7,6 +7,7 @@ import { useEstadoCelular } from '../src/estadoCelular';
 import { consumirPrimeiraVisita, reiniciarEstadoDaExecucao } from '../src/estadoPermissoes';
 import { reiniciarLanterna } from '../src/lanterna';
 import { marcarRestaurado, reiniciarRestaurado } from '../src/vigia';
+import { lerModo, lerPareado } from '../src/modo';
 import * as nativo from '../modules/protecao-android';
 
 const mockRedirect = jest.fn();
@@ -44,6 +45,7 @@ jest.mock('../modules/protecao-android', () => ({
   abrirConfiguracaoAcessibilidade: jest.fn(),
   perdidaDeContato: jest.fn(),
 }));
+jest.mock('../src/modo', () => ({ lerModo: jest.fn(), lerPareado: jest.fn() }));
 jest.mock('../src/estadoCelular', () => ({
   BATERIA_FRACA: 15,
   useEstadoCelular: jest.fn(),
@@ -78,6 +80,8 @@ beforeEach(() => {
   mock(nativo.estadoVigia).mockReturnValue({ vigiaLigado: false, ativo: false });
   mock(nativo.estadoBloqueio).mockReturnValue({ bloqueado: false, motivo: null, frase: null });
   reiniciarRestaurado();
+  mock(lerModo).mockResolvedValue('idoso');
+  mock(lerPareado).mockResolvedValue(true);
 });
 afterEach(() => jest.useRealTimers());
 
@@ -350,6 +354,30 @@ describe('tela inicial', () => {
     marcarRestaurado();
     await render(<Inicio />);
     await waitFor(() => expect(mockRedirect).toHaveBeenCalledWith('/celular-liberado'));
+  });
+});
+
+describe('idoso sem parear', () => {
+  it('vai para o parear da primeira vez (com o Voltar)', async () => {
+    mock(lerPareado).mockResolvedValue(false);
+    await render(<Inicio />);
+    await waitFor(() => expect(mockRedirect).toHaveBeenCalledWith('/parear?primeira=1'));
+  });
+
+  it('pareado, fica no início', async () => {
+    await render(<Inicio />);
+    await screen.findByText('Alarmes');
+    await act(async () => undefined);
+    expect(mockRedirect).not.toHaveBeenCalledWith('/parear?primeira=1');
+  });
+
+  it('no modo responsável não manda parear', async () => {
+    mock(lerModo).mockResolvedValue('responsavel');
+    mock(lerPareado).mockResolvedValue(false);
+    await render(<Inicio />);
+    await screen.findByText('Alarmes');
+    await act(async () => undefined);
+    expect(mockRedirect).not.toHaveBeenCalledWith('/parear?primeira=1');
   });
 });
 

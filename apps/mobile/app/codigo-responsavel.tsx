@@ -37,8 +37,13 @@ export default function CodigoResponsavel() {
     else if (r === 'travado') setAviso('Muitas tentativas. Espere 5 minutos e tente de novo.');
     else {
       setAviso('Este celular ainda não recebeu o código. Ligue a internet e tente de novo.');
-      // Idoso pareado antes do código existir: busca o código agora.
-      sincronizar().catch(() => undefined);
+      // Idoso pareado antes do código existir: busca o código agora. Sem parear, não há código:
+      // vai parear (com o Voltar para trocar o modo).
+      sincronizar()
+        .then((r) => {
+          if (r === 'nao_pareado') router.replace('/parear?primeira=1');
+        })
+        .catch(() => undefined);
     }
   };
 
