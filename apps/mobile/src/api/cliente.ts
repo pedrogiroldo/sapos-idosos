@@ -89,8 +89,9 @@ export async function api<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
       renovou = true;
       await SecureStore.deleteItemAsync(CHAVE_TOKEN);
       // Sessão nova = outro celular para a API: o pareamento e a configuração antigos não valem mais.
-      // (Chaves de src/modo.ts e src/configLocal.ts, apagadas aqui para não importar os dois.)
-      await AsyncStorage.multiRemove(['pareado', 'config_idoso']);
+      // A API nova também não tem a config da assistente: sem a marca, src/configurarAssistente.ts a devolve.
+      // (Chaves de src/modo.ts, src/configLocal.ts e src/configurarAssistente.ts, apagadas aqui sem importá-los.)
+      await AsyncStorage.multiRemove(['pareado', 'config_idoso', 'assistente_na_api']);
       continue;
     }
     // 409: a API não conhece o modo deste celular. 403: conhece o modo antigo (o aviso da troca
@@ -104,7 +105,8 @@ export async function api<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
       }
     }
     if (!r.ok) throw new ErroApi(r.status, await mensagemDe(r));
-    if (r.status === 204) return undefined as T;
-    return (await r.json()) as T;
+    // 204, ou 200 sem corpo (PUT /chamadas/config): não há JSON para ler.
+    const texto = r.status === 204 ? '' : await r.text();
+    return (texto ? JSON.parse(texto) : undefined) as T;
   }
 }

@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { z } from 'zod';
 
 import { definirAssistente, temPapelDiscador, testarConferencia } from '../modules/protecao-android';
@@ -28,6 +29,21 @@ export function normalizarTelefone(texto: string): string {
   return `+55${digitos}`;
 }
 
+// O que foi mandado em PUT /chamadas/config, para devolver à API se a sessão for renovada (a sessão
+// nova é outro dispositivo para ela e não tem a configuração). A marca diz que a API desta sessão já
+// tem; src/api/cliente.ts a apaga no 401, junto com o pareamento.
+const CHAVE_CONFIG = 'assistente_config';
+const CHAVE_NA_API = 'assistente_na_api';
+
+/** Depois de uma sessão nova, manda de novo a configuração da assistente. Sem nada a fazer, não usa a rede. */
+export async function devolverConfigAssistente(): Promise<void> {
+  const [[, modo], [, config], [, naApi]] = await AsyncStorage.multiGet(['modo', CHAVE_CONFIG, CHAVE_NA_API]);
+  // No celular da família a API recusaria (403); se ele voltar a ser do idoso, a sessão é a mesma.
+  if (modo !== 'idoso' || !config || naApi) return;
+  if ((await pedir('PUT', '/chamadas/config', JSON.parse(config))) === null) return;
+  await AsyncStorage.setItem(CHAVE_NA_API, 'sim');
+}
+
 const desligada = { ligada: false, numeroAssistente: null, contaDeTeste: false, modoLigar: false, numeroDiscagem: null };
 
 export type ResultadoAssistente = 'ligada' | 'falta_discador' | 'chip_nao_permite' | 'falhou';
@@ -51,11 +67,11 @@ export async function configurarAssistente(c: {
   if (!temPapelDiscador()) return 'falta_discador';
   if (!c.telefone.trim()) return 'falhou';
   try {
-    const enviada = await pedir('PUT', '/chamadas/config', {
-      telefone: normalizarTelefone(c.telefone),
-      tratamento: c.tratamento.trim(),
-      ativa: true,
-    });
+    const corpo = { telefone: normalizarTelefone(c.telefone), tratamento: c.tratamento.trim(), ativa: true };
+    const enviada = await pedir('PUT', '/chamadas/config', corpo);
+    if (enviada !== null) {
+      await AsyncStorage.multiSet([[CHAVE_CONFIG, JSON.stringify(corpo)], [CHAVE_NA_API, 'sim']]);
+    }
     const config = enviada ? configSchema.safeParse(await pedir('GET', '/chamadas/config')) : null;
     if (!config?.success) {
       definirAssistente(desligada);

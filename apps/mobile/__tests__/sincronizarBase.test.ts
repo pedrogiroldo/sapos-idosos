@@ -1,9 +1,11 @@
 import { gravarBase, versaoBase } from '../modules/protecao-android';
 import { pedir } from '../src/api';
+import { devolverConfigAssistente } from '../src/configurarAssistente';
 import { sincronizarBase, sincronizarComIntervalo } from '../src/sincronizarBase';
 
 jest.mock('../modules/protecao-android', () => ({ gravarBase: jest.fn(), versaoBase: jest.fn() }));
 jest.mock('../src/api', () => ({ pedir: jest.fn(), dispositivo: jest.fn() }));
+jest.mock('../src/configurarAssistente', () => ({ devolverConfigAssistente: jest.fn(async () => undefined) }));
 
 const mock = (f: unknown) => f as jest.Mock;
 const NUMEROS = [{ numero: '+5511900000001', tipo: 'falso_banco' }];
@@ -78,5 +80,15 @@ describe('sincronizarComIntervalo', () => {
     await sincronizarComIntervalo(t0);
     await sincronizarComIntervalo(t0 + 1000);
     expect(pedir).toHaveBeenCalledTimes(2);
+  });
+
+  it('confere a configuração da assistente a cada volta, mesmo dentro da hora, e depois da base', async () => {
+    const ordem: string[] = [];
+    mock(pedir).mockImplementation(async () => (ordem.push('base'), { versao: 3, numeros: [] }));
+    mock(devolverConfigAssistente).mockImplementation(async () => void ordem.push('assistente'));
+    const t0 = 30_000_000_000;
+    await sincronizarComIntervalo(t0);
+    await sincronizarComIntervalo(t0 + 1000);
+    expect(ordem).toEqual(['base', 'assistente', 'assistente']);
   });
 });

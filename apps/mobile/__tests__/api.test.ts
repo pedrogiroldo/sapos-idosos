@@ -79,6 +79,11 @@ describe('pedir', () => {
     expect(definirConexao).toHaveBeenCalledWith('https://api.teste', 'token-novo');
   });
 
+  it('sucesso sem corpo (PUT /chamadas/config) devolve {}, não null: null é só para erro', async () => {
+    mock(api).mockResolvedValue(undefined);
+    expect(await pedir('PUT', '/chamadas/config', { ativa: true })).toEqual({});
+  });
+
   it('erro da API devolve null', async () => {
     mock(api).mockRejectedValue(new ErroApi(403, 'Isso é feito no outro celular.'));
     expect(await pedir('GET', '/chamadas/config')).toBeNull();

@@ -63,7 +63,8 @@ export async function pedir<T>(metodo: 'GET' | 'PUT' | 'POST', caminho: string, 
   try {
     const resposta = await comPrazo(api<T>(caminho, { metodo, corpo }));
     await conectar(url);
-    return resposta;
+    // Sem corpo (200 vazio ou 204) vira {}, como na versão da issue-4: null fica só para erro.
+    return (resposta ?? {}) as T;
   } catch {
     return null;
   }

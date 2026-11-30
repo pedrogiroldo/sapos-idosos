@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { gravarBase, versaoBase } from '../modules/protecao-android';
 import { dispositivo, pedir } from './api';
+import { devolverConfigAssistente } from './configurarAssistente';
 
 const respostaSchema = z.object({
   versao: z.number().int().nonnegative(),
@@ -28,12 +29,17 @@ let ultimaVez: number | null = null;
 let rodando = false;
 
 // Registra o aparelho e sincroniza, no máximo uma vez por hora (uma falha não gasta a hora).
+// A cada volta, confere se uma sessão nova perdeu a config da assistente (sem rede se não perdeu).
+// Fica depois da base, em sequência: dois pedidos juntos numa sessão nova registrariam o aparelho em dobro.
 export async function sincronizarComIntervalo(agora: number = Date.now()): Promise<void> {
-  if (rodando || (ultimaVez !== null && agora - ultimaVez < UMA_HORA_MS)) return;
+  if (rodando) return;
   rodando = true;
   try {
-    await dispositivo();
-    if ((await sincronizarBase()) !== 'falhou') ultimaVez = agora;
+    if (ultimaVez === null || agora - ultimaVez >= UMA_HORA_MS) {
+      await dispositivo();
+      if ((await sincronizarBase()) !== 'falhou') ultimaVez = agora;
+    }
+    await devolverConfigAssistente().catch(() => undefined);
   } finally {
     rodando = false;
   }

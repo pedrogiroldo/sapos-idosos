@@ -1,7 +1,9 @@
 import { definirAssistente, temPapelDiscador, testarConferencia } from '../modules/protecao-android';
 import { pedir } from '../src/api';
 import * as assistente from '../src/assistente';
-import { configurarAssistente } from '../src/configurarAssistente';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { configurarAssistente, devolverConfigAssistente } from '../src/configurarAssistente';
 
 jest.mock('../modules/protecao-android', () => ({
   definirAssistente: jest.fn(),
@@ -9,12 +11,17 @@ jest.mock('../modules/protecao-android', () => ({
   testarConferencia: jest.fn(),
 }));
 jest.mock('../src/api', () => ({ pedir: jest.fn() }));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
 
 const mock = (f: unknown) => f as jest.Mock;
 const CONFIG = { telefone: '+5511900000001', tratamento: 'dona Maria', ativa: true, numeroAssistente: '+5511900000099', contaDeTeste: true };
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  await AsyncStorage.clear();
+  await AsyncStorage.setItem('modo', 'idoso');
   mock(temPapelDiscador).mockReturnValue(true);
   mock(pedir).mockImplementation(async (metodo: string, caminho: string) =>
     metodo === 'GET' ? CONFIG : caminho === '/chamadas/teste' ? { id: 'teste-1' } : {},
@@ -205,5 +212,63 @@ describe('modo ligar (o celular liga para a assistente)', () => {
       expect(testarConferencia).toHaveBeenCalled();
       expect(definirAssistente).toHaveBeenLastCalledWith(expect.objectContaining({ ligada: true, modoLigar: false }));
     }
+  });
+});
+
+describe('sessão renovada: a configuração volta para a API', () => {
+  const ENVIADA = { telefone: '+5511900000001', tratamento: 'dona Maria', ativa: true };
+  const configurar = () => configurarAssistente({ telefone: '(11) 90000-0001', tratamento: ' dona Maria ' });
+  // O que src/api/cliente.ts faz num 401: a sessão nova não tem a config.
+  const renovarSessao = () => AsyncStorage.removeItem('assistente_na_api');
+
+  it('na mesma sessão não pede nada à API', async () => {
+    await configurar();
+    mock(pedir).mockClear();
+    await devolverConfigAssistente();
+    expect(pedir).not.toHaveBeenCalled();
+  });
+
+  it('depois da renovação manda de novo o que foi configurado, uma vez só', async () => {
+    await configurar();
+    await renovarSessao();
+    mock(pedir).mockClear();
+    await devolverConfigAssistente();
+    expect(pedir).toHaveBeenCalledTimes(1);
+    expect(pedir).toHaveBeenCalledWith('PUT', '/chamadas/config', ENVIADA);
+    await devolverConfigAssistente();
+    expect(pedir).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem internet na hora tenta de novo na próxima', async () => {
+    await configurar();
+    await renovarSessao();
+    mock(pedir).mockReset().mockResolvedValueOnce(null).mockResolvedValueOnce({});
+    await devolverConfigAssistente();
+    await devolverConfigAssistente();
+    await devolverConfigAssistente();
+    expect(pedir).toHaveBeenCalledTimes(2);
+  });
+
+  it('nunca configurada: não pede nada', async () => {
+    await devolverConfigAssistente();
+    expect(pedir).not.toHaveBeenCalled();
+  });
+
+  it('a API recusou a configuração: não guarda nada para devolver', async () => {
+    mock(pedir).mockResolvedValue(null);
+    await configurar();
+    await renovarSessao();
+    mock(pedir).mockClear();
+    await devolverConfigAssistente();
+    expect(pedir).not.toHaveBeenCalled();
+  });
+
+  it('celular virou da família: não manda (a API recusaria com 403)', async () => {
+    await configurar();
+    await renovarSessao();
+    await AsyncStorage.setItem('modo', 'responsavel');
+    mock(pedir).mockClear();
+    await devolverConfigAssistente();
+    expect(pedir).not.toHaveBeenCalled();
   });
 });
