@@ -57,7 +57,7 @@ beforeEach(() => {
   reiniciarEstadoDaExecucao();
   reiniciarLanterna();
   mock(nativo.lanternaDisponivel).mockReturnValue(true);
-  mock(useEstadoCelular).mockReturnValue({ bateria: 80, internet: 'wifi', sinal: 3 });
+  mock(useEstadoCelular).mockReturnValue({ bateria: 80, carregando: false, internet: 'wifi', sinal: 3 });
   mockEmFoco = true;
   jest.useFakeTimers({ now: new Date(2026, 10, 19, 14, 30), advanceTimers: true });
   tudoConcedido(true);
@@ -199,6 +199,13 @@ describe('tela inicial', () => {
     await render(<Inicio />);
     expect(await screen.findByText('Carregar')).toBeTruthy();
     expect(screen.queryByText('15%')).toBeNull();
+  });
+
+  it('carregando com 10% não pede para carregar', async () => {
+    mock(useEstadoCelular).mockReturnValue({ bateria: 10, carregando: true, internet: 'wifi', sinal: 3 });
+    await render(<Inicio />);
+    expect(await screen.findByText('Carregando')).toBeTruthy();
+    expect(screen.queryByText('Carregar')).toBeNull();
   });
 
   it('sem internet mostra Sem internet', async () => {

@@ -2,8 +2,6 @@ import { Redirect, router, useFocusEffect } from 'expo-router';
 import {
   AlarmClock,
   ArrowRight,
-  Battery,
-  BatteryLow,
   Camera,
   Flashlight,
   Image as Foto,
@@ -19,6 +17,7 @@ import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { atalhos, type AtalhoId } from '../src/atalhos';
+import { IconeBateria } from '../src/componentes/IconeBateria';
 import { BATERIA_FRACA, useEstadoCelular } from '../src/estadoCelular';
 import { consumirPrimeiraVisita, proximaPendente, usePermissoes } from '../src/estadoPermissoes';
 import { useLanterna } from '../src/lanterna';
@@ -117,7 +116,8 @@ export default function Inicio() {
     agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }),
   );
 
-  const bateriaFraca = celular.bateria !== null && celular.bateria <= BATERIA_FRACA;
+  const bateriaFraca =
+    !celular.carregando && celular.bateria !== null && celular.bateria <= BATERIA_FRACA;
   const semInternet = celular.internet === 'nenhuma';
   const abrirMeuCelular = () => router.push('/meu-celular');
 
@@ -144,9 +144,23 @@ export default function Inicio() {
 
         <View style={styles.faixa}>
           <Parte
-            Icone={bateriaFraca ? BatteryLow : Battery}
+            Icone={({ color }) => (
+              <IconeBateria
+                porcentagem={celular.bateria}
+                carregando={celular.carregando}
+                cor={color ?? cor.ink}
+                corRaio={bateriaFraca ? cor.ink : cor.surface}
+                largura={36}
+              />
+            )}
             rotulo={
-              bateriaFraca ? 'Carregar' : celular.bateria === null ? 'Bateria' : `${celular.bateria}%`
+              celular.carregando
+                ? 'Carregando'
+                : bateriaFraca
+                  ? 'Carregar'
+                  : celular.bateria === null
+                    ? 'Bateria'
+                    : `${celular.bateria}%`
             }
             alerta={bateriaFraca}
             onPress={abrirMeuCelular}

@@ -1,8 +1,9 @@
-import { Battery, BatteryLow, Flashlight, Signal, SignalLow, SignalZero, Wifi, WifiOff } from 'lucide-react-native';
+import { Flashlight, Signal, SignalLow, SignalZero, Wifi, WifiOff } from 'lucide-react-native';
 import { useContext, type ComponentType } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
+import { IconeBateria } from '../src/componentes/IconeBateria';
 import { Voltar } from '../src/componentes/Voltar';
 import { BATERIA_FRACA, useEstadoCelular } from '../src/estadoCelular';
 import { useLanterna } from '../src/lanterna';
@@ -43,7 +44,7 @@ function Cartao({ Icone, titulo, frase }: { Icone: Icone; titulo: string; frase:
 }
 
 export default function MeuCelular() {
-  const { bateria, internet, sinal } = useEstadoCelular();
+  const { bateria, carregando, internet, sinal } = useEstadoCelular();
   const lanterna = useLanterna();
   // Sem provider (testes) não há recuo; no app o expo-router fornece.
   const topo = (useContext(SafeAreaInsetsContext)?.top ?? 0) + 8;
@@ -54,7 +55,11 @@ export default function MeuCelular() {
       ? { titulo: 'Bateria', frase: NAO_VIU }
       : {
           titulo: `Bateria ${bateria}%`,
-          frase: fraca ? 'Coloque o celular para carregar' : 'Não precisa carregar agora',
+          frase: carregando
+            ? 'Está carregando'
+            : fraca
+              ? 'Coloque o celular para carregar'
+              : 'Não precisa carregar agora',
         };
 
   const cartaoSinal =
@@ -80,7 +85,12 @@ export default function MeuCelular() {
   return (
     <View style={[styles.tela, { paddingTop: topo }]}>
       <View style={styles.cartoes}>
-        <Cartao Icone={fraca ? BatteryLow : Battery} {...cartaoBateria} />
+        <Cartao
+          Icone={() => (
+            <IconeBateria porcentagem={bateria} carregando={carregando} cor={cor.ink} corRaio={cor.surfaceRaised} largura={52} />
+          )}
+          {...cartaoBateria}
+        />
         <Cartao {...cartaoSinal} />
         <Cartao {...cartaoInternet} />
       </View>

@@ -1,5 +1,11 @@
 import { addEventListener as ouvirRede } from '@react-native-community/netinfo';
-import { addBatteryLevelListener, getBatteryLevelAsync } from 'expo-battery';
+import {
+  addBatteryLevelListener,
+  addBatteryStateListener,
+  BatteryState,
+  getBatteryLevelAsync,
+  getBatteryStateAsync,
+} from 'expo-battery';
 import { useEffect, useState } from 'react';
 
 import { nivelSinal } from '../modules/protecao-android';
@@ -8,6 +14,8 @@ export const BATERIA_FRACA = 15;
 
 export type EstadoCelular = {
   bateria: number | null;
+  /** Cabo ligado (carregando ou já cheia no cabo). */
+  carregando: boolean;
   internet: 'wifi' | 'dados' | 'nenhuma' | null;
   sinal: number | null;
 };
@@ -16,8 +24,16 @@ export type EstadoCelular = {
 const percentual = (nivel: number): number | null =>
   nivel < 0 ? null : Math.round(nivel * 100);
 
+const noCabo = (estado: BatteryState): boolean =>
+  estado === BatteryState.CHARGING || estado === BatteryState.FULL;
+
 export function useEstadoCelular(): EstadoCelular {
-  const [estado, setEstado] = useState<EstadoCelular>({ bateria: null, internet: null, sinal: null });
+  const [estado, setEstado] = useState<EstadoCelular>({
+    bateria: null,
+    carregando: false,
+    internet: null,
+    sinal: null,
+  });
 
   useEffect(() => {
     let ativo = true;
@@ -46,6 +62,17 @@ export function useEstadoCelular(): EstadoCelular {
       // sem bateria no estado
     }
 
+    let tirarCarga: (() => void) | undefined;
+    try {
+      getBatteryStateAsync()
+        .then((e) => mudar({ carregando: noCabo(e) }))
+        .catch(() => undefined);
+      const s = addBatteryStateListener(({ batteryState }) => mudar({ carregando: noCabo(batteryState) }));
+      tirarCarga = () => s?.remove?.();
+    } catch {
+      // sem carga no estado
+    }
+
     let tirarRede: (() => void) | undefined;
     try {
       // O netinfo chama o ouvinte logo ao assinar, com o estado atual.
@@ -61,6 +88,7 @@ export function useEstadoCelular(): EstadoCelular {
     return () => {
       ativo = false;
       tirarBateria?.();
+      tirarCarga?.();
       tirarRede?.();
     };
   }, []);

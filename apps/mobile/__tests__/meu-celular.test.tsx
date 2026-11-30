@@ -14,10 +14,10 @@ const mock = (f: unknown) => f as jest.Mock;
 const alternar = jest.fn();
 
 async function montar(
-  celular: { bateria?: number | null; internet?: 'wifi' | 'dados' | 'nenhuma' | null; sinal?: number | null } = {},
+  celular: { bateria?: number | null; carregando?: boolean; internet?: 'wifi' | 'dados' | 'nenhuma' | null; sinal?: number | null } = {},
   lanterna: { disponivel?: boolean; acesa?: boolean } = {},
 ) {
-  mock(useEstadoCelular).mockReturnValue({ bateria: 50, internet: 'wifi', sinal: 4, ...celular });
+  mock(useEstadoCelular).mockReturnValue({ bateria: 50, carregando: false, internet: 'wifi', sinal: 4, ...celular });
   mock(useLanterna).mockReturnValue({ disponivel: true, acesa: false, alternar, ...lanterna });
   await render(<MeuCelular />);
 }
@@ -33,6 +33,12 @@ describe('Meu celular', () => {
     await montar({ bateria });
     expect(screen.getByText(titulo)).toBeTruthy();
     expect(screen.getByText(frase)).toBeTruthy();
+  });
+
+  it('carregando diz que está carregando, mesmo fraca', async () => {
+    await montar({ bateria: 10, carregando: true });
+    expect(screen.getByText('Bateria 10%')).toBeTruthy();
+    expect(screen.getByText('Está carregando')).toBeTruthy();
   });
 
   it.each([
