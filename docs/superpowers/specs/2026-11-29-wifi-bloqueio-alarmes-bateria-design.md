@@ -19,14 +19,13 @@ Por fim, o ícone de bateria passa a **encher conforme a porcentagem**. Hoje só
 1. O idoso não chega a nenhuma tela fora do app e dos apps liberados. Se tentar, volta para a tela inicial com um aviso que ele entende.
 2. Sem internet, o idoso conecta numa rede nova pelo app, sem passar pelas configurações do Android.
 3. O idoso cria, desliga e apaga um alarme pelo app. O alarme toca na hora certa com o app fechado e depois de reiniciar o celular.
-4. Pelo painel escondido, quem apresenta desliga o bloqueio com um toque, e o celular volta ao normal.
+4. Pelo painel escondido, "Voltar ao celular normal" desliga o bloqueio e o vigia e abre a escolha da tela inicial do Android, que volta para a do fabricante com um toque.
 5. O ícone de bateria mostra o nível certo (por exemplo, 64% ≈ dois terços cheio).
 
 ## Referências
 
 - **Mockups (canvas):** https://claude.ai/artifact/SzoDFtroWuaC2CzzXg5yVQ. Cada grupo tem uma nota com o comportamento, e alguns quadros têm estados extras em Tweaks.
-  - `3a · Parte fechada`, `3c · Celular liberado`
-  - `3b · Código do responsável`: só referência, porque o código fica no app do responsável (ver Bloqueio)
+  - `3a · Parte fechada`, `3b · Código do responsável` (construída, mas ainda sem conferir; ver Bloqueio), `3c · Celular liberado`
   - `4a · Escolha a internet`, `4b · Senha da internet`, `4c · Falta um toque`, `4d · Conectando / pronto / senha errada`
   - `5a · Ícone da bateria`
   - `6a · Alarmes`, `6b · Novo alarme: que horas?`, `6c · Novo alarme: quando?`, `6d · Um alarme`, `6e · Apagar?`, `6f · Alarme tocando`
@@ -48,7 +47,7 @@ Por fim, o ícone de bateria passa a **encher conforme a porcentagem**. Hoje só
 - **Ser "dono do aparelho"** (device owner / modo quiosque com `setLockTaskPackages`). A Ingridy não quer exigir resetar o celular nem tirar a conta Google.
 - **Tela de bloqueio própria** (um "launcher" da tela de bloqueio, que também resolveria a barra de cima puxada a partir dela). Vai ser outra task, e como fazer ainda vai ser decidido (decisão da Ingridy).
 - **Escolher os apps liberados.** A lista é fixa por enquanto. Quem vai escolher é o responsável, na versão dele.
-- **Código do responsável** e a ligação com o app do responsável, que outro dev vai fazer. Aqui só fica preparada a função `definirBloqueio` (ver Bloqueio).
+- **Código do responsável** e a ligação com o app do responsável, que outro dev vai fazer. Aqui ficam a tela 3b e as funções `conferirCodigo` e `restaurarCelular` (ver Bloqueio).
 - **Alarme de remédio**, nome no alarme, som escolhido pelo idoso, alarmes em sequência.
 - **Redes Wi-Fi corporativas** (EAP/802.1X), redes ocultas, esquecer uma rede salva.
 - iPhone.
@@ -136,17 +135,24 @@ Esse passo **não entra em `ORDEM`** (`src/estadoPermissoes.ts`) e não mexe na 
 
 **Com o bloqueio ativo, o app não abre configurações do Android.** Os passos pendentes da primeira execução e o lembrete em "Meu celular" ficam escondidos enquanto o bloqueio estiver ativo. Eles voltam quando o bloqueio é desligado. *(Decisão do Claude: abrir uma tela de configuração seria uma saída para o idoso se perder.)*
 
-**Sair do bloqueio (por enquanto): botão no painel escondido.**
-- O painel escondido (segurar o relógio por 1 s, como o demo) ganha o botão "Desligar o bloqueio". O botão funciona com um toque, sem código, e leva à tela **3c "Celular liberado"**:
-  - o bloqueio fica inativo no estado (o vigia continua ligado, mas não age);
-  - "Escolher a tela inicial" abre `Settings.ACTION_HOME_SETTINGS` (já existe `abrirEscolhaTelaInicial`);
-  - "Bloquear de novo" reativa o bloqueio.
-- Com o bloqueio inativo, o mesmo lugar do painel mostra "Ligar o bloqueio".
+**Voltar ao celular normal.** É o que o código do responsável vai fazer quando existir: devolver o celular às configurações normais e tirar o launcher. Fica numa função só, `restaurarCelular()` no módulo Kotlin, que:
+1. marca o bloqueio como inativo no estado do app;
+2. desliga o vigia com `AccessibilityService.disableSelf()`, para ele sair da lista de acessibilidade ligada;
+3. abre `Settings.ACTION_HOME_SETTINGS` (já existe `abrirEscolhaTelaInicial`), onde se escolhe a tela inicial do fabricante.
 
-**Código do responsável (depois, fora desta task).** A decisão da Ingridy é que o código fica fixo no app do responsável, que outro dev vai fazer. A ligação entre os dois apps ainda não está definida. Nesta task:
-- não se cria, guarda nem confere código no celular do idoso;
-- a tela **3b** do canvas fica só como referência do que vem depois e não é construída;
-- desligar e ligar o bloqueio passa por uma função só (`definirBloqueio(ativo)` no módulo Kotlin). Assim, o caminho que vier do app do responsável usa a mesma função que o botão do painel.
+Sem ser dono do aparelho, o app não consegue trocar a tela inicial sozinho. Por isso o passo 3 abre a escolha do Android, e é só um toque nela.
+
+**Por enquanto: botão no painel escondido.** O painel escondido (segurar o relógio por 1 s, como o demo) ganha o botão "Voltar ao celular normal". Ele chama `restaurarCelular()` com um toque, sem código, para quem apresenta e para a equipe testar.
+
+Se depois disso alguém voltar para o app sem ter trocado a tela inicial, aparece a **3c "Celular liberado"**:
+- "Escolher a tela inicial" abre de novo a escolha do Android;
+- "Bloquear de novo" refaz o passo "Prender o celular no app".
+
+**Tela do código do responsável (3b): construída, mas ainda sem conferir.** O código fica fixo no app do responsável, que outro dev vai fazer, e a ligação entre os dois apps ainda não está definida (decisão da Ingridy).
+- Nesta task, a 3b é construída como no canvas: teclado 3×4, quatro caixas e "Liberar o celular".
+- Ela abre pelo painel escondido, num segundo botão: "Digitar o código do responsável". O idoso não chega nela.
+- A conferência passa por uma função só, `conferirCodigo(codigo)`, que hoje sempre devolve "ainda não dá". Nesse caso a tela mostra "Ainda não dá para conferir o código neste celular." e não libera nada. *(Decisão do Claude: não fingir que o código foi aceito nem dizer que está errado.)*
+- Quando a ligação com o app do responsável existir, `conferirCodigo` passa a conferir de verdade. Com código certo, chama `restaurarCelular()`, e o código errado mostra "Código errado. Tente de novo."
 
 **Dentro dos apps liberados.** Se o WhatsApp abrir um link no navegador, ou um app liberado abrir outro, o vigia trata como tela não liberada e mostra a 3a. Isso é esperado e entra no roteiro de teste.
 
@@ -284,9 +290,11 @@ Todas entram em `PERMISSOES` do plugin (`modules/protecao-android/plugin/index.t
     - período, formato de 12 horas e texto da repetição;
   - armazenamento de alarmes com o módulo nativo simulado: limite de 4, desligar, apagar, editar;
   - `IconeBateria`: largura do miolo em 0, 15, 64 e 100; carregando; desconhecido;
-  - telas 3a, 3c, 4a–4d, 6a–6e: render, estados dos mockups e navegação;
+  - telas 3a, 3b, 3c, 4a–4d, 6a–6e: render, estados dos mockups e navegação;
   - faixa da tela inicial: "Sem internet" abre `/wifi`;
-  - painel escondido: "Desligar o bloqueio" chama `definirBloqueio(false)` e leva à 3c; "Ligar o bloqueio" chama `definirBloqueio(true)`. O módulo é simulado.
+  - painel escondido, com o módulo simulado:
+    - "Voltar ao celular normal" chama `restaurarCelular()`;
+    - "Digitar o código do responsável" abre a 3b, que mostra "Ainda não dá para conferir…" e não chama `restaurarCelular()`.
 - **Plugin:** serviço de acessibilidade (com o XML), receptores, serviço do alarme, permissões e `usesPermissionFlags` no manifesto.
 - **Kotlin:**
   - a decisão do vigia (pacote → liberar, voltar ao início ou fechar a barra) e o cálculo do próximo alarme ficam em funções puras;
@@ -297,7 +305,8 @@ Todas entram em `PERMISSOES` do plugin (`modules/protecao-android/plugin/index.t
     - cada saída: barra de cima, recentes, link do WhatsApp, Configurações por qualquer caminho;
     - cada app liberado abrindo;
     - receber uma ligação com o bloqueio ligado;
-    - desligar e religar o bloqueio pelo painel escondido.
+    - "Voltar ao celular normal" pelo painel escondido: o vigia sai da acessibilidade e a escolha da tela inicial abre; depois, a tela do fabricante volta a funcionar normalmente;
+    - a tela 3b abre e mostra "Ainda não dá para conferir…".
   - **Wi-Fi:** rede com senha certa, senha errada, rede aberta, "Cancelar" na janela do Android, localização desligada.
   - **Alarmes:**
     - toca com o app aberto, fechado há horas, com a tela desligada e depois de reiniciar;
