@@ -4,11 +4,82 @@ import { Check, ChevronRight, LayoutGrid, PhoneOff, TriangleAlert, Users } from 
 import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
-import { detalhe } from '../../../src/familia/api';
+import { SemInternet } from '../../../src/api/cliente';
+import { detalhe, trocarCodigoDestravar } from '../../../src/familia/api';
 import { estilos, FaixaSemInternet, FalhaAoCarregar, Inicial, Voltar } from '../../../src/familia/componentes';
 import { DICA_PENDENCIA, descreverEventos, itensProtecao, tempoDesde } from '../../../src/familia/textos';
 import { useDados } from '../../../src/familia/usoDados';
-import { alvo, cores, espaco, texto } from '../../../src/temaFamilia';
+import { alvo, cores, espaco, texto, textoIdoso } from '../../../src/temaFamilia';
+
+// Dígitos separados por espaço: o leitor de tela lê um a um, e a letra grande não embola.
+const separar = (codigo: string) => codigo.split('').join(' ');
+
+function CartaoCodigo({ idosoId, codigo }: { idosoId: string; codigo: string }) {
+  const [novo, setNovo] = useState<string | null>(null);
+  const [confirmando, setConfirmando] = useState(false);
+  const [trocando, setTrocando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const atual = novo ?? codigo;
+
+  const trocar = async () => {
+    setTrocando(true);
+    setErro(null);
+    try {
+      const resposta = await trocarCodigoDestravar(idosoId);
+      setNovo(resposta.codigoDestravar);
+      setConfirmando(false);
+    } catch (e) {
+      setErro(
+        e instanceof SemInternet
+          ? 'Sem internet agora. Ligue a internet para continuar.'
+          : 'Não deu certo agora. Tente de novo.',
+      );
+    } finally {
+      setTrocando(false);
+    }
+  };
+
+  return (
+    <View style={estilos.cartao}>
+      <Text style={[texto.secao, estilos.ink]}>Código para destravar o celular</Text>
+      <Text
+        accessibilityLabel={`Código ${separar(atual)}`}
+        style={[textoIdoso.numero, estilos.ink, { textAlign: 'center' }]}
+      >
+        {separar(atual)}
+      </Text>
+      <Text style={[texto.corpo, estilos.muted]}>Digite no celular dela, segurando o relógio por 1 segundo.</Text>
+      {confirmando ? (
+        <View style={{ gap: espaco[2] }}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={trocando}
+            onPress={trocar}
+            style={[estilos.botaoContorno, { backgroundColor: cores.ink }]}
+          >
+            <Text style={[texto.secao, { color: cores.inkInverse }]}>Trocar</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={trocando}
+            onPress={() => {
+              setConfirmando(false);
+              setErro(null);
+            }}
+            style={estilos.botaoContorno}
+          >
+            <Text style={[texto.secao, estilos.ink]}>Cancelar</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable accessibilityRole="button" onPress={() => setConfirmando(true)} style={estilos.botaoContorno}>
+          <Text style={[texto.secao, estilos.ink]}>Trocar código</Text>
+        </Pressable>
+      )}
+      {erro ? <Text style={[texto.corpoForte, { color: cores.atencao }]}>{erro}</Text> : null}
+    </View>
+  );
+}
 
 const RECARREGA_MS = 30_000;
 
@@ -76,6 +147,8 @@ export default function Detalhe() {
               <Text style={[texto.corpo, estilos.muted]}>O celular da pessoa ainda não mandou notícias.</Text>
             )}
           </View>
+
+          {dados.codigoDestravar ? <CartaoCodigo idosoId={idosoId} codigo={dados.codigoDestravar} /> : null}
 
           <View style={{ gap: espaco[2] }}>
             <Text style={[texto.secao, estilos.ink]}>Ajustar o celular</Text>

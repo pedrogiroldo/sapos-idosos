@@ -5,15 +5,15 @@ import { BackHandler } from 'react-native';
 
 import Detalhe from '../app/familia/[idosoId]/index';
 import Atividade from '../app/familia/[idosoId]/atividade';
-import { ErroApi } from '../src/api/cliente';
-import { detalhe, eventos } from '../src/familia/api';
+import { ErroApi, SemInternet } from '../src/api/cliente';
+import { detalhe, eventos, trocarCodigoDestravar } from '../src/familia/api';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true), replace: jest.fn() },
   useLocalSearchParams: () => ({ idosoId: 'idoso-1' }),
 }));
 jest.mock('../src/api/cliente', () => require('./familia-mocks').mockCliente());
-jest.mock('../src/familia/api', () => ({ detalhe: jest.fn(), eventos: jest.fn() }));
+jest.mock('../src/familia/api', () => ({ detalhe: jest.fn(), eventos: jest.fn(), trocarCodigoDestravar: jest.fn() }));
 
 const m = (f: unknown) => f as jest.Mock;
 const agora = new Date('2026-11-29T13:30:00Z');
@@ -32,6 +32,7 @@ const dados: DetalheAcompanhado = {
   golpesHoje: 1,
   versaoBase: 0,
   eventosHoje: [avisada],
+  codigoDestravar: '0427',
 };
 
 beforeEach(() => {
@@ -158,5 +159,50 @@ describe('o que aconteceu', () => {
     await render(<Atividade />);
     await fireEvent.press(await screen.findByText('Ver mais antigos'));
     expect(eventos).toHaveBeenLastCalledWith('idoso-1', avisada.ocorridoEm);
+  });
+});
+
+describe('código para destravar o celular', () => {
+  it('mostra o código em dígitos separados e a instrução', async () => {
+    await render(<Detalhe />);
+    expect(await screen.findByText('Código para destravar o celular')).toBeTruthy();
+    expect(screen.getByLabelText('Código 0 4 2 7')).toBeTruthy();
+    expect(screen.getByText('0 4 2 7')).toBeTruthy();
+    expect(screen.getByText('Digite no celular dela, segurando o relógio por 1 segundo.')).toBeTruthy();
+  });
+
+  it('pede confirmação e, ao trocar, mostra o código novo', async () => {
+    m(trocarCodigoDestravar).mockResolvedValue({ codigoDestravar: '9081' });
+    await render(<Detalhe />);
+    await fireEvent.press(await screen.findByText('Trocar código'));
+    expect(trocarCodigoDestravar).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('Trocar'));
+    expect(trocarCodigoDestravar).toHaveBeenCalledWith('idoso-1');
+    expect(await screen.findByLabelText('Código 9 0 8 1')).toBeTruthy();
+  });
+
+  it('cancelar não troca o código', async () => {
+    await render(<Detalhe />);
+    await fireEvent.press(await screen.findByText('Trocar código'));
+    await fireEvent.press(screen.getByText('Cancelar'));
+    expect(trocarCodigoDestravar).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Código 0 4 2 7')).toBeTruthy();
+    expect(screen.queryByText('Trocar')).toBeNull();
+  });
+
+  it('sem código (celular ainda não sincronizou), o cartão não aparece', async () => {
+    m(detalhe).mockResolvedValue({ ...dados, codigoDestravar: null });
+    await render(<Detalhe />);
+    await screen.findByText('Mãe');
+    expect(screen.queryByText('Código para destravar o celular')).toBeNull();
+  });
+
+  it('avisa quando a troca falha e mantém o código', async () => {
+    m(trocarCodigoDestravar).mockRejectedValue(new SemInternet());
+    await render(<Detalhe />);
+    await fireEvent.press(await screen.findByText('Trocar código'));
+    await fireEvent.press(screen.getByText('Trocar'));
+    expect(await screen.findByText('Sem internet agora. Ligue a internet para continuar.')).toBeTruthy();
+    expect(screen.getByLabelText('Código 0 4 2 7')).toBeTruthy();
   });
 });

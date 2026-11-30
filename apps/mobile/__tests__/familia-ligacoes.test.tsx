@@ -32,6 +32,7 @@ const dados: DetalheAcompanhado = {
   golpesHoje: 0,
   versaoBase: 0,
   eventosHoje: [],
+  codigoDestravar: '0427',
 };
 
 beforeEach(() => {

@@ -1,5 +1,5 @@
 // Chamadas do modo responsável. Rotas da spec (seção "API").
-import type { Acompanhado, ConfigEntrada, ConfigIdoso, DetalheAcompanhado, Evento } from '@sapos/contratos';
+import type { Acompanhado, CodigoDestravar, ConfigEntrada, ConfigIdoso, DetalheAcompanhado, Evento } from '@sapos/contratos';
 
 import { api } from '../api/cliente';
 
@@ -22,3 +22,6 @@ export const lerConfig = (idosoId: string) => api<ConfigIdoso>(`/acompanhados/${
 
 export const gravarConfig = (idosoId: string, c: ConfigEntrada) =>
   api<ConfigIdoso>(`/acompanhados/${id(idosoId)}/config`, { metodo: 'PUT', corpo: c });
+
+export const trocarCodigoDestravar = (idosoId: string) =>
+  api<CodigoDestravar>(`/acompanhados/${id(idosoId)}/codigo-destravar`, { metodo: 'POST' });
