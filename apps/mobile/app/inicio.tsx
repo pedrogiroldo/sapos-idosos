@@ -228,7 +228,7 @@ export default function Inicio() {
     // Rola só quando o quadro de bloqueio de mensagens aparece e a tela não cabe tudo.
     <ScrollView testID="tela-inicio" style={styles.tela} contentContainerStyle={[styles.conteudo, { paddingTop: topo }]}>
         <View>
-          <Pressable onLongPress={() => router.push('/demo')} delayLongPress={1000}>
+          <Pressable onLongPress={() => router.push('/codigo-responsavel')} delayLongPress={1000}>
             <Text style={[texto.clock, { color: cor.ink }]}>{hora}</Text>
           </Pressable>
           <Text style={[texto.body, { color: cor.inkMuted }]}>{data}</Text>

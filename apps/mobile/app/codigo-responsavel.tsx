@@ -1,9 +1,12 @@
+import { router } from 'expo-router';
 import { Lock } from 'lucide-react-native';
 import { useContext, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
-import { conferirCodigo } from '../src/vigia';
+import { restaurarCelular } from '../modules/protecao-android';
+import { sincronizar } from '../src/sincronizacao';
+import { conferirCodigo, marcarRestaurado } from '../src/vigia';
 import { Botao } from '../src/componentes/Botao';
 import { Voltar } from '../src/componentes/Voltar';
 import { senior } from '../src/temaSenior';
@@ -16,6 +19,7 @@ export default function CodigoResponsavel() {
   const topo = (useContext(SafeAreaInsetsContext)?.top ?? 0) + 8;
   const [digitos, setDigitos] = useState('');
   const [aviso, setAviso] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
 
   const apertar = (t: string) => {
     setAviso(null);
@@ -24,10 +28,36 @@ export default function CodigoResponsavel() {
 
   const liberar = () => {
     const r = conferirCodigo(digitos);
-    // 'certo' só existe quando o app do responsável estiver ligado; aí esta tela chama restaurarCelular().
-    if (r === 'indisponivel') setAviso('Ainda não dá para conferir o código neste celular.');
-    else if (r === 'errado') setAviso('Código errado. Tente de novo.');
+    if (r === 'certo') {
+      setMenu(true);
+      return;
+    }
+    setDigitos('');
+    if (r === 'errado') setAviso('Código errado. Tente de novo.');
+    else if (r === 'travado') setAviso('Muitas tentativas. Espere 5 minutos e tente de novo.');
+    else {
+      setAviso('Este celular ainda não recebeu o código. Ligue a internet e tente de novo.');
+      // Idoso pareado antes do código existir: busca o código agora.
+      sincronizar().catch(() => undefined);
+    }
   };
+
+  const voltarAoNormal = () => {
+    marcarRestaurado();
+    restaurarCelular();
+  };
+
+  if (menu) {
+    return (
+      <View style={[styles.tela, { paddingTop: topo }]}>
+        <Text style={[texto.label, { color: cor.ink }]}>Código certo</Text>
+        <View style={styles.flex} />
+        <Botao rotulo="Voltar ao celular normal" variante="escuro" altura={112} onPress={voltarAoNormal} />
+        <Botao rotulo="Painel de demonstração" variante="contorno" altura={96} onPress={() => router.replace('/demo')} />
+        <Botao rotulo="Cancelar" variante="contorno" altura={96} onPress={() => router.replace('/inicio')} />
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.tela, { paddingTop: topo }]}>

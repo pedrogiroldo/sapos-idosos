@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { estadoVigia, type EstadoVigia } from '../modules/protecao-android';
+import { conferirCodigoDestravar, estadoVigia, type EstadoVigia, type ResultadoDestravar } from '../modules/protecao-android';
 
-export type ResultadoCodigo = 'indisponivel' | 'certo' | 'errado';
-
-/**
- * O código fica no app do responsável, que ainda não está ligado a este celular. Por enquanto nunca
- * confere. Quando a ligação existir, o código certo chama `restaurarCelular()`.
- */
-export function conferirCodigo(_codigo: string): ResultadoCodigo {
-  return 'indisponivel';
+/** Confere o código de 4 dígitos do responsável com o que o celular guardou. Sem nativo ou sem código guardado, `sem_codigo`. */
+export function conferirCodigo(codigo: string): ResultadoDestravar {
+  try {
+    return conferirCodigoDestravar(codigo);
+  } catch {
+    return 'sem_codigo';
+  }
 }
 
 // Memória da execução: "Voltar ao celular normal" foi tocado. Se a pessoa voltar ao app sem trocar

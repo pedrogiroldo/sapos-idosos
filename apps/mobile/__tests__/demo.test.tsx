@@ -4,7 +4,6 @@ import { PermissionsAndroid, StyleSheet } from 'react-native';
 
 import Demo from '../app/demo';
 import * as nativo from '../modules/protecao-android';
-import { foiRestaurado } from '../src/vigia';
 import { CONTATOS_DEMO } from '../src/contatos';
 
 import { escolherModo, lerPareado } from '../src/modo';
@@ -124,17 +123,11 @@ describe('painel de demo', () => {
     expect(await screen.findByText('Bloqueio: sim')).toBeTruthy();
   });
 
-  it('"Voltar ao celular normal" restaura o celular', async () => {
+  it('não tem mais os botões que pulavam o código do responsável', async () => {
     await render(<Demo />);
-    await fireEvent.press(await screen.findByText('Voltar ao celular normal'));
-    expect(nativo.restaurarCelular).toHaveBeenCalled();
-    expect(foiRestaurado()).toBe(true);
-  });
-
-  it('"Digitar o código do responsável" abre a tela do código', async () => {
-    await render(<Demo />);
-    await fireEvent.press(await screen.findByText('Digitar o código do responsável'));
-    expect(router.push).toHaveBeenCalledWith('/codigo-responsavel');
+    await screen.findByText('Versão da base: 7');
+    expect(screen.queryByText('Voltar ao celular normal')).toBeNull();
+    expect(screen.queryByText('Digitar o código do responsável')).toBeNull();
   });
 
   it('depois de pareado, a regra não se troca aqui', async () => {

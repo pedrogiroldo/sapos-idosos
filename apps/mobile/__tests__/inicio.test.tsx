@@ -151,10 +151,11 @@ describe('tela inicial', () => {
     expect(remove).toHaveBeenCalled();
   });
 
-  it('toque longo no relógio abre o painel de demo', async () => {
+  it('toque longo no relógio pede o código do responsável', async () => {
     await render(<Inicio />);
     await fireEvent(await screen.findByText('14:30'), 'longPress');
-    expect(router.push).toHaveBeenCalledWith('/demo');
+    expect(router.push).toHaveBeenCalledWith('/codigo-responsavel');
+    expect(router.push).not.toHaveBeenCalledWith('/demo');
   });
 
   it('toque em Ligar abre os contatos', async () => {

@@ -9,13 +9,12 @@ import {
   devolverPapelDiscador,
   gravarContatos,
   regra as lerRegra,
-  restaurarCelular,
   temPapelDiscador,
   totalNumeros,
   versaoBase,
   type Regra,
 } from '../modules/protecao-android';
-import { marcarRestaurado, useVigia } from '../src/vigia';
+import { useVigia } from '../src/vigia';
 import { CONTATOS_DEMO } from '../src/contatos';
 import { alternarAssistente } from '../src/assistente';
 import { usePermissoes } from '../src/estadoPermissoes';
@@ -194,25 +193,6 @@ export default function Demo() {
         style={[styles.botao, { backgroundColor: tema.brandSoft }]}
       >
         <Text style={[type.pAction, { color: tema.brandInk }]}>Tirar os contatos</Text>
-      </Pressable>
-
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => {
-          // O que o código do responsável vai fazer quando existir: tira o bloqueio e o launcher.
-          marcarRestaurado();
-          restaurarCelular();
-        }}
-        style={[styles.botao, { backgroundColor: tema.brandSoft }]}
-      >
-        <Text style={[type.pAction, { color: tema.brandInk }]}>Voltar ao celular normal</Text>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push('/codigo-responsavel')}
-        style={[styles.botao, { backgroundColor: tema.brandSoft }]}
-      >
-        <Text style={[type.pAction, { color: tema.brandInk }]}>Digitar o código do responsável</Text>
       </Pressable>
 
       <Pressable

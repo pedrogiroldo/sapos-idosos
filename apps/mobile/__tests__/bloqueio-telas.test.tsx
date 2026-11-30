@@ -5,6 +5,7 @@ import CelularLiberado from '../app/celular-liberado';
 import CodigoResponsavel from '../app/codigo-responsavel';
 import ParteFechada from '../app/parte-fechada';
 import * as nativo from '../modules/protecao-android';
+import { sincronizar } from '../src/sincronizacao';
 import { conferirCodigo, foiRestaurado, marcarRestaurado, reiniciarRestaurado } from '../src/vigia';
 
 jest.mock('expo-router', () => ({ router: { replace: jest.fn(), back: jest.fn(), push: jest.fn() } }));
@@ -12,7 +13,9 @@ jest.mock('../modules/protecao-android', () => ({
   abrirEscolhaTelaInicial: jest.fn(),
   abrirAcessibilidade: jest.fn(),
   restaurarCelular: jest.fn(),
+  conferirCodigoDestravar: jest.fn(),
 }));
+jest.mock('../src/sincronizacao', () => ({ sincronizar: jest.fn(async () => 'ok') }));
 
 const botao = (nome: string) => screen.getByRole('button', { name: nome });
 
@@ -47,22 +50,95 @@ describe('3a · parte fechada', () => {
 });
 
 describe('3b · código do responsável', () => {
-  it('conferirCodigo sempre indisponível por enquanto', () => {
-    expect(conferirCodigo('1234')).toBe('indisponivel');
+  const digitar = async (codigo: string) => {
+    for (const d of codigo) await fireEvent.press(botao(d));
+  };
+  const responder = (r: string) => (nativo.conferirCodigoDestravar as jest.Mock).mockReturnValue(r);
+
+  it('conferirCodigo repassa o nativo e vira sem_codigo se ele lançar', () => {
+    responder('errado');
+    expect(conferirCodigo('1234')).toBe('errado');
+    expect(nativo.conferirCodigoDestravar).toHaveBeenCalledWith('1234');
+    (nativo.conferirCodigoDestravar as jest.Mock).mockImplementation(() => {
+      throw new Error('sem nativo');
+    });
+    expect(conferirCodigo('1234')).toBe('sem_codigo');
   });
 
-  it('teclado preenche e apaga; liberar ainda não confere', async () => {
+  it('teclado preenche e apaga', async () => {
     await render(<CodigoResponsavel />);
     expect(botao('Liberar o celular').props.accessibilityState?.disabled).toBe(true);
-    for (const d of ['4', '7', '2']) await fireEvent.press(botao(d));
+    await digitar('472');
     expect(screen.getAllByText('•')).toHaveLength(3);
     await fireEvent.press(botao('Apagar'));
     expect(screen.getAllByText('•')).toHaveLength(2);
-    for (const d of ['1', '9', '9']) await fireEvent.press(botao(d));
+    await digitar('99');
     expect(screen.getAllByText('•')).toHaveLength(4);
+  });
+
+  it('código certo abre o menu com as três opções', async () => {
+    responder('certo');
+    await render(<CodigoResponsavel />);
+    await digitar('1234');
     await fireEvent.press(botao('Liberar o celular'));
-    expect(screen.getByText('Ainda não dá para conferir o código neste celular.')).toBeTruthy();
+    expect(botao('Voltar ao celular normal')).toBeTruthy();
+    expect(botao('Painel de demonstração')).toBeTruthy();
+    expect(botao('Cancelar')).toBeTruthy();
     expect(nativo.restaurarCelular).not.toHaveBeenCalled();
+  });
+
+  it('"Voltar ao celular normal" restaura o celular', async () => {
+    responder('certo');
+    await render(<CodigoResponsavel />);
+    await digitar('1234');
+    await fireEvent.press(botao('Liberar o celular'));
+    await fireEvent.press(botao('Voltar ao celular normal'));
+    expect(nativo.restaurarCelular).toHaveBeenCalled();
+    expect(foiRestaurado()).toBe(true);
+  });
+
+  it('"Painel de demonstração" abre o painel', async () => {
+    responder('certo');
+    await render(<CodigoResponsavel />);
+    await digitar('1234');
+    await fireEvent.press(botao('Liberar o celular'));
+    await fireEvent.press(botao('Painel de demonstração'));
+    expect(router.replace).toHaveBeenCalledWith('/demo');
+  });
+
+  it('"Cancelar" volta ao início', async () => {
+    responder('certo');
+    await render(<CodigoResponsavel />);
+    await digitar('1234');
+    await fireEvent.press(botao('Liberar o celular'));
+    await fireEvent.press(botao('Cancelar'));
+    expect(router.replace).toHaveBeenCalledWith('/inicio');
+  });
+
+  it('código errado avisa e limpa as caixas', async () => {
+    responder('errado');
+    await render(<CodigoResponsavel />);
+    await digitar('1234');
+    await fireEvent.press(botao('Liberar o celular'));
+    expect(screen.getByText('Código errado. Tente de novo.')).toBeTruthy();
+    expect(screen.queryAllByText('•')).toHaveLength(0);
+  });
+
+  it('travado avisa para esperar', async () => {
+    responder('travado');
+    await render(<CodigoResponsavel />);
+    await digitar('1234');
+    await fireEvent.press(botao('Liberar o celular'));
+    expect(screen.getByText('Muitas tentativas. Espere 5 minutos e tente de novo.')).toBeTruthy();
+  });
+
+  it('sem código avisa e tenta sincronizar', async () => {
+    responder('sem_codigo');
+    await render(<CodigoResponsavel />);
+    await digitar('1234');
+    await fireEvent.press(botao('Liberar o celular'));
+    expect(screen.getByText('Este celular ainda não recebeu o código. Ligue a internet e tente de novo.')).toBeTruthy();
+    expect(sincronizar).toHaveBeenCalled();
   });
 });
 
