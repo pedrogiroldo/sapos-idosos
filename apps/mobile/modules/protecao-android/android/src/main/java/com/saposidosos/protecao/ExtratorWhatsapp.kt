@@ -49,3 +49,13 @@ object ExtratorWhatsapp {
     return null
   }
 }
+
+/**
+ * Mensagens que vão para as regras e a IA: todas as novas e, antes delas, as anteriores até somar
+ * pelo menos [minimo] (para pegar o golpe dividido em várias mensagens). Nunca deixa uma nova de fora.
+ */
+fun contextoDaLeitura(livres: List<Recebida>, chavesNovas: Set<String>, minimo: Int = 5): List<Recebida> {
+  val primeiraNova = livres.indexOfFirst { it.chave in chavesNovas }
+  val inicio = if (primeiraNova < 0) livres.size - minimo else minOf(primeiraNova, livres.size - minimo)
+  return livres.drop(maxOf(inicio, 0))
+}

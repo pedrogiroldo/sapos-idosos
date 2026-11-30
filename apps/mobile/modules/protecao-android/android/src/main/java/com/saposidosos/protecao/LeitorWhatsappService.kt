@@ -65,7 +65,7 @@ class LeitorWhatsappService : AccessibilityService() {
     val livres = leitura.recebidas.filter { !tratadas.contem(it.chave) }
     val chavesNovas = repetidas.novas(livres.map { it.chave }).toSet()
     if (chavesNovas.isEmpty()) return
-    analisar(livres.filter { it.chave in chavesNovas }, livres.takeLast(CONTEXTO), sha256(leitura.conversa.orEmpty()))
+    analisar(livres.filter { it.chave in chavesNovas }, contextoDaLeitura(livres, chavesNovas, CONTEXTO), sha256(leitura.conversa.orEmpty()))
   }
 
   private fun analisar(novas: List<Recebida>, contexto: List<Recebida>, conversa: String) {
