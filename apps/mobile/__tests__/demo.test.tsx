@@ -18,7 +18,6 @@ jest.mock('../modules/protecao-android', () => ({
   temPapelTriagem: jest.fn(() => false),
   podeAvisar: jest.fn(() => true),
   leitorAtivo: jest.fn(() => true),
-  temTotp: jest.fn(() => false),
   versaoBase: jest.fn(() => 7),
   totalNumeros: jest.fn(),
   regra: jest.fn(() => 'avisar'),
@@ -54,7 +53,7 @@ describe('painel de demo', () => {
     expect(screen.getByText('Triagem de chamadas: não')).toBeTruthy();
     expect(screen.getByText('Avisos: sim')).toBeTruthy();
     expect(screen.getByText('Leitura do WhatsApp: sim')).toBeTruthy();
-    expect(screen.getByText('Responsável cadastrado: não')).toBeTruthy();
+    expect(screen.queryByText(/Responsável cadastrado/)).toBeNull();
     expect(screen.getByText('Desligar chamada: não')).toBeTruthy();
   });
 

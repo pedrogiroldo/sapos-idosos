@@ -42,7 +42,6 @@ jest.mock('../modules/protecao-android', () => ({
   estadoBloqueio: jest.fn(),
   liberar: jest.fn(),
   leitorAtivo: jest.fn(),
-  temTotp: jest.fn(),
   abrirConfiguracaoAcessibilidade: jest.fn(),
   perdidaDeContato: jest.fn(),
 }));
@@ -65,7 +64,6 @@ function tudoConcedido(concedido: boolean) {
   mock(nativo.temPapelTriagem).mockReturnValue(concedido);
   mock(nativo.podeAvisar).mockReturnValue(concedido);
   mock(nativo.leitorAtivo).mockReturnValue(concedido);
-  mock(nativo.temTotp).mockReturnValue(concedido);
   jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(concedido);
 }
 
@@ -466,7 +464,7 @@ describe('bloqueio de mensagens', () => {
     mock(nativo.liberar).mockReturnValue('liberado');
     await render(<Inicio />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Responsável: liberar' }));
-    await fireEvent.changeText(screen.getByLabelText('Código de 6 números'), '123456');
+    await fireEvent.changeText(screen.getByLabelText('Código de 4 números'), '1234');
     mock(nativo.estadoBloqueio).mockReturnValue({ bloqueado: false, motivo: null, frase: null });
     await fireEvent.press(screen.getByRole('button', { name: 'Liberar' }));
     expect(await screen.findByText('WhatsApp')).toBeTruthy();

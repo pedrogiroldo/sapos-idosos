@@ -5,18 +5,32 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+// O bloqueio do WhatsApp usa o mesmo código de destravar da família (4 dígitos, CodigoDestravar):
+// decisão do João, 30/11. O Google Authenticator saiu.
 class BloqueioTest {
-  private val segredoBytes = "12345678901234567890".toByteArray()
   private var agoraMs = 1_111_111_111_000L
   private val prefs = FakePrefs()
-  private var segredo: ByteArray? = segredoBytes
-  private fun novo() = Bloqueio(prefs, { agoraMs }, { segredo })
-  private fun codigoAtual() = Totp.codigo(segredoBytes, agoraMs / 1000 / 30)
-  private fun codigoErrado() = if (codigoAtual() == "000000") "111111" else "000000"
+
+  /** Liberador de mentira: "1234" é o código certo; `travado` simula os 5 erros do CodigoDestravar. */
+  private class FakeLiberador(var existe: Boolean = true, var travado: Boolean = false) : Liberador {
+    val tentativas = mutableListOf<String>()
+    override fun existe() = existe
+    override fun conferir(codigo: String): Bloqueio.Resultado {
+      tentativas += codigo
+      return when {
+        travado -> Bloqueio.Resultado.TRAVADO
+        codigo == "1234" -> Bloqueio.Resultado.LIBERADO
+        else -> Bloqueio.Resultado.CODIGO_ERRADO
+      }
+    }
+  }
+
+  private val liberador = FakeLiberador()
+  private fun novo() = Bloqueio(prefs, { agoraMs }, liberador)
 
   @Test
-  fun semSegredoNaoBloqueia() {
-    segredo = null
+  fun semCodigoDaFamiliaNaoBloqueia() {
+    liberador.existe = false
     assertFalse(novo().bloquear("Número novo pedindo dinheiro", "Não faça o Pix."))
     assertFalse(novo().bloqueado())
   }
@@ -31,39 +45,34 @@ class BloqueioTest {
   }
 
   @Test
-  fun codigoCertoLibera() {
+  fun codigoDaFamiliaLibera() {
     val b = novo()
     b.bloquear("m", "f")
-    assertEquals(Bloqueio.Resultado.LIBERADO, b.liberar(codigoAtual()))
+    assertEquals(Bloqueio.Resultado.LIBERADO, b.liberar("1234"))
     assertFalse(novo().bloqueado())
   }
 
   @Test
-  fun cincoErrosTravam() {
+  fun codigoErradoNaoLibera() {
     val b = novo()
     b.bloquear("m", "f")
-    repeat(5) { assertEquals(Bloqueio.Resultado.CODIGO_ERRADO, b.liberar(codigoErrado())) }
-    assertEquals(Bloqueio.Resultado.TRAVADO, b.liberar(codigoAtual()))
+    assertEquals(Bloqueio.Resultado.CODIGO_ERRADO, b.liberar("0000"))
+    assertTrue(novo().bloqueado())
+  }
+
+  @Test
+  fun travaVemDoCodigoDaFamilia() {
+    val b = novo()
+    b.bloquear("m", "f")
+    liberador.travado = true
+    assertEquals(Bloqueio.Resultado.TRAVADO, b.liberar("1234"))
     assertTrue(b.bloqueado())
   }
 
   @Test
-  fun travaAcabaDepoisDe5Min() {
-    val b = novo()
-    b.bloquear("m", "f")
-    repeat(5) { b.liberar(codigoErrado()) }
-    agoraMs += Bloqueio.TRAVA_MS
-    assertEquals(Bloqueio.Resultado.LIBERADO, b.liberar(codigoAtual()))
-  }
-
-  @Test
-  fun codigoUsadoNaoLiberaDuasVezes() {
-    val b = novo()
-    b.bloquear("m", "f")
-    val codigo = codigoAtual()
-    assertEquals(Bloqueio.Resultado.LIBERADO, b.liberar(codigo))
-    b.bloquear("m", "f")
-    assertEquals(Bloqueio.Resultado.CODIGO_ERRADO, b.liberar(codigo))
+  fun semBloqueioNaoGastaTentativa() {
+    assertEquals(Bloqueio.Resultado.LIBERADO, novo().liberar("0000"))
+    assertTrue(liberador.tentativas.isEmpty())
   }
 
   @Test
@@ -73,21 +82,19 @@ class BloqueioTest {
     assertEquals(setOf("Número novo pedindo dinheiro", "Não faça o Pix."), textos.toSet())
   }
 
-  // Backup restaurado em outro aparelho, ou chave do Keystore perdida: ninguém conseguiria liberar.
+  // Sem código (backup restaurado, celular despareado): ninguém conseguiria liberar.
   @Test
-  fun semChaveLegivelNaoFicaBloqueado() {
+  fun semCodigoNaoFicaBloqueado() {
     novo().bloquear("m", "f")
-    segredo = null
+    liberador.existe = false
     assertFalse(novo().bloqueado())
   }
 
-  // Depois de liberar, a conversa que causou o bloqueio tem 5 min de carência: o responsável
-  // acabou de conferir, e o idoso precisa poder abrir a conversa sem ser bloqueado de novo.
   @Test
   fun mesmaConversaTemCarenciaDe5MinDepoisDeLiberar() {
     val b = novo()
     b.bloquear("m", "f", conversa = "conversa-golpe")
-    assertEquals(Bloqueio.Resultado.LIBERADO, b.liberar(codigoAtual()))
+    assertEquals(Bloqueio.Resultado.LIBERADO, b.liberar("1234"))
     agoraMs += 4 * 60_000
     assertFalse(novo().bloquear("m", "f", conversa = "conversa-golpe"))
     assertFalse(novo().bloqueado())
@@ -97,7 +104,7 @@ class BloqueioTest {
   fun outraConversaBloqueiaNaCarencia() {
     val b = novo()
     b.bloquear("m", "f", conversa = "conversa-golpe")
-    b.liberar(codigoAtual())
+    b.liberar("1234")
     assertTrue(novo().bloquear("m", "f", conversa = "outra-conversa"))
   }
 
@@ -105,7 +112,7 @@ class BloqueioTest {
   fun depoisDe5MinAMesmaConversaBloqueia() {
     val b = novo()
     b.bloquear("m", "f", conversa = "conversa-golpe")
-    b.liberar(codigoAtual())
+    b.liberar("1234")
     agoraMs += Bloqueio.CARENCIA_MS
     assertTrue(novo().bloquear("m", "f", conversa = "conversa-golpe"))
   }

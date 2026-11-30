@@ -61,7 +61,7 @@ export function QuadroBloqueio({ estado }: { estado: EstadoBloqueio }) {
   );
 }
 
-// Pé da tela inicial: só o responsável libera, com o código TOTP do Google Authenticator.
+// Pé da tela inicial: só o responsável libera, com o código de destravar de 4 dígitos que ele vê no app dele.
 export function AreaLiberar({ aoLiberar }: { aoLiberar: () => void }) {
   const tema = useTema();
   const [pedindoCodigo, setPedindoCodigo] = useState(false);
@@ -93,11 +93,11 @@ export function AreaLiberar({ aoLiberar }: { aoLiberar: () => void }) {
   return (
     <View style={styles.codigo}>
       <TextInput
-        accessibilityLabel="Código de 6 números"
+        accessibilityLabel="Código de 4 números"
         value={codigo}
         onChangeText={setCodigo}
         keyboardType="number-pad"
-        maxLength={6}
+        maxLength={4}
         style={[styles.campo, type.pAction, { color: tema.ink, backgroundColor: tema.surfaceCard }]}
       />
       {aviso ? <Text style={[type.pBody, { color: tema.dangerInk }]}>{aviso}</Text> : null}

@@ -23,6 +23,9 @@ class CodigoDestravar(
     prefs.edit().putString(SAL, salBase64).putString(HASH, hashBase64).commit()
   }
 
+  /** Há código definido pela família? (O bloqueio do WhatsApp só acontece se houver.) */
+  fun existe(): Boolean = prefs.getString(SAL, null) != null && prefs.getString(HASH, null) != null
+
   fun conferir(codigo: String): Resultado {
     val sal = prefs.getString(SAL, null) ?: return Resultado.SEM_CODIGO
     val hash = prefs.getString(HASH, null) ?: return Resultado.SEM_CODIGO

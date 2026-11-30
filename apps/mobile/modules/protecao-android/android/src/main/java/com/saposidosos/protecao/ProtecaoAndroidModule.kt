@@ -18,7 +18,6 @@ import android.telecom.TelecomManager
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import android.util.Log
-import java.security.SecureRandom
 import androidx.core.content.ContextCompat
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
@@ -87,7 +86,6 @@ class ProtecaoAndroidModule : Module() {
   private var pedidoRede: Promise? = null
   private var pedidoTelefone: Promise? = null
   private var pedidoPainelInternet: Promise? = null
-  private var segredoPendente: ByteArray? = null
 
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
@@ -615,8 +613,6 @@ class ProtecaoAndroidModule : Module() {
       }
     }
 
-    Function("temTotp") { Segredo.existe(context) }
-
     // Código fixo de 4 dígitos do responsável: o celular só guarda sal e hash.
     Function("definirCodigoDestravar") { sal: String, hash: String ->
       CodigoDestravar.abrir(context).definir(sal, hash)
@@ -624,21 +620,6 @@ class ProtecaoAndroidModule : Module() {
 
     Function("conferirCodigoDestravar") { codigo: String ->
       CodigoDestravar.abrir(context).conferir(codigo).name.lowercase()
-    }
-
-    // A chave pendente fica só na memória do módulo até o primeiro código confirmar.
-    Function("gerarSegredoTotp") {
-      val novo = ByteArray(20).also { SecureRandom().nextBytes(it) }
-      segredoPendente = novo
-      Base32.codificar(novo)
-    }
-
-    Function("confirmarTotp") { codigo: String ->
-      val pendente = segredoPendente ?: return@Function false
-      if (Totp.periodoValido(pendente, codigo, System.currentTimeMillis() / 1000, -1) == null) return@Function false
-      Segredo.gravar(context, pendente)
-      segredoPendente = null
-      true
     }
 
     Function("encerrarChamada") {

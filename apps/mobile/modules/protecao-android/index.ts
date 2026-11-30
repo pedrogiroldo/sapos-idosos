@@ -81,20 +81,16 @@ export const abrirInfoDoApp = (): void => Nativo.abrirInfoDoApp();
 export const restaurarCelular = (): void => Nativo.restaurarCelular();
 export const leitorAtivo = (): boolean => Nativo.leitorAtivo();
 export const abrirConfiguracaoAcessibilidade = (): void => Nativo.abrirConfiguracaoAcessibilidade();
-// Golpe (das regras ou da IA): pausa WhatsApp, Facebook e SMS. Sem chave do responsável, não bloqueia (devolve false).
+// Golpe (das regras ou da IA): pausa WhatsApp, Facebook e SMS. Sem o código de destravar da família, não bloqueia (devolve false).
 // `chaves`: as mensagens (texto + horário) que causaram o golpe. O leitor guarda só o hash delas e as tira das próximas leituras.
 // `conversa`: hash do título. Logo depois de liberar, a mesma conversa tem 5 min sem bloqueio.
 export const bloquear = (r: ResultadoVerificacao, chaves: string[], conversa: string): boolean =>
   Nativo.bloquear(r.motivos[0] ?? '', r.frase, chaves, conversa);
 export const estadoBloqueio = (): EstadoBloqueio => Nativo.estadoBloqueio();
 export const liberar = (codigo: string): ResultadoLiberar => Nativo.liberar(codigo);
-export const temTotp = (): boolean => Nativo.temTotp();
 // Código fixo de 4 dígitos para destravar: o celular guarda só o sal e o hash, nunca o código.
 export const definirCodigoDestravar = (sal: string, hash: string): void => Nativo.definirCodigoDestravar(sal, hash);
 export const conferirCodigoDestravar = (codigo: string): ResultadoDestravar => Nativo.conferirCodigoDestravar(codigo);
-// Configuração do responsável: a chave (base32) só existe até o primeiro código confirmar.
-export const gerarSegredoTotp = (): string => Nativo.gerarSegredoTotp();
-export const confirmarTotp = (codigo: string): boolean => Nativo.confirmarTotp(codigo);
 
 // Discador padrão e assistente.
 // Papel de discador = papel de Telefone (um só pedido no Kotlin): os dois nomes valem.

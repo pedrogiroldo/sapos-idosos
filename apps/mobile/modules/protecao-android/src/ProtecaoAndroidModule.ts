@@ -63,11 +63,8 @@ declare class ProtecaoAndroidModule extends NativeModule<Eventos> {
   bloquear(motivo: string, frase: string, chaves: string[], conversa: string): boolean;
   estadoBloqueio(): EstadoBloqueio;
   liberar(codigo: string): ResultadoLiberar;
-  temTotp(): boolean;
   definirCodigoDestravar(sal: string, hash: string): void;
   conferirCodigoDestravar(codigo: string): ResultadoDestravar;
-  gerarSegredoTotp(): string;
-  confirmarTotp(codigo: string): boolean;
   definirConexao(url: string, token: string): void;
   definirAssistente(config: ConfigAssistente): void;
   assistenteLigada(): boolean;

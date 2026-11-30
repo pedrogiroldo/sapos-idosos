@@ -20,7 +20,7 @@ beforeEach(() => {
 
 async function digitarCodigo(codigo: string) {
   await fireEvent.press(screen.getByRole('button', { name: 'Responsável: liberar' }));
-  await fireEvent.changeText(screen.getByLabelText('Código de 6 números'), codigo);
+  await fireEvent.changeText(screen.getByLabelText('Código de 4 números'), codigo);
   await fireEvent.press(screen.getByRole('button', { name: 'Liberar' }));
 }
 
@@ -48,8 +48,8 @@ describe('quadro de bloqueio e área de liberar', () => {
     mock(nativo.liberar).mockReturnValue('liberado');
     const aoLiberar = jest.fn();
     await render(<AreaLiberar aoLiberar={aoLiberar} />);
-    await digitarCodigo('123456');
-    expect(nativo.liberar).toHaveBeenCalledWith('123456');
+    await digitarCodigo('1234');
+    expect(nativo.liberar).toHaveBeenCalledWith('1234');
     expect(aoLiberar).toHaveBeenCalled();
   });
 
@@ -57,7 +57,7 @@ describe('quadro de bloqueio e área de liberar', () => {
     mock(nativo.liberar).mockReturnValue('codigo_errado');
     const aoLiberar = jest.fn();
     await render(<AreaLiberar aoLiberar={aoLiberar} />);
-    await digitarCodigo('000000');
+    await digitarCodigo('0000');
     expect(screen.getByText('Código errado. Peça um código novo ao responsável.')).toBeTruthy();
     expect(aoLiberar).not.toHaveBeenCalled();
   });
@@ -65,7 +65,7 @@ describe('quadro de bloqueio e área de liberar', () => {
   it('travado mostra a espera', async () => {
     mock(nativo.liberar).mockReturnValue('travado');
     await render(<AreaLiberar aoLiberar={jest.fn()} />);
-    await digitarCodigo('000000');
+    await digitarCodigo('0000');
     expect(screen.getByText(/5 minutos/)).toBeTruthy();
   });
 });

@@ -89,7 +89,6 @@ export default function Demo() {
           `Triagem de chamadas: ${simNao(estado.triagem)}`,
           `Avisos: ${simNao(estado.avisar)}`,
           `Leitura do WhatsApp: ${simNao(estado.leitorWhatsapp)}`,
-          `Responsável cadastrado: ${simNao(estado.responsavel)}`,
           `Desligar chamada: ${simNao(estado.encerrar)}`,
         ]
       : []),

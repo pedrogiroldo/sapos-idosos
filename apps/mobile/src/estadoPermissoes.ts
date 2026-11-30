@@ -16,10 +16,9 @@ import {
   leitorAtivo,
   temPapelDiscador,
   temPapelTriagem,
-  temTotp,
 } from '../modules/protecao-android';
 
-export type PassoProtecao = 'telaInicial' | 'telefone' | 'triagem' | 'avisar' | 'leitorWhatsapp' | 'responsavel' | 'encerrar';
+export type PassoProtecao = 'telaInicial' | 'telefone' | 'triagem' | 'avisar' | 'leitorWhatsapp' | 'encerrar';
 // `assistente`: a assistente do Pedro atender desconhecidos (opcional, depois das proteções).
 export type Passo = PassoProtecao | 'assistente';
 export type EstadoPermissoes = Record<Passo, boolean>;
@@ -44,14 +43,13 @@ export function reiniciarEstadoDaExecucao() {
 
 // Quem lê o WhatsApp precisa poder avisar; o responsável vem depois da leitura, porque só bloqueia quem lê.
 // `telefone` fica por último: recusá-lo não pode travar os passos anti-golpe.
-export const ORDEM: PassoProtecao[] = ['telaInicial', 'triagem', 'avisar', 'leitorWhatsapp', 'responsavel', 'encerrar', 'telefone'];
+export const ORDEM: PassoProtecao[] = ['telaInicial', 'triagem', 'avisar', 'leitorWhatsapp', 'encerrar', 'telefone'];
 const TUDO_PENDENTE: EstadoPermissoes = {
   telaInicial: false,
   telefone: false,
   triagem: false,
   avisar: false,
   leitorWhatsapp: false,
-  responsavel: false,
   encerrar: false,
   assistente: false,
 };
@@ -89,7 +87,6 @@ export async function estadoPermissoes(): Promise<EstadoPermissoes> {
     triagem: temPapelTriagem() || telefone,
     avisar: podeAvisar(),
     leitorWhatsapp: leitorAtivo(),
-    responsavel: temTotp(),
     encerrar: await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ANSWER_PHONE_CALLS),
     assistente: lerAssistente(),
   };
@@ -144,9 +141,6 @@ export async function executarPasso(passo: Passo): Promise<void> {
     }
     case 'leitorWhatsapp':
       abrirConfiguracaoAcessibilidade();
-      return;
-    case 'responsavel':
-      // A tela do passo cuida da chave e do primeiro código (confirmarTotp).
       return;
     case 'assistente':
       // Só o papel de discador; o número e o jeito de chamar a pessoa vêm da tela.

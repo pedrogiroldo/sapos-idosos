@@ -65,22 +65,20 @@ pnpm --filter api test && pnpm --filter api test:e2e   # e2e precisa do Postgres
    - telefone, câmera e fotos continuam livres;
    - o bloqueio continua depois de reiniciar o celular.
 7. **Liberação pelo responsável:**
-   - o código de 6 dígitos do **Google Authenticator** muda a cada 30 s (TOTP, RFC 6238) e é conferido no celular, sem internet;
-   - anotar o código não adianta, e o idoso não tem como passá-lo ao golpista;
+   - com o **código de destravar de 4 dígitos** que o responsável vê e troca no app dele ("Código para destravar o celular"); o celular do idoso guarda só o hash e confere sem internet;
+   - é o mesmo código da tela de bloqueio do launcher; vale o responsável tocar em **"Trocar código"** depois de liberar, para o idoso não decorar;
    - 5 erros travam por 5 minutos;
-   - depois de liberar, a conversa que causou o bloqueio fica **5 minutos sem bloquear de novo** (o aviso continua), para o idoso poder abrir e conferir com a família.
+   - depois de liberar, a conversa que causou o bloqueio fica **5 minutos sem bloquear de novo** para o idoso poder abrir e conferir com a família.
 
 ### Como ligar
 
 Na primeira execução do app (ou em **"Falta ativar a proteção"** na tela inicial):
 
 1. **Ativar proteção do WhatsApp:** abre **Configurações → Acessibilidade → Apps instalados**. Ligue **"App família: proteção do WhatsApp"**.
-2. **Cadastrar o responsável:** antes, o responsável precisa **instalar o Google Authenticator no celular dele** (grátis, na Play Store ou na App Store). Só ele libera o bloqueio, e sempre pelo código desse app. O App família mostra uma chave de 32 letras.
-   - No celular do responsável, abra o Google Authenticator, toque em **+ → Inserir chave de configuração**, use a conta "App família", digite a chave e deixe o tipo **baseada em tempo**.
-   - Digite no celular do idoso o primeiro código para confirmar. Depois disso, a chave não aparece mais.
-   - Sem responsável cadastrado, o app não bloqueia (ninguém conseguiria liberar) e, como não há mais notificação, o idoso não vê nada: só a família recebe o registro do golpe.
+2. **Parear com o responsável** (modo "Vou acompanhar alguém" no celular dele). O código de destravar chega sozinho pela sincronização.
+   - Sem código de destravar (celular não pareado), o app não bloqueia, porque ninguém conseguiria liberar. Sem notificação, o idoso não vê nada; só a família recebe o registro do golpe.
 
-Para liberar: no pé da tela inicial, **"Responsável: liberar"** e o código do momento no Google Authenticator.
+Para liberar: no pé da tela inicial, **"Responsável: liberar"** e o código de destravar de 4 dígitos do app do responsável.
 
 ### Limitações conhecidas
 

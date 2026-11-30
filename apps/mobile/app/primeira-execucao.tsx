@@ -9,9 +9,7 @@ import {
   abrirInfoDoApp,
   abrirTravaDoAndroid,
   acessoNotificacoesLigado,
-  confirmarTotp,
   estadoTrava,
-  gerarSegredoTotp,
   numeroDoAparelho,
 } from '../modules/protecao-android';
 import { Botao } from '../src/componentes/Botao';
@@ -40,11 +38,6 @@ const PASSOS: Record<Exclude<Passo, 'assistente'>, { frase: string; botao: strin
     frase:
       'Para avisar quando uma mensagem do WhatsApp for golpe, o app precisa ver a tela do WhatsApp. Ele só olha o WhatsApp. As mensagens não saem do celular, a não ser as suspeitas, e mesmo essas vão sem CPF, telefone, cartão ou e-mail. Se aparecer um golpe, o app pausa o WhatsApp, o Facebook e o SMS até o responsável liberar.',
     botao: 'Ativar proteção do WhatsApp',
-  },
-  responsavel: {
-    frase:
-      'O responsável precisa ter o Google Authenticator instalado no celular dele. É com esse app que ele libera o WhatsApp, o Facebook e o SMS se aparecer um golpe. Ele é grátis, na Play Store e na App Store.',
-    botao: 'Confirmar',
   },
   encerrar: {
     frase: 'Assim você pode desligar o golpista com um toque.',
@@ -267,7 +260,6 @@ export default function PrimeiraExecucao() {
   }
 
   const { frase, botao } = PASSOS[passo];
-  if (passo === 'responsavel') return <PassoResponsavel frase={frase} aoConcluir={reler} />;
   const avancar = async () => {
     await executarPasso(passo);
     await reler();
@@ -367,64 +359,6 @@ function PassoAssistente({
   );
 }
 
-const emGrupos = (chave: string) => chave.match(/.{1,4}/g)?.join(' ') ?? chave;
-
-// Cadastro do responsável: a chave é digitada no Google Authenticator dele (sem QR code)
-// e o primeiro código confirma. Depois de confirmada, a chave não aparece mais.
-function PassoResponsavel({ frase, aoConcluir }: { frase: string; aoConcluir: () => Promise<void> }) {
-  const [chave] = useState(gerarSegredoTotp);
-  const [codigo, setCodigo] = useState('');
-  const [errou, setErrou] = useState(false);
-
-  const confirmar = async () => {
-    if (confirmarTotp(codigo.trim())) {
-      await aoConcluir();
-      return;
-    }
-    setErrou(true);
-    setCodigo('');
-  };
-
-  return (
-    <Tela
-      topo={<Contador passo="responsavel" />}
-      titulo="Quem pode liberar o WhatsApp"
-      botoes={
-        <>
-          <Botao variante="escuro" altura={112} rotulo="Confirmar" onPress={confirmar} />
-          <Depois />
-        </>
-      }
-    >
-      {/* O aviso vem antes de tudo: sem o Google Authenticator no celular do responsável, ninguém libera. */}
-      <Text style={[texto.body, styles.aviso]}>{frase}</Text>
-      <Frase>
-        1. No celular do responsável, abra o Google Authenticator, toque em + e depois em Inserir chave de configuração.
-      </Frase>
-      <Frase>2. Digite a chave abaixo.</Frase>
-      <Text selectable style={[texto.action, styles.chave]}>
-        {emGrupos(chave)}
-      </Text>
-      <Text style={[texto.body, { color: cor.inkMuted }]}>Conta: App família</Text>
-      <Text style={[texto.body, { color: cor.inkMuted }]}>Tipo: baseada em tempo</Text>
-      <Frase>3. Digite aqui o código de 6 números que aparecer.</Frase>
-      <TextInput
-        accessibilityLabel="Primeiro código de 6 números"
-        value={codigo}
-        onChangeText={setCodigo}
-        keyboardType="number-pad"
-        maxLength={6}
-        style={[texto.action, styles.campo]}
-      />
-      {errou ? (
-        <Text style={[texto.body, styles.forte, { color: cor.sos }]}>
-          Esse código não bateu. Confira a chave e digite o código que aparece agora.
-        </Text>
-      ) : null}
-    </Tela>
-  );
-}
-
 const styles = StyleSheet.create({
   tela: {
     flex: 1,
@@ -441,34 +375,6 @@ const styles = StyleSheet.create({
   texto: { gap: espaco[3] },
   titulo: { color: cor.ink, fontSize: 40, lineHeight: 44 },
   forte: { fontFamily: texto.label.fontFamily, fontSize: 22 },
-  aviso: {
-    color: cor.ink,
-    backgroundColor: cor.surfaceRaised,
-    borderWidth: 3,
-    borderColor: cor.ink,
-    borderRadius: raio.lg,
-    padding: espaco[4],
-  },
-  chave: {
-    color: cor.ink,
-    backgroundColor: cor.surfaceRaised,
-    borderWidth: 2,
-    borderColor: cor.border,
-    borderRadius: raio.md,
-    padding: espaco[4],
-    textAlign: 'center',
-    fontFamily: 'monospace',
-  },
-  campo: {
-    minHeight: 72,
-    color: cor.ink,
-    backgroundColor: cor.surfaceRaised,
-    borderWidth: 3,
-    borderColor: cor.ink,
-    borderRadius: raio.md,
-    paddingHorizontal: espaco[4],
-    letterSpacing: 8,
-  },
   campoTexto: {
     minHeight: 72,
     color: cor.ink,
