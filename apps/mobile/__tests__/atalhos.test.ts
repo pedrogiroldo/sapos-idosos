@@ -34,7 +34,7 @@ it('cada atalho tem o nome para o aviso', () => {
     ['foto', 'a câmera'],
     ['video', 'a câmera'],
     ['galeria', 'a galeria'],
-    ['alarmes', 'o relógio'],
+    ['alarmes', 'os alarmes'],
   ]);
 });
 
@@ -50,15 +50,15 @@ it('vídeo abre a câmera de vídeo', async () => {
   expect(startActivityAsync).toHaveBeenCalledWith('android.media.action.VIDEO_CAPTURE');
 });
 
-it('alarmes abre a lista de alarmes', async () => {
-  startActivityAsync.mockResolvedValue({});
+it('alarmes abre a tela do app', async () => {
   expect(await abrir('alarmes')).toBe(true);
-  expect(startActivityAsync).toHaveBeenCalledWith('android.intent.action.SHOW_ALARMS');
+  expect(router.push).toHaveBeenCalledWith('/alarmes');
+  expect(startActivityAsync).not.toHaveBeenCalled();
 });
 
 it('quando o intent rejeita, abrir() resolve false', async () => {
   startActivityAsync.mockRejectedValue(new Error('sem app'));
-  expect(await abrir('alarmes')).toBe(false);
+  expect(await abrir('galeria')).toBe(false);
   expect(await abrir('foto')).toBe(false);
 });
 

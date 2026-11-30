@@ -24,7 +24,7 @@ export const senior = {
     fnVideo: '#0F6E74',
     fnFotos: '#6B3FA0',
     fnCamera: '#2B2B2B',
-    fnAlarmes: '#6B5300',
+    fnAlarmes: '#A34A00',
     lanternaAcesa: '#FFD84D',
     sos: '#C1121F',
     desabilitado: '#8A857C',

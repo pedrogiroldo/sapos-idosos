@@ -13,3 +13,6 @@ it('alvos mínimos do design system', () => {
 it('registra as duas fontes', () => {
   expect(Object.keys(FONTES).sort()).toEqual(['AtkinsonHyperlegible-Bold', 'AtkinsonHyperlegible-Regular']);
 });
+it('alarmes em laranja queimado', () => {
+  expect(senior.cor.fnAlarmes).toBe('#A34A00');
+});

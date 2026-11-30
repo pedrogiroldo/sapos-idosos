@@ -80,10 +80,8 @@ export const atalhos: Atalho[] = [
   {
     id: 'alarmes',
     rotulo: 'Alarmes',
-    nomeNoAviso: 'o relógio',
+    nomeNoAviso: 'os alarmes',
     cor: 'fnAlarmes',
-    abrir: seguro(async () => {
-      await IntentLauncher.startActivityAsync('android.intent.action.SHOW_ALARMS');
-    }),
+    abrir: seguro(() => router.push('/alarmes')),
   },
 ];

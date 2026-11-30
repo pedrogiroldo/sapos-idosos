@@ -149,11 +149,11 @@ describe('tela inicial', () => {
     const { startActivityAsync } = jest.requireMock('expo-intent-launcher');
     startActivityAsync.mockRejectedValue(new Error('sem app'));
     await render(<Inicio />);
-    await fireEvent.press(await screen.findByText('Alarmes'));
+    await fireEvent.press(await screen.findByText('Ver fotos'));
     await waitFor(() =>
       expect(router.push).toHaveBeenCalledWith({
         pathname: '/nao-abriu',
-        params: { app: 'o relógio' },
+        params: { app: 'a galeria' },
       }),
     );
   });
@@ -169,7 +169,7 @@ describe('tela inicial', () => {
     let liberar: (v: unknown) => void = () => undefined;
     startActivityAsync.mockReturnValue(new Promise((r) => (liberar = r)));
     await render(<Inicio />);
-    const bloco = await screen.findByRole('button', { name: 'Alarmes' });
+    const bloco = await screen.findByRole('button', { name: 'Ver fotos' });
     const toque = () => bloco.props.onClick({ stopPropagation: () => undefined, nativeEvent: {} });
     // Dois toques seguidos, com o primeiro ainda abrindo (sem esperar a promessa).
     await act(async () => {
