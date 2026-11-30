@@ -158,10 +158,19 @@ describe('código de destravar', () => {
   });
 
   it('se o nativo falhar, a sincronização continua ok', async () => {
-    m(nativo.definirCodigoDestravar).mockImplementation(() => {
+    m(nativo.definirCodigoDestravar).mockImplementationOnce(() => {
       throw new Error('nativo');
     });
     m(api).mockResolvedValue({ eventosRecebidos: [], config: null, destravar: { sal: 's', hash: 'h' } });
     await expect(sincronizar()).resolves.toBe('ok');
+  });
+
+  it('guarda o código mesmo se aplicar a configuração falhar', async () => {
+    m(nativo.definirRegra).mockImplementationOnce(() => {
+      throw new Error('nativo');
+    });
+    m(api).mockResolvedValue({ eventosRecebidos: [], config: config2, destravar: { sal: 's', hash: 'h' } });
+    await expect(sincronizar()).resolves.toBe('falhou');
+    expect(nativo.definirCodigoDestravar).toHaveBeenCalledWith('s', 'h');
   });
 });

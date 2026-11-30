@@ -63,8 +63,9 @@ async function sincronizarAgora(): Promise<ResultadoSincronizacao> {
     };
     const resposta = await api<RespostaSincronizar>('/sincronizar', { metodo: 'POST', corpo });
     confirmarEventos(resposta.eventosRecebidos);
-    if (resposta.config) await aplicarConfig(resposta.config);
+    // Primeiro o código: uma falha ao aplicar a configuração não pode deixar o celular sem ele.
     guardarDestravar(resposta.destravar);
+    if (resposta.config) await aplicarConfig(resposta.config);
     return 'ok';
   } catch {
     return 'falhou';
