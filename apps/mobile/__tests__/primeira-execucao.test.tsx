@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { AppState, Linking, PermissionsAndroid, Platform } from 'react-native';
 
-import PrimeiraExecucao from '../app/primeira-execucao';
+import PrimeiraExecucao, { reiniciarPassoBloqueio } from '../app/primeira-execucao';
 import * as nativo from '../modules/protecao-android';
 import { proximaPendente, reiniciarEstadoDaExecucao } from '../src/estadoPermissoes';
 
@@ -23,6 +23,9 @@ jest.mock('../modules/protecao-android', () => ({
   podeUsarTelaCheia: jest.fn(),
   abrirEscolhaTelaInicial: jest.fn(),
   pedirPapelTriagem: jest.fn(),
+  estadoBloqueio: jest.fn(),
+  abrirAcessibilidade: jest.fn(),
+  abrirInfoDoApp: jest.fn(),
 }));
 
 const mock = (f: unknown) => f as jest.Mock;
@@ -40,9 +43,11 @@ const abrirIntent = IntentLauncher.startActivityAsync as jest.Mock;
 beforeEach(() => {
   jest.clearAllMocks();
   reiniciarEstadoDaExecucao();
+  reiniciarPassoBloqueio();
   definir(todos);
   mock(nativo.podeUsarTelaCheia).mockReturnValue(true);
   abrirIntent.mockReset().mockResolvedValue({ resultCode: 0 });
+  mock(nativo.estadoBloqueio).mockReturnValue({ vigiaLigado: true, ativo: true });
 });
 
 describe('proximaPendente', () => {
@@ -120,9 +125,11 @@ describe('primeira execução', () => {
   });
 
   it('relê as permissões ao voltar ao app e avança o passo', async () => {
-    let aoMudar: (estado: string) => void = () => undefined;
+    // Várias partes da tela ouvem o AppState (permissões, bloqueio): chama todas.
+    const ouvintes: ((estado: string) => void)[] = [];
+    const aoMudar = (estado: string) => ouvintes.forEach((f) => f(estado));
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_, f) => {
-      aoMudar = f as typeof aoMudar;
+      ouvintes.push(f as (estado: string) => void);
       return { remove: jest.fn() };
     });
     definir({ ...todos, telaInicial: false });
@@ -229,5 +236,44 @@ describe('primeira execução', () => {
     });
     await render(<PrimeiraExecucao />);
     expect(await screen.findByText('Usar como tela inicial')).toBeTruthy();
+  });
+
+  describe('prender o celular no app', () => {
+    beforeEach(() => mock(nativo.estadoBloqueio).mockReturnValue({ vigiaLigado: false, ativo: false }));
+
+    it('com a proteção completa e o vigia desligado, mostra o passo', async () => {
+      await render(<PrimeiraExecucao />);
+      expect(await screen.findByText('Prender o celular no app')).toBeTruthy();
+      await fireEvent.press(screen.getByText('Prender o celular'));
+      expect(nativo.abrirAcessibilidade).toHaveBeenCalled();
+      expect(mockRedirect).not.toHaveBeenCalled();
+    });
+
+    it('voltando com o vigia ainda desligado, mostra a ajuda das configurações restritas', async () => {
+      const ouvir = jest.spyOn(AppState, 'addEventListener');
+      await render(<PrimeiraExecucao />);
+      await fireEvent.press(await screen.findByText('Prender o celular'));
+      const aoMudar = ouvir.mock.calls.map((c) => c[1] as (s: string) => void);
+      await act(async () => aoMudar.forEach((f) => f('active')));
+      expect(
+        await screen.findByText(
+          'Se o celular não deixou: toque em Abrir informações, depois nos três pontinhos e em Permitir configurações restritas.',
+        ),
+      ).toBeTruthy();
+      await fireEvent.press(screen.getByText('Abrir informações'));
+      expect(nativo.abrirInfoDoApp).toHaveBeenCalled();
+    });
+
+    it('"Fazer isso depois" vai para /inicio', async () => {
+      await render(<PrimeiraExecucao />);
+      await fireEvent.press(await screen.findByText('Fazer isso depois'));
+      expect(router.replace).toHaveBeenCalledWith('/inicio');
+    });
+
+    it('com o vigia ligado vai para /inicio', async () => {
+      mock(nativo.estadoBloqueio).mockReturnValue({ vigiaLigado: true, ativo: true });
+      await render(<PrimeiraExecucao />);
+      await waitFor(() => expect(mockRedirect).toHaveBeenCalledWith('/inicio'));
+    });
   });
 });

@@ -4,9 +4,10 @@ import { PermissionsAndroid, StyleSheet } from 'react-native';
 
 import Demo from '../app/demo';
 import * as nativo from '../modules/protecao-android';
+import { foiRestaurado } from '../src/bloqueio';
 import { CONTATOS_DEMO } from '../src/contatos';
 
-jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { replace: jest.fn(), push: jest.fn() } }));
 jest.mock('../modules/protecao-android', () => ({
   ehTelaInicialPadrao: jest.fn(() => true),
   temPapelTriagem: jest.fn(() => false),
@@ -17,6 +18,8 @@ jest.mock('../modules/protecao-android', () => ({
   definirRegra: jest.fn(),
   adicionarNumeroTeste: jest.fn(),
   gravarContatos: jest.fn(() => true),
+  estadoBloqueio: jest.fn(() => ({ vigiaLigado: true, ativo: true })),
+  restaurarCelular: jest.fn(),
 }));
 
 const mock = (f: unknown) => f as jest.Mock;
@@ -97,5 +100,23 @@ describe('painel de demo', () => {
     await fireEvent.press(screen.getByText('Tirar os contatos'));
     expect(nativo.gravarContatos).toHaveBeenCalledWith([]);
     expect(screen.getByText('Contatos: 0')).toBeTruthy();
+  });
+
+  it('mostra se o bloqueio está ligado', async () => {
+    await render(<Demo />);
+    expect(await screen.findByText('Bloqueio: sim')).toBeTruthy();
+  });
+
+  it('"Voltar ao celular normal" restaura o celular', async () => {
+    await render(<Demo />);
+    await fireEvent.press(await screen.findByText('Voltar ao celular normal'));
+    expect(nativo.restaurarCelular).toHaveBeenCalled();
+    expect(foiRestaurado()).toBe(true);
+  });
+
+  it('"Digitar o código do responsável" abre a tela do código', async () => {
+    await render(<Demo />);
+    await fireEvent.press(await screen.findByText('Digitar o código do responsável'));
+    expect(router.push).toHaveBeenCalledWith('/codigo-responsavel');
   });
 });

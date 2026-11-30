@@ -7,10 +7,12 @@ import {
   definirRegra,
   gravarContatos,
   regra as lerRegra,
+  restaurarCelular,
   totalNumeros,
   versaoBase,
   type Regra,
 } from '../modules/protecao-android';
+import { marcarRestaurado, useBloqueio } from '../src/bloqueio';
 import { CONTATOS_DEMO } from '../src/contatos';
 import { usePermissoes } from '../src/estadoPermissoes';
 import { radius, size, space, type } from '../src/theme';
@@ -21,6 +23,7 @@ const simNao = (v: boolean) => (v ? 'sim' : 'não');
 export default function Demo() {
   const tema = useTema();
   const { estado } = usePermissoes();
+  const { estado: bloqueio } = useBloqueio();
   const [regra, setRegra] = useState<Regra>(() => lerRegra());
   const [total, setTotal] = useState(() => totalNumeros());
   const [numero, setNumero] = useState('');
@@ -51,6 +54,7 @@ export default function Demo() {
     `Versão da base: ${versaoBase()}`,
     `Números na base: ${total}`,
     ...(totalContatos === null ? [] : [`Contatos: ${totalContatos}`]),
+    ...(bloqueio ? [`Bloqueio: ${simNao(bloqueio.ativo && bloqueio.vigiaLigado)}`] : []),
     ...(estado
       ? [
           `Tela inicial: ${simNao(estado.telaInicial)}`,
@@ -118,6 +122,25 @@ export default function Demo() {
         style={[styles.botao, { backgroundColor: tema.brandSoft }]}
       >
         <Text style={[type.pAction, { color: tema.brandInk }]}>Tirar os contatos</Text>
+      </Pressable>
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          // O que o código do responsável vai fazer quando existir: tira o bloqueio e o launcher.
+          marcarRestaurado();
+          restaurarCelular();
+        }}
+        style={[styles.botao, { backgroundColor: tema.brandSoft }]}
+      >
+        <Text style={[type.pAction, { color: tema.brandInk }]}>Voltar ao celular normal</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/codigo-responsavel')}
+        style={[styles.botao, { backgroundColor: tema.brandSoft }]}
+      >
+        <Text style={[type.pAction, { color: tema.brandInk }]}>Digitar o código do responsável</Text>
       </Pressable>
 
       <Pressable

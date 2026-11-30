@@ -17,6 +17,7 @@ import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { atalhos, type AtalhoId } from '../src/atalhos';
+import { foiRestaurado, useBloqueio } from '../src/bloqueio';
 import { IconeBateria } from '../src/componentes/IconeBateria';
 import { BATERIA_FRACA, useEstadoCelular } from '../src/estadoCelular';
 import { consumirPrimeiraVisita, proximaPendente, usePermissoes } from '../src/estadoPermissoes';
@@ -88,6 +89,7 @@ function Parte({
 
 export default function Inicio() {
   const { estado } = usePermissoes();
+  const { estado: bloqueio } = useBloqueio();
   const agora = useAgora();
   const celular = useEstadoCelular();
   const lanterna = useLanterna();
@@ -108,8 +110,11 @@ export default function Inicio() {
   // A tela é sempre clara, mesmo com o celular em modo escuro.
   if (!estado) return <View testID="tela-inicio" style={styles.tela} />;
   const pendente = proximaPendente(estado) !== null;
-  if (redirecionar.current === null) redirecionar.current = consumirPrimeiraVisita() && pendente;
-  if (redirecionar.current && pendente) return <Redirect href="/primeira-execucao" />;
+  // Com o bloqueio ativo, o app não abre configurações do Android: o idoso se perderia nelas.
+  const bloqueioAtivo = !!bloqueio?.ativo && !!bloqueio.vigiaLigado;
+  if (foiRestaurado() && estado.telaInicial && !bloqueio?.ativo) return <Redirect href="/celular-liberado" />;
+  if (redirecionar.current === null) redirecionar.current = consumirPrimeiraVisita() && pendente && !bloqueioAtivo;
+  if (redirecionar.current && pendente && !bloqueioAtivo) return <Redirect href="/primeira-execucao" />;
 
   const hora = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const data = maiuscula(
@@ -181,7 +186,11 @@ export default function Inicio() {
           ) : null}
         </View>
 
-        {pendente ? (
+        {pendente && bloqueioAtivo ? (
+          <View style={[styles.protecao, styles.protecaoPendente]}>
+            <Text style={[texto.label, { color: cor.ink }]}>Peça para a família terminar a proteção</Text>
+          </View>
+        ) : pendente ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push('/primeira-execucao')}

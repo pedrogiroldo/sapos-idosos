@@ -6,6 +6,7 @@ import Inicio from '../app/inicio';
 import { useEstadoCelular } from '../src/estadoCelular';
 import { reiniciarEstadoDaExecucao } from '../src/estadoPermissoes';
 import { reiniciarLanterna } from '../src/lanterna';
+import { marcarRestaurado, reiniciarRestaurado } from '../src/bloqueio';
 import * as nativo from '../modules/protecao-android';
 
 const mockRedirect = jest.fn();
@@ -33,6 +34,7 @@ jest.mock('../modules/protecao-android', () => ({
   lanternaDisponivel: jest.fn(),
   definirLanterna: jest.fn(),
   nivelSinal: jest.fn(),
+  estadoBloqueio: jest.fn(),
 }));
 jest.mock('../src/estadoCelular', () => ({
   BATERIA_FRACA: 15,
@@ -61,6 +63,8 @@ beforeEach(() => {
   mockEmFoco = true;
   jest.useFakeTimers({ now: new Date(2026, 10, 19, 14, 30), advanceTimers: true });
   tudoConcedido(true);
+  mock(nativo.estadoBloqueio).mockReturnValue({ vigiaLigado: false, ativo: false });
+  reiniciarRestaurado();
 });
 afterEach(() => jest.useRealTimers());
 
@@ -305,9 +309,11 @@ describe('tela inicial', () => {
   });
 
   it('relê as permissões ao voltar ao app e mostra o aviso, sem redirecionar', async () => {
-    let aoMudar: (estado: string) => void = () => undefined;
+    // Várias partes da tela ouvem o AppState (permissões, bloqueio): chama todas.
+    const ouvintes: ((estado: string) => void)[] = [];
+    const aoMudar = (estado: string) => ouvintes.forEach((f) => f(estado));
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_, f) => {
-      aoMudar = f as typeof aoMudar;
+      ouvintes.push(f as (estado: string) => void);
       return { remove: jest.fn() };
     });
     await render(<Inicio />);
@@ -316,5 +322,23 @@ describe('tela inicial', () => {
     await act(async () => aoMudar('active'));
     expect(await screen.findByText('Ativar a proteção')).toBeTruthy();
     expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
+  it('bloqueio ativo não leva às configurações', async () => {
+    tudoConcedido(false);
+    mock(nativo.ehTelaInicialPadrao).mockReturnValue(true);
+    mock(nativo.estadoBloqueio).mockReturnValue({ vigiaLigado: true, ativo: true });
+    await render(<Inicio />);
+    const faixa = await screen.findByText('Peça para a família terminar a proteção');
+    expect(mockRedirect).not.toHaveBeenCalledWith('/primeira-execucao');
+    expect(screen.queryByText('Ativar a proteção')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Peça para a família terminar a proteção' })).toBeNull();
+    expect(faixa).toBeTruthy();
+  });
+
+  it('volta depois de restaurar mostra liberado', async () => {
+    marcarRestaurado();
+    await render(<Inicio />);
+    await waitFor(() => expect(mockRedirect).toHaveBeenCalledWith('/celular-liberado'));
   });
 });

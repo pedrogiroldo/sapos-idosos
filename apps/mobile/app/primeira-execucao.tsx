@@ -1,5 +1,9 @@
 import { Redirect, router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { abrirAcessibilidade, abrirInfoDoApp } from '../modules/protecao-android';
+import { useBloqueio } from '../src/bloqueio';
 
 import { executarPasso, proximaPendente, usePermissoes, type Passo } from '../src/estadoPermissoes';
 import { radius, size, space, type } from '../src/theme';
@@ -24,13 +28,67 @@ const PASSOS: Record<Passo, { frase: string; botao: string }> = {
   },
 };
 
+// "Fazer isso depois" no passo do bloqueio vale até o app fechar.
+let pulouPrender = false;
+export function reiniciarPassoBloqueio() {
+  pulouPrender = false;
+}
+
+const AJUDA_RESTRITA =
+  'Se o celular não deixou: toque em Abrir informações, depois nos três pontinhos e em Permitir configurações restritas.';
+
 export default function PrimeiraExecucao() {
   const tema = useTema();
   const { estado, reler } = usePermissoes();
+  const { estado: bloqueio } = useBloqueio();
+  const [tentouPrender, setTentouPrender] = useState(false);
 
   if (!estado) return <View style={[styles.tela, { backgroundColor: tema.surfacePage }]} />;
   const passo = proximaPendente(estado);
-  if (!passo) return <Redirect href="/inicio" />;
+  if (!passo) {
+    // Fora de ORDEM: o passo do bloqueio não mexe na faixa "Protegida".
+    if (!bloqueio || bloqueio.vigiaLigado || pulouPrender) return <Redirect href="/inicio" />;
+    return (
+      <View style={[styles.tela, { backgroundColor: tema.surfacePage }]}>
+        <View style={styles.texto}>
+          <Text style={[type.pAlert, { color: tema.ink }]}>Prender o celular no app</Text>
+          <Text style={[type.pBody, { color: tema.ink }]}>
+            Assim o celular fica só nas telas do Sapo e ninguém se perde.
+          </Text>
+          {tentouPrender ? <Text style={[type.pBody, { color: tema.ink }]}>{AJUDA_RESTRITA}</Text> : null}
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setTentouPrender(true);
+            abrirAcessibilidade();
+          }}
+          style={[styles.botao, { backgroundColor: tema.brand }]}
+        >
+          <Text style={[type.pAction, { color: tema.onBrand }]}>Prender o celular</Text>
+        </Pressable>
+        {tentouPrender ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => abrirInfoDoApp()}
+            style={[styles.botao, styles.depois, { backgroundColor: tema.fill }]}
+          >
+            <Text style={[type.pAction, { color: tema.ink }]}>Abrir informações</Text>
+          </Pressable>
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            pulouPrender = true;
+            router.replace('/inicio');
+          }}
+          style={[styles.botao, styles.depois, { backgroundColor: tema.fill }]}
+        >
+          <Text style={[type.pAction, { color: tema.ink }]}>Fazer isso depois</Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   const { frase, botao } = PASSOS[passo];
   const avancar = async () => {
