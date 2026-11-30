@@ -15,6 +15,10 @@ const PERMISSOES = [
   'android.permission.RECEIVE_BOOT_COMPLETED',
   'android.permission.FOREGROUND_SERVICE',
   'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
+  // Wi-Fi no app.
+  'android.permission.ACCESS_WIFI_STATE',
+  'android.permission.CHANGE_WIFI_STATE',
+  'android.permission.ACCESS_FINE_LOCATION',
 ];
 
 const PACOTE = 'com.saposidosos.protecao.';
@@ -80,7 +84,12 @@ export function aplicarManifesto(manifesto: Manifesto): Manifesto {
   permissoes.push({
     $: { 'android:name': 'android.permission.SCHEDULE_EXACT_ALARM', 'android:maxSdkVersion': '32' },
   } as (typeof permissoes)[number]);
-  manifesto.manifest['uses-permission'] = permissoes;
+  // Android 13+: lista as redes sem usar a localização.
+  const semPerto = permissoes.filter((p) => p.$['android:name'] !== 'android.permission.NEARBY_WIFI_DEVICES');
+  semPerto.push({
+    $: { 'android:name': 'android.permission.NEARBY_WIFI_DEVICES', 'android:usesPermissionFlags': 'neverForLocation' },
+  } as (typeof permissoes)[number]);
+  manifesto.manifest['uses-permission'] = semPerto;
 
   const appComp = app as unknown as { receiver?: Componente[]; service?: Componente[] };
   appComp.receiver = registrar(appComp.receiver, {

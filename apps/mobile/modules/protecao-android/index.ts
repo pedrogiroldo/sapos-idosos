@@ -1,8 +1,8 @@
 // O alerta de ligação abre `saposidosos://alerta-ligacao?numero=<E.164>&tipo=<TipoGolpe>`.
 import Nativo from './src/ProtecaoAndroidModule';
-import type { Alarme, Contato, NumeroGolpe, Regra, TipoGolpe } from './src/ProtecaoAndroid.types';
+import type { Alarme, Contato, NumeroGolpe, RedeWifi, Regra, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
 
-export type { Alarme, Contato, NumeroGolpe, Regra, Repeticao, TipoGolpe } from './src/ProtecaoAndroid.types';
+export type { Alarme, Contato, NumeroGolpe, RedeWifi, Regra, Repeticao, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
 
 export const temPapelTriagem = (): boolean => Nativo.temPapelTriagem();
 export const pedirPapelTriagem = (): Promise<boolean> => Nativo.pedirPapelTriagem();
@@ -32,3 +32,9 @@ export const gravarAlarmes = (lista: Alarme[]): boolean => Nativo.gravarAlarmes(
 export const podeAgendarAlarmes = (): boolean => Nativo.podeAgendarAlarmes();
 export const pararAlarme = (): void => Nativo.pararAlarme();
 export const adiarAlarme = (): void => Nativo.adiarAlarme();
+export const procurarRedes = (): Promise<RedeWifi[]> => Nativo.procurarRedes();
+export const salvarRede = (nome: string, senha: string | null): Promise<ResultadoSalvar> =>
+  Nativo.salvarRede(nome, senha);
+export const redeAtual = (): string | null => Nativo.redeAtual();
+export const explicouSalvarRede = (): boolean => Nativo.explicouSalvarRede();
+export const marcarExplicouSalvarRede = (): void => Nativo.marcarExplicouSalvarRede();

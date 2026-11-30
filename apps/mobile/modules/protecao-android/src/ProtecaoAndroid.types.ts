@@ -24,3 +24,7 @@ export type Alarme = {
   dias: number[];
   ligado: boolean;
 };
+
+export type RedeWifi = { nome: string; nivel: 1 | 2 | 3; comSenha: boolean; atual: boolean };
+
+export type ResultadoSalvar = 'salva' | 'cancelada' | 'falhou';

@@ -4,7 +4,9 @@ import android.Manifest
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
+import android.app.Activity
 import android.content.pm.PackageManager
+import android.os.Build
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -42,8 +44,16 @@ class AlarmeRecord : Record {
   @Field var ligado: Boolean = true
 }
 
+class RedeWifiRecord : Record {
+  @Field var nome: String = ""
+  @Field var nivel: Int = 1
+  @Field var comSenha: Boolean = true
+  @Field var atual: Boolean = false
+}
+
 class ProtecaoAndroidModule : Module() {
   private var pedidoPapel: Promise? = null
+  private var pedidoRede: Promise? = null
 
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
@@ -75,10 +85,70 @@ class ProtecaoAndroidModule : Module() {
     }.runOnQueue(Queues.MAIN) // pedidoPapel só é tocado na main thread (como OnActivityResult)
 
     OnActivityResult { _, payload ->
-      if (payload.requestCode != PEDIDO_PAPEL_TRIAGEM) return@OnActivityResult
-      pedidoPapel?.resolve(temPapel())
-      pedidoPapel = null
+      when (payload.requestCode) {
+        PEDIDO_PAPEL_TRIAGEM -> {
+          pedidoPapel?.resolve(temPapel())
+          pedidoPapel = null
+        }
+        PEDIDO_SALVAR_REDE -> {
+          EstadoLauncher.abrir(context).janelaWifiLiberada = false
+          pedidoRede?.resolve(resultadoSalvarRede(payload.resultCode, payload.data))
+          pedidoRede = null
+        }
+      }
     }
+
+    AsyncFunction("procurarRedes") { promise: Promise ->
+      try {
+        Wifi(context).procurar { resultado ->
+          resultado
+            .onSuccess { redes ->
+              promise.resolve(
+                redes.map { r ->
+                  RedeWifiRecord().apply {
+                    nome = r.nome
+                    nivel = r.nivel
+                    comSenha = r.comSenha
+                    atual = r.atual
+                  }
+                },
+              )
+            }
+            .onFailure { promise.reject("SEM_PERMISSAO", "Não deu para ver as redes", it) }
+        }
+      } catch (e: SecurityException) {
+        promise.reject("SEM_PERMISSAO", "Não deu para ver as redes", e)
+      }
+    }.runOnQueue(Queues.MAIN)
+
+    // 'salva' | 'cancelada' | 'falhou'
+    AsyncFunction("salvarRede") { nome: String, senha: String?, promise: Promise ->
+      val wifi = Wifi(context)
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+        promise.resolve(if (wifi.sugerir(nome, senha)) "salva" else "falhou")
+        return@AsyncFunction
+      }
+      val atividade = appContext.currentActivity ?: throw Exceptions.MissingActivity()
+      pedidoRede?.resolve("cancelada")
+      pedidoRede = promise
+      val intent = Intent(Settings.ACTION_WIFI_ADD_NETWORKS)
+        .putParcelableArrayListExtra(Settings.EXTRA_WIFI_NETWORK_LIST, arrayListOf(wifi.sugestao(nome, senha)))
+      EstadoLauncher.abrir(context).janelaWifiLiberada = true
+      try {
+        atividade.startActivityForResult(intent, PEDIDO_SALVAR_REDE)
+      } catch (e: Exception) {
+        Log.w(TAG, "Não foi possível abrir Salvar esta rede", e)
+        EstadoLauncher.abrir(context).janelaWifiLiberada = false
+        pedidoRede = null
+        promise.resolve("falhou")
+      }
+    }.runOnQueue(Queues.MAIN)
+
+    Function("redeAtual") { Wifi(context).redeAtual() }
+
+    Function("explicouSalvarRede") { EstadoLauncher.abrir(context).explicouSalvarRede }
+
+    Function("marcarExplicouSalvarRede") { EstadoLauncher.abrir(context).explicouSalvarRede = true }
 
     Function("ehTelaInicialPadrao") {
       val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
@@ -258,5 +328,18 @@ class ProtecaoAndroidModule : Module() {
   companion object {
     private const val TAG = "ProtecaoAndroid"
     private const val PEDIDO_PAPEL_TRIAGEM = 7301
+    private const val PEDIDO_SALVAR_REDE = 7302
+
+    /** RESULT_OK com sucesso (ou rede que já existia) → 'salva'; RESULT_CANCELED → 'cancelada'; o resto → 'falhou'. */
+    fun resultadoSalvarRede(codigo: Int, dados: Intent?): String {
+      if (codigo == Activity.RESULT_CANCELED) return "cancelada"
+      if (codigo != Activity.RESULT_OK) return "falhou"
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return "salva"
+      val resultados = dados?.getIntegerArrayListExtra(Settings.EXTRA_WIFI_NETWORK_RESULT_LIST) ?: return "salva"
+      val ok = resultados.all {
+        it == Settings.ADD_WIFI_RESULT_SUCCESS || it == Settings.ADD_WIFI_RESULT_ALREADY_EXISTS
+      }
+      return if (ok) "salva" else "falhou"
+    }
   }
 }

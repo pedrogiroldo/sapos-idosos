@@ -156,4 +156,20 @@ describe('plugin protecao-android', () => {
       expect(contar(m['uses-permission'], 'android.permission.SCHEDULE_EXACT_ALARM')).toBe(1);
     });
   });
+
+  it('permissões de Wi-Fi', () => {
+    const permissoes = aplicarManifesto(manifestoMinimo()).manifest['uses-permission'] ?? [];
+    expect(nomes(permissoes)).toEqual(
+      expect.arrayContaining([
+        'android.permission.ACCESS_WIFI_STATE',
+        'android.permission.CHANGE_WIFI_STATE',
+        'android.permission.ACCESS_FINE_LOCATION',
+        'android.permission.NEARBY_WIFI_DEVICES',
+      ]),
+    );
+    const perto = permissoes.find((p) => p.$['android:name'] === 'android.permission.NEARBY_WIFI_DEVICES')!;
+    expect((perto.$ as Record<string, string>)['android:usesPermissionFlags']).toBe('neverForLocation');
+    const duas = aplicarManifesto(aplicarManifesto(manifestoMinimo())).manifest['uses-permission'] ?? [];
+    expect(nomes(duas).filter((n) => n === 'android.permission.NEARBY_WIFI_DEVICES')).toHaveLength(1);
+  });
 });
