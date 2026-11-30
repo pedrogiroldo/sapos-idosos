@@ -52,7 +52,7 @@ export default function Atividade() {
         Você vê o tipo de golpe e a hora. O que foi dito ou escrito fica só com a pessoa.
       </Text>
       <FaixaSemInternet desde={semInternetDesde} semDados={!dados} />
-      {!dados && erro ? <FalhaAoCarregar aoTentar={recarregar} /> : null}
+      <FalhaAoCarregar erro={erro} temDados={!!dados} aoTentar={recarregar} />
       {dados && todos.length === 0 ? <Text style={[texto.corpo, estilos.muted]}>Nada aconteceu ainda.</Text> : null}
       {grupos.map((g) => (
         <View key={g.dia} style={{ gap: 10 }}>

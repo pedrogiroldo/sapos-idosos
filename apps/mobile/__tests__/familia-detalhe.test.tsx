@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { DetalheAcompanhado } from '@sapos/contratos';
 import { router } from 'expo-router';
+import { BackHandler } from 'react-native';
 
 import Detalhe from '../app/familia/[idosoId]/index';
 import Atividade from '../app/familia/[idosoId]/atividade';
@@ -41,6 +42,42 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 describe('celular da pessoa acompanhada', () => {
+  it('voltar do Android sem tela anterior (logo depois de parear) leva ao painel, não fecha o app', async () => {
+    m(router.canGoBack).mockReturnValue(false);
+    const assinar = jest.spyOn(BackHandler, 'addEventListener');
+    await render(<Detalhe />);
+    await screen.findByText('Mãe');
+    const aoVoltar = assinar.mock.calls.at(-1)?.[1] as () => boolean;
+    expect(aoVoltar()).toBe(true);
+    expect(router.replace).toHaveBeenCalledWith('/familia');
+    m(router.canGoBack).mockReturnValue(true);
+  });
+
+  it('voltar do Android com tela anterior deixa o Android voltar normalmente', async () => {
+    const assinar = jest.spyOn(BackHandler, 'addEventListener');
+    await render(<Detalhe />);
+    await screen.findByText('Mãe');
+    const aoVoltar = assinar.mock.calls.at(-1)?.[1] as () => boolean;
+    expect(aoVoltar()).toBe(false);
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('pessoa que deixou de ser acompanhada: avisa e leva ao painel, sem "Tentar de novo"', async () => {
+    m(detalhe).mockRejectedValue(new ErroApi(404, 'Pessoa não encontrada.'));
+    await render(<Detalhe />);
+    expect(await screen.findByText('Você não acompanha mais essa pessoa.')).toBeTruthy();
+    expect(screen.queryByText('Tentar de novo')).toBeNull();
+    await fireEvent.press(screen.getByText('Ver quem você acompanha'));
+    expect(router.replace).toHaveBeenCalledWith('/familia');
+  });
+
+  it('pessoa que deixou de ser acompanhada com a tela já aberta: o aviso aparece por cima dos dados antigos', async () => {
+    await render(<Detalhe />);
+    await screen.findByText('Mãe');
+    m(detalhe).mockRejectedValue(new ErroApi(404, 'Pessoa não encontrada.'));
+    await jest.advanceTimersByTimeAsync(30_000);
+    expect(await screen.findByText('Você não acompanha mais essa pessoa.')).toBeTruthy();
+  });
   it('erro ao carregar o detalhe mostra o aviso e tenta de novo', async () => {
     m(detalhe).mockRejectedValueOnce(new ErroApi(500, 'x')).mockResolvedValue(dados);
     await render(<Detalhe />);

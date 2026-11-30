@@ -50,7 +50,7 @@ export default function Ligacoes() {
         Ligações suspeitas
       </Text>
       <FaixaSemInternet desde={semInternetDesde} semDados={!rascunho} />
-      {!rascunho && erroCarga ? <FalhaAoCarregar aoTentar={recarregar} /> : null}
+      <FalhaAoCarregar erro={erroCarga} temDados={!!rascunho} aoTentar={recarregar} />
       {rascunho ? (
         <>
           <View style={{ gap: espaco[2] }}>

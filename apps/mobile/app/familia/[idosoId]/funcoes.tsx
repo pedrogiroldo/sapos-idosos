@@ -28,7 +28,7 @@ export default function Funcoes() {
         </Text>
       </View>
       <FaixaSemInternet desde={semInternetDesde} semDados={!rascunho} />
-      {!rascunho && erroCarga ? <FalhaAoCarregar aoTentar={recarregar} /> : null}
+      <FalhaAoCarregar erro={erroCarga} temDados={!!rascunho} aoTentar={recarregar} />
       {rascunho ? (
         <>
           <View style={{ gap: espaco[2] }}>

@@ -66,7 +66,7 @@ export default function Contatos() {
         </Text>
       </View>
       <FaixaSemInternet desde={semInternetDesde} semDados={!rascunho} />
-      {!rascunho && erroCarga ? <FalhaAoCarregar aoTentar={recarregar} /> : null}
+      <FalhaAoCarregar erro={erroCarga} temDados={!!rascunho} aoTentar={recarregar} />
       {rascunho ? (
         <>
           <Text style={[texto.legenda, estilos.muted, { fontWeight: '700' }]}>

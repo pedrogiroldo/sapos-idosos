@@ -1,8 +1,10 @@
 // Peças visuais compartilhadas pelas telas do modo responsável.
 import { router } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { ErroApi } from '../api/cliente';
 
 import { alvo, canto, cores, espaco, texto } from '../temaFamilia';
 import { hora } from './textos';
@@ -19,13 +21,28 @@ export function FaixaSemInternet({ desde, semDados = false }: { desde: Date | nu
   );
 }
 
-/** No lugar da tela em branco quando a API respondeu com erro e não há nada para mostrar. */
-export function FalhaAoCarregar({ aoTentar }: { aoTentar: () => void }) {
+/** A API respondeu 404: esta conta não acompanha mais a pessoa (ela trocou de modo ou pareou de novo). */
+export const pessoaSumiu = (erro: unknown) => erro instanceof ErroApi && erro.status === 404;
+
+/**
+ * Falha ao carregar. Sem dados, ocupa o lugar da tela em branco com "Tentar de novo". Se a pessoa
+ * deixou de ser acompanhada, tentar de novo nunca daria certo: avisa e leva ao painel, mesmo com dados antigos na tela.
+ */
+export function FalhaAoCarregar({ erro, temDados, aoTentar }: { erro: unknown; temDados: boolean; aoTentar: () => void }) {
+  if (!erro) return null;
+  const sumiu = pessoaSumiu(erro);
+  if (temDados && !sumiu) return null;
   return (
     <View style={[estilos.faixa, { gap: espaco[2] }]}>
-      <Text style={[texto.corpoForte, { color: cores.ink }]}>Não deu para carregar agora.</Text>
-      <Pressable accessibilityRole="button" onPress={aoTentar} style={estilos.botaoContorno}>
-        <Text style={[texto.secao, { color: cores.ink }]}>Tentar de novo</Text>
+      <Text style={[texto.corpoForte, { color: cores.ink }]}>
+        {sumiu ? 'Você não acompanha mais essa pessoa.' : 'Não deu para carregar agora.'}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={sumiu ? () => router.replace('/familia') : aoTentar}
+        style={estilos.botaoContorno}
+      >
+        <Text style={[texto.secao, { color: cores.ink }]}>{sumiu ? 'Ver quem você acompanha' : 'Tentar de novo'}</Text>
       </Pressable>
     </View>
   );
@@ -33,6 +50,17 @@ export function FalhaAoCarregar({ aoTentar }: { aoTentar: () => void }) {
 
 export function Voltar({ rotulo, para, aoTocar }: { rotulo: string; para: string; aoTocar?: () => void }) {
   const voltar = aoTocar ?? (() => (router.canGoBack() ? router.back() : router.replace(para as never)));
+  // O voltar do Android faz o mesmo. Sem isso, a tela aberta logo depois de parear (sozinha na pilha)
+  // fechava o app. Quem passa `aoTocar` cuida do voltar do Android por conta própria.
+  useEffect(() => {
+    if (aoTocar) return;
+    const assinatura = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (router.canGoBack()) return false;
+      router.replace(para as never);
+      return true;
+    });
+    return () => assinatura.remove();
+  }, [aoTocar, para]);
   return (
     <Pressable accessibilityRole="button" onPress={voltar} style={estilos.voltar}>
       <ChevronLeft size={22} color={cores.ink} strokeWidth={2.4} />

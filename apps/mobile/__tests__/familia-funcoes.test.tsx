@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ConfigIdoso, DetalheAcompanhado } from '@sapos/contratos';
 
+import { router } from 'expo-router';
+
 import Funcoes from '../app/familia/[idosoId]/funcoes';
 import { ErroApi } from '../src/api/cliente';
 import { detalhe, gravarConfig, lerConfig } from '../src/familia/api';
@@ -34,6 +36,14 @@ beforeEach(() => {
 });
 
 describe('funções da tela inicial', () => {
+  it('pessoa que deixou de ser acompanhada: avisa e leva ao painel', async () => {
+    m(lerConfig).mockRejectedValue(new ErroApi(404, 'Pessoa não encontrada.'));
+    await render(<Funcoes />);
+    expect(await screen.findByText('Você não acompanha mais essa pessoa.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Ver quem você acompanha'));
+    expect(router.replace).toHaveBeenCalledWith('/familia');
+  });
+
   it('erro ao carregar a configuração mostra o aviso e tenta de novo', async () => {
     m(lerConfig).mockRejectedValueOnce(new ErroApi(500, 'x'));
     await render(<Funcoes />);

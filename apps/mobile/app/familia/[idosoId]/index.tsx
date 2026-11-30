@@ -39,7 +39,7 @@ export default function Detalhe() {
     >
       <Voltar rotulo="Quem você acompanha" para="/familia" />
       <FaixaSemInternet desde={semInternetDesde} semDados={!dados} />
-      {!dados && erro ? <FalhaAoCarregar aoTentar={recarregar} /> : null}
+      <FalhaAoCarregar erro={erro} temDados={!!dados} aoTentar={recarregar} />
       {dados ? (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>

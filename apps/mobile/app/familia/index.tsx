@@ -48,7 +48,7 @@ export default function Painel() {
         </Text>
       </View>
       <FaixaSemInternet desde={semInternetDesde} semDados={!dados} />
-      {!dados && erro ? <FalhaAoCarregar aoTentar={recarregar} /> : null}
+      <FalhaAoCarregar erro={erro} temDados={!!dados} aoTentar={recarregar} />
 
       {(dados ?? []).map((a, i) => {
         const estado = estadoPainel(a, agora);
