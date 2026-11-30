@@ -7,7 +7,7 @@ import { reiniciarLanterna } from '../src/lanterna';
 import * as nativo from '../modules/protecao-android';
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn() },
+  router: { push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn() },
   useFocusEffect: (efeito: () => void | (() => void)) => {
     const { useEffect } = jest.requireActual('react');
     useEffect(() => efeito(), [efeito]);
@@ -54,7 +54,7 @@ it('mostra hora, data e Abrir', async () => {
 it('Abrir vai para o início', async () => {
   await render(<Bloqueio />);
   await fireEvent.press(screen.getByText('Abrir'));
-  expect(router.replace).toHaveBeenCalledWith('/inicio');
+  expect(router.dismissTo).toHaveBeenCalledWith('/inicio');
 });
 
 it('mostra a perdida e liga de volta', async () => {
@@ -62,9 +62,9 @@ it('mostra a perdida e liga de volta', async () => {
   await render(<Bloqueio />);
   expect(screen.getByText('Ana ligou')).toBeTruthy();
   await fireEvent.press(screen.getByLabelText('Ligar de volta para Ana'));
-  expect(router.replace).toHaveBeenCalledWith('/inicio');
+  expect(router.dismissTo).toHaveBeenCalledWith('/inicio');
   expect(router.push).toHaveBeenCalledWith({ pathname: '/ligar', params: { numero: '11987654321' } });
-  expect(mock(router.replace).mock.invocationCallOrder[0]).toBeLessThan(mock(router.push).mock.invocationCallOrder[0]);
+  expect(mock(router.dismissTo).mock.invocationCallOrder[0]).toBeLessThan(mock(router.push).mock.invocationCallOrder[0]);
 });
 
 it('mostra Há mensagens no WhatsApp', async () => {
@@ -79,8 +79,8 @@ it('cartão do WhatsApp troca para o início antes de abrir', async () => {
   await render(<Bloqueio />);
   await fireEvent.press(screen.getByText('Há mensagens no WhatsApp'));
   await waitFor(() => expect(nativo.abrirApp).toHaveBeenCalledWith('com.whatsapp'));
-  expect(router.replace).toHaveBeenCalledWith('/inicio');
-  expect(mock(router.replace).mock.invocationCallOrder[0]).toBeLessThan(mock(nativo.abrirApp).mock.invocationCallOrder[0]);
+  expect(router.dismissTo).toHaveBeenCalledWith('/inicio');
+  expect(mock(router.dismissTo).mock.invocationCallOrder[0]).toBeLessThan(mock(nativo.abrirApp).mock.invocationCallOrder[0]);
 });
 
 it('esconde o WhatsApp com mensagens bloqueadas', async () => {
@@ -105,7 +105,7 @@ it('nativo falhando não prende', async () => {
   await render(<Bloqueio />);
   expect(screen.getByText('Nenhum aviso novo')).toBeTruthy();
   await fireEvent.press(screen.getByText('Abrir'));
-  expect(router.replace).toHaveBeenCalledWith('/inicio');
+  expect(router.dismissTo).toHaveBeenCalledWith('/inicio');
 });
 
 it('a lanterna alterna', async () => {

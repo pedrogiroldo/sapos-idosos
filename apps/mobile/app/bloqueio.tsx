@@ -46,12 +46,13 @@ export default function Bloqueio() {
   const { hora, data } = formatarRelogio(agora);
   const mostrarWhatsapp = temMensagem && !whatsappPausado();
 
-  // Troca para o início antes de sair: quem voltar do WhatsApp cai no início, não aqui.
+  // Volta ao início antes de sair: quem voltar do WhatsApp cai no início, não aqui. dismissTo (e não
+  // replace) volta ao início que já existe: a tela de bloqueio abre a cada vez que a tela apaga, e a pilha não cresce.
   const abrirWhatsapp = async () => {
     if (abrindo.current) return;
     abrindo.current = true;
     try {
-      router.replace('/inicio');
+      router.dismissTo('/inicio');
       await atalhos.find((a) => a.id === 'whatsapp')!.abrir();
     } finally {
       abrindo.current = false;
@@ -72,7 +73,7 @@ export default function Bloqueio() {
           <CartaoPerdida
             perdida={perdida}
             aoLigar={() => {
-              router.replace('/inicio');
+              router.dismissTo('/inicio');
               router.push({ pathname: '/ligar', params: { numero: perdida.numero } });
             }}
           />
@@ -94,7 +95,7 @@ export default function Bloqueio() {
         ) : null}
       </View>
 
-      <Botao variante="escuro" altura={112} Icone={LockOpen} rotulo="Abrir" onPress={() => router.replace('/inicio')} />
+      <Botao variante="escuro" altura={112} Icone={LockOpen} rotulo="Abrir" onPress={() => router.dismissTo('/inicio')} />
     </View>
   );
 }
