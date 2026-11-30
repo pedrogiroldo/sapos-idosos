@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import Discar from '../app/discar';
@@ -30,6 +31,12 @@ async function digitar(digitos: string) {
 }
 
 describe('teclado de discar', () => {
+  it('número, teclado e Ligar ficam no meio da altura, não colados em cima', async () => {
+    await render(<Discar />);
+    const estilo = StyleSheet.flatten(screen.getByTestId('discar-conteudo').props.style);
+    expect(estilo).toMatchObject({ flex: 1, justifyContent: 'center' });
+  });
+
   it('começa com "Digite o número" e Apagar desabilitado', async () => {
     await render(<Discar />);
     expect(screen.getByText('Digite o número')).toBeTruthy();
