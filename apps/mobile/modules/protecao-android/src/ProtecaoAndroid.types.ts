@@ -28,3 +28,5 @@ export type Alarme = {
 export type RedeWifi = { nome: string; nivel: 1 | 2 | 3; comSenha: boolean; atual: boolean };
 
 export type ResultadoSalvar = 'salva' | 'cancelada' | 'falhou';
+
+export type EstadoBloqueio = { vigiaLigado: boolean; ativo: boolean };

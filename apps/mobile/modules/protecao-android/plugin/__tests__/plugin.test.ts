@@ -172,4 +172,45 @@ describe('plugin protecao-android', () => {
     const duas = aplicarManifesto(aplicarManifesto(manifestoMinimo())).manifest['uses-permission'] ?? [];
     expect(nomes(duas).filter((n) => n === 'android.permission.NEARBY_WIFI_DEVICES')).toHaveLength(1);
   });
+
+  describe('vigia', () => {
+    const VIGIA = 'com.saposidosos.protecao.VigiaService';
+    it('registra o vigia', () => {
+      const app = aplicarManifesto(manifestoMinimo()).manifest.application![0];
+      const vigia = (app.service ?? []).find((s) => s.$['android:name'] === VIGIA)! as unknown as {
+        $: Record<string, string>;
+        'intent-filter': { action: { $: { 'android:name': string } }[] }[];
+        'meta-data': { $: Record<string, string> }[];
+      };
+      expect(vigia.$['android:permission']).toBe('android.permission.BIND_ACCESSIBILITY_SERVICE');
+      expect(vigia.$['android:exported']).toBe('true');
+      expect(vigia['intent-filter'].flatMap((f) => nomes(f.action))).toContain(
+        'android.accessibilityservice.AccessibilityService',
+      );
+      expect(vigia['meta-data'][0].$).toEqual({
+        'android:name': 'android.accessibilityservice',
+        'android:resource': '@xml/vigia',
+      });
+    });
+
+    it('consultas do vigia', () => {
+      const texto = JSON.stringify((aplicarManifesto(manifestoMinimo()).manifest as unknown as { queries: unknown[] }).queries);
+      for (const nome of [
+        'android.media.action.STILL_IMAGE_CAMERA',
+        'android.settings.SETTINGS',
+        'android.intent.category.APP_GALLERY',
+        'android.intent.category.HOME',
+      ]) {
+        expect(texto).toContain(nome);
+      }
+    });
+
+    it('não duplica', () => {
+      const m = aplicarManifesto(aplicarManifesto(manifestoMinimo())).manifest;
+      expect((m.application![0].service ?? []).filter((s) => s.$['android:name'] === VIGIA)).toHaveLength(1);
+      const texto = JSON.stringify((m as unknown as { queries: unknown[] }).queries);
+      expect(texto.match(/STILL_IMAGE_CAMERA/g)).toHaveLength(1);
+      expect(texto.match(/category\.HOME/g)).toHaveLength(1);
+    });
+  });
 });

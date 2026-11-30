@@ -1,6 +1,6 @@
 import { NativeModule, requireNativeModule } from 'expo';
 
-import type { Alarme, Contato, RedeWifi, ResultadoSalvar, NumeroGolpe, Regra, TipoGolpe } from './ProtecaoAndroid.types';
+import type { Alarme, Contato, EstadoBloqueio, RedeWifi, ResultadoSalvar, NumeroGolpe, Regra, TipoGolpe } from './ProtecaoAndroid.types';
 
 declare class ProtecaoAndroidModule extends NativeModule<{}> {
   temPapelTriagem(): boolean;
@@ -34,6 +34,11 @@ declare class ProtecaoAndroidModule extends NativeModule<{}> {
   redeAtual(): string | null;
   explicouSalvarRede(): boolean;
   marcarExplicouSalvarRede(): void;
+  estadoBloqueio(): EstadoBloqueio;
+  definirBloqueio(ativo: boolean): void;
+  abrirAcessibilidade(): void;
+  abrirInfoDoApp(): void;
+  restaurarCelular(): void;
 }
 
 export default requireNativeModule<ProtecaoAndroidModule>('ProtecaoAndroid');

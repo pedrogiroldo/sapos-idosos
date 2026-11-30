@@ -51,6 +51,11 @@ class RedeWifiRecord : Record {
   @Field var atual: Boolean = false
 }
 
+class EstadoBloqueioRecord : Record {
+  @Field var vigiaLigado: Boolean = false
+  @Field var ativo: Boolean = false
+}
+
 class ProtecaoAndroidModule : Module() {
   private var pedidoPapel: Promise? = null
   private var pedidoRede: Promise? = null
@@ -143,6 +148,31 @@ class ProtecaoAndroidModule : Module() {
         promise.resolve("falhou")
       }
     }.runOnQueue(Queues.MAIN)
+
+    Function("estadoBloqueio") {
+      EstadoBloqueioRecord().apply {
+        vigiaLigado = VigiaService.ligado(context)
+        ativo = EstadoLauncher.abrir(context).ativo
+      }
+    }
+
+    Function("definirBloqueio") { ativo: Boolean -> EstadoLauncher.abrir(context).ativo = ativo }
+
+    Function("abrirAcessibilidade") { abrirTela(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+
+    Function("abrirInfoDoApp") {
+      abrirTela(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}")),
+      )
+    }
+
+    Function("restaurarCelular") {
+      restaurar(
+        EstadoLauncher.abrir(context),
+        VigiaService.instancia?.let { vigia -> { vigia.disableSelf() } },
+        { abrirTela(Intent(Settings.ACTION_HOME_SETTINGS)) },
+      )
+    }
 
     Function("redeAtual") { Wifi(context).redeAtual() }
 
@@ -313,6 +343,15 @@ class ProtecaoAndroidModule : Module() {
         Log.w(TAG, "Não foi possível encerrar a ligação", e)
         false
       }
+    }
+  }
+
+  private fun abrirTela(intent: Intent) {
+    val atividade = appContext.currentActivity
+    if (atividade != null) {
+      atividade.startActivity(intent)
+    } else {
+      context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
   }
 

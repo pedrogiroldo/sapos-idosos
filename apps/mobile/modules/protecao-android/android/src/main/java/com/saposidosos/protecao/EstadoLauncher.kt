@@ -19,7 +19,15 @@ class EstadoLauncher(private val prefs: SharedPreferences) {
       prefs.edit().putBoolean(JANELA_WIFI, v).commit()
     }
 
+  /** O bloqueio de telas está ligado. O vigia só age com ele ligado. */
+  var ativo: Boolean
+    get() = prefs.getBoolean(ATIVO, false)
+    set(v) {
+      prefs.edit().putBoolean(ATIVO, v).commit()
+    }
+
   companion object {
+    private const val ATIVO = "bloqueioAtivo"
     const val ARQUIVO = "launcher_estado"
     private const val EXPLICOU = "explicouSalvarRede"
     private const val JANELA_WIFI = "janelaWifiLiberada"

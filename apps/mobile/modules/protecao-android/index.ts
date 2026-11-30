@@ -1,8 +1,8 @@
 // O alerta de ligação abre `saposidosos://alerta-ligacao?numero=<E.164>&tipo=<TipoGolpe>`.
 import Nativo from './src/ProtecaoAndroidModule';
-import type { Alarme, Contato, NumeroGolpe, RedeWifi, Regra, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
+import type { Alarme, Contato, EstadoBloqueio, NumeroGolpe, RedeWifi, Regra, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
 
-export type { Alarme, Contato, NumeroGolpe, RedeWifi, Regra, Repeticao, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
+export type { Alarme, Contato, EstadoBloqueio, NumeroGolpe, RedeWifi, Regra, Repeticao, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
 
 export const temPapelTriagem = (): boolean => Nativo.temPapelTriagem();
 export const pedirPapelTriagem = (): Promise<boolean> => Nativo.pedirPapelTriagem();
@@ -38,3 +38,8 @@ export const salvarRede = (nome: string, senha: string | null): Promise<Resultad
 export const redeAtual = (): string | null => Nativo.redeAtual();
 export const explicouSalvarRede = (): boolean => Nativo.explicouSalvarRede();
 export const marcarExplicouSalvarRede = (): void => Nativo.marcarExplicouSalvarRede();
+export const estadoBloqueio = (): EstadoBloqueio => Nativo.estadoBloqueio();
+export const definirBloqueio = (ativo: boolean): void => Nativo.definirBloqueio(ativo);
+export const abrirAcessibilidade = (): void => Nativo.abrirAcessibilidade();
+export const abrirInfoDoApp = (): void => Nativo.abrirInfoDoApp();
+export const restaurarCelular = (): void => Nativo.restaurarCelular();

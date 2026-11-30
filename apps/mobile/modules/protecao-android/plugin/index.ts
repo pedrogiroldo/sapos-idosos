@@ -23,7 +23,11 @@ const PERMISSOES = [
 
 const PACOTE = 'com.saposidosos.protecao.';
 
-type Componente = { $: Record<string, string>; 'intent-filter'?: FiltroIntent[] };
+type Componente = {
+  $: Record<string, string>;
+  'intent-filter'?: FiltroIntent[];
+  'meta-data'?: { $: Record<string, string> }[];
+};
 
 /** Troca (ou acrescenta) o componente com o mesmo android:name, para o plugin poder rodar duas vezes. */
 function registrar(lista: Componente[] | undefined, componente: Componente): Componente[] {
@@ -61,19 +65,31 @@ export function aplicarManifesto(manifesto: Manifesto): Manifesto {
 
   // Android 11+: sem declarar o pacote, getLaunchIntentForPackage('com.whatsapp') devolve null.
   type ItemNome = { $: { 'android:name': string } };
-  type Consultas = { package?: ItemNome[]; intent?: { action: ItemNome[] }[] };
+  type Consultas = { package?: ItemNome[]; intent?: { action: ItemNome[]; category?: ItemNome[] }[] };
   const raiz = manifesto.manifest as unknown as { queries?: Consultas[] };
   const consultas = raiz.queries ?? [{}];
   const jaTem = consultas.some((q) => (q.package ?? []).some((p) => p.$['android:name'] === 'com.whatsapp'));
   if (!jaTem) {
     consultas[0].package = [...(consultas[0].package ?? []), { $: { 'android:name': 'com.whatsapp' } }];
   }
-  // Para o app descobrir a câmera de vídeo (Android 11+).
-  for (const acao of ['android.media.action.VIDEO_CAPTURE']) {
-    const jaTemAcao = consultas.some((q) =>
-      (q.intent ?? []).some((i) => (i.action ?? []).some((a) => a.$['android:name'] === acao)),
-    );
-    if (!jaTemAcao) consultas[0].intent = [...(consultas[0].intent ?? []), { action: [nome(acao)] }];
+  // Android 11+: o app (câmera de vídeo) e o vigia (câmera, galeria, telas iniciais, configurações)
+  // só enxergam quem responde a estes intents se eles estiverem declarados aqui.
+  const CONSULTAS: { acao: string; categoria?: string }[] = [
+    { acao: 'android.media.action.VIDEO_CAPTURE' },
+    { acao: 'android.media.action.STILL_IMAGE_CAMERA' },
+    { acao: 'android.settings.SETTINGS' },
+    { acao: 'android.intent.action.MAIN', categoria: 'android.intent.category.APP_GALLERY' },
+    { acao: 'android.intent.action.MAIN', categoria: 'android.intent.category.HOME' },
+  ];
+  for (const { acao, categoria } of CONSULTAS) {
+    const igual = (i: { action: ItemNome[]; category?: ItemNome[] }) =>
+      (i.action ?? []).some((a) => a.$['android:name'] === acao) &&
+      (categoria
+        ? (i.category ?? []).some((c) => c.$['android:name'] === categoria)
+        : (i.category ?? []).length === 0);
+    if (consultas.some((q) => (q.intent ?? []).some(igual))) continue;
+    const item = categoria ? { action: [nome(acao)], category: [nome(categoria)] } : { action: [nome(acao)] };
+    consultas[0].intent = [...(consultas[0].intent ?? []), item];
   }
   raiz.queries = consultas;
 
@@ -107,6 +123,15 @@ export function aplicarManifesto(manifesto: Manifesto): Manifesto {
       },
     ],
   });
+  appComp.service = registrar(appComp.service, {
+    $: {
+      'android:name': `${PACOTE}VigiaService`,
+      'android:permission': 'android.permission.BIND_ACCESSIBILITY_SERVICE',
+      'android:exported': 'true',
+    },
+    'intent-filter': [{ action: [nome('android.accessibilityservice.AccessibilityService')] }],
+    'meta-data': [{ $: { 'android:name': 'android.accessibilityservice', 'android:resource': '@xml/vigia' } }],
+  } as Componente);
   appComp.service = registrar(appComp.service, {
     $: {
       'android:name': `${PACOTE}AlarmeSomService`,
