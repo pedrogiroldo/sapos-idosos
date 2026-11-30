@@ -1,11 +1,12 @@
 // O alerta de ligação abre `saposidosos://alerta-ligacao?numero=<E.164>&tipo=<TipoGolpe>&evento=<id>`.
+// A ligação aparece na ChamadaActivity (nativa), alimentada pelo ServicoChamadas; estadoChamada/aoMudarChamada seguem para quem quiser ler.
 import type { Evento } from '@sapos/contratos';
 import type { ResultadoVerificacao } from '@sapos/regras';
 
 import Nativo from './src/ProtecaoAndroidModule';
-import type { Alarme, Contato, DadosMoveis, EstadoBloqueio, EstadoVigia, NumeroGolpe, RedeWifi, Regra, ResultadoLiberar, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
+import type { Alarme, Atendida, Contato, DadosMoveis, EstadoBloqueio, EstadoChamada, EstadoVigia, NumeroGolpe, RedeWifi, Regra, ResultadoLiberar, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
 
-export type { Alarme, Contato, DadosMoveis, EstadoBloqueio, EstadoVigia, NumeroGolpe, RedeWifi, Regra, Repeticao, ResultadoLiberar, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
+export type { Alarme, Atendida, Contato, DadosMoveis, EstadoBloqueio, EstadoChamada, EstadoVigia, NumeroGolpe, RedeWifi, Regra, Repeticao, ResultadoLiberar, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
 
 export const temPapelTriagem = (): boolean => Nativo.temPapelTriagem();
 export const pedirPapelTriagem = (): Promise<boolean> => Nativo.pedirPapelTriagem();
@@ -90,3 +91,41 @@ export const temTotp = (): boolean => Nativo.temTotp();
 // Configuração do responsável: a chave (base32) só existe até o primeiro código confirmar.
 export const gerarSegredoTotp = (): string => Nativo.gerarSegredoTotp();
 export const confirmarTotp = (codigo: string): boolean => Nativo.confirmarTotp(codigo);
+
+// Discador padrão e assistente.
+// Papel de discador = papel de Telefone (um só pedido no Kotlin): os dois nomes valem.
+export const temPapelDiscador = (): boolean => Nativo.ehTelefonePadrao();
+export const pedirPapelDiscador = (): Promise<boolean> => Nativo.pedirPapelTelefone();
+export const definirConexao = (url: string, token: string): void => Nativo.definirConexao(url, token);
+export const definirAssistente = (c: {
+  ligada: boolean;
+  numeroAssistente: string | null;
+  contaDeTeste: boolean;
+  /** O celular liga para a assistente (em vez de receber a ligação dela). Padrão: false. */
+  modoLigar?: boolean;
+  /** O que discar para a assistente (pode ter 00 + operadora); sem ele, o número da assistente. */
+  numeroDiscagem?: string | null;
+}): void => Nativo.definirAssistente(c);
+export const assistenteLigada = (): boolean => Nativo.assistenteLigada();
+/**
+ * Teste da instalação: depois de `POST /chamadas/teste`, atende em silêncio as duas ligações da
+ * assistente e tenta juntá-las. true se a conferência surgiu; false no prazo de 40 s ou em falha.
+ */
+export const testarConferencia = (): Promise<boolean> => Nativo.testarConferencia();
+export const estadoChamada = (): EstadoChamada => Nativo.estadoChamada();
+/** Na tela de resumo da assistente vira "o idoso atendeu". */
+export const atender = (): void => Nativo.atender();
+/** Na tela de resumo da assistente vira "o idoso recusou". */
+export const recusar = (): void => Nativo.recusar();
+export const desligar = (): void => Nativo.desligar();
+export const alternarMudo = (): void => Nativo.alternarMudo();
+export const alternarVivaVoz = (): void => Nativo.alternarVivaVoz();
+export const enviarTecla = (digito: string): void => Nativo.enviarTecla(digito);
+export const ligar = (numero: string): void => Nativo.ligar(numero);
+export const atendidas = (): Atendida[] => Nativo.atendidas();
+/** Abre a escolha de apps padrão do Android para o usuário devolver o telefone ao discador do aparelho. */
+export const devolverPapelDiscador = (): void => Nativo.devolverPapelDiscador();
+/** Número do próprio aparelho em E.164, ou null se o Android não souber ou faltar permissão. */
+export const numeroDoAparelho = (): string | null => Nativo.numeroDoAparelho();
+export const aoMudarChamada = (ouvinte: (e: EstadoChamada) => void): { remove: () => void } =>
+  Nativo.addListener('aoMudarChamada', ouvinte);

@@ -8,6 +8,8 @@ import {
   type ResultadoVerificacao,
 } from '@sapos/regras';
 
+import { urlDaApi } from './urlDaApi';
+
 export const SEM_CERTEZA: ResultadoVerificacao = {
   veredito: 'sem_certeza',
   frase: FRASE_SEM_CERTEZA,
@@ -25,7 +27,7 @@ export async function verificar(texto: string, opcoes: Opcoes = {}): Promise<Res
   const regras = verificarDeterministico(mascarado);
   if (regras.veredito === 'golpe') return comoResultado(regras);
 
-  const url = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
+  const url = urlDaApi();
   if (!url || mascarado.length > LIMITE_TEXTO) return SEM_CERTEZA;
 
   const controle = new AbortController();

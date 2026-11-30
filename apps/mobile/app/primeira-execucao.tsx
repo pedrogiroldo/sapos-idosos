@@ -1,17 +1,18 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useContext, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
-import { abrirAcessibilidade, abrirInfoDoApp, confirmarTotp, gerarSegredoTotp } from '../modules/protecao-android';
+import { abrirAcessibilidade, abrirInfoDoApp, confirmarTotp, gerarSegredoTotp, numeroDoAparelho } from '../modules/protecao-android';
 import { Botao } from '../src/componentes/Botao';
-import { executarPasso, ORDEM, proximaPendente, usePermissoes, type Passo } from '../src/estadoPermissoes';
+import { configurarAssistente, type ResultadoAssistente } from '../src/configurarAssistente';
+import { executarPasso, ORDEM, proximaPendente, usePermissoes, type Passo, type PassoProtecao } from '../src/estadoPermissoes';
 import { senior } from '../src/temaSenior';
 import { useVigia } from '../src/vigia';
 
 const { cor, texto, espaco, raio } = senior;
 
-const PASSOS: Record<Passo, { frase: string; botao: string }> = {
+const PASSOS: Record<Exclude<Passo, 'assistente'>, { frase: string; botao: string }> = {
   telaInicial: {
     frase: 'Este app vai ser a tela do seu celular. Toque no botão e escolha "App família".',
     botao: 'Usar como tela inicial',
@@ -41,10 +42,26 @@ const PASSOS: Record<Passo, { frase: string; botao: string }> = {
   },
 };
 
-// "Fazer isso depois" no passo do vigia vale até o app fechar.
+// "Fazer isso depois" nos passos opcionais (assistente e vigia) vale até o app fechar.
 let pulouPrender = false;
+let pulouAssistente = false;
 export function reiniciarPassoBloqueio() {
   pulouPrender = false;
+  pulouAssistente = false;
+}
+
+const FALHA_ASSISTENTE = 'Não deu para ligar a assistente agora. As outras proteções continuam.';
+const CHIP_NAO_PERMITE = 'Neste chip a assistente não funciona. As outras proteções continuam.';
+// O teste da instalação leva até 40 s: sem este aviso parece que o app travou.
+const TESTANDO = 'Testando… o celular vai receber duas ligações. Não precisa atender.';
+
+// Lê o número do próprio aparelho para a família só confirmar; sem ele o campo começa vazio.
+function lerNumeroDoAparelho(): string {
+  try {
+    return numeroDoAparelho() ?? '';
+  } catch {
+    return '';
+  }
 }
 
 const AJUDA_RESTRITA =
@@ -61,7 +78,7 @@ function Tela({ topo, titulo, children, botoes }: {
   return (
     <View testID="tela-protecao" style={[styles.tela, { paddingTop: recuo }]}>
       {topo}
-      <ScrollView style={styles.rolagem} contentContainerStyle={styles.texto}>
+      <ScrollView style={styles.rolagem} contentContainerStyle={styles.texto} keyboardShouldPersistTaps="handled">
         <Text style={[texto.title, styles.titulo]}>{titulo}</Text>
         {children}
       </ScrollView>
@@ -70,7 +87,7 @@ function Tela({ topo, titulo, children, botoes }: {
   );
 }
 
-function Contador({ passo }: { passo: Passo }) {
+function Contador({ passo }: { passo: PassoProtecao }) {
   const i = ORDEM.indexOf(passo);
   return (
     <View style={styles.contador}>
@@ -96,9 +113,32 @@ export default function PrimeiraExecucao() {
   const { estado, reler } = usePermissoes();
   const { estado: vigia } = useVigia();
   const [tentouPrender, setTentouPrender] = useState(false);
+  // Depois do primeiro toque o passo da assistente fica na tela até dar certo (ou a pessoa sair).
+  const [naAssistente, setNaAssistente] = useState(false);
+  // Vindo do painel de demo, o passo da assistente aparece direto.
+  const { passo: passoPedido } = useLocalSearchParams<{ passo?: string }>();
 
+  if (passoPedido === 'assistente') {
+    return <PassoAssistente aoTerminar={async (ficar) => { if (!ficar) router.replace('/inicio'); }} />;
+  }
   if (!estado) return <View testID="tela-protecao" style={styles.tela} />;
   const passo = proximaPendente(estado);
+  // Depois das proteções, a assistente (opcional) e, por fim, prender o celular.
+  if (!passo && (naAssistente || (!estado.assistente && !pulouAssistente))) {
+    return (
+      <PassoAssistente
+        aoTerminar={async (ficar) => {
+          setNaAssistente(ficar);
+          await reler();
+        }}
+        aoPular={() => {
+          pulouAssistente = true;
+          setNaAssistente(false);
+          reler();
+        }}
+      />
+    );
+  }
   if (!passo) {
     // Fora de ORDEM: o passo do vigia não conta no "Passo N de M".
     if (!vigia || vigia.vigiaLigado || pulouPrender) return <Redirect href="/inicio" />;
@@ -160,6 +200,84 @@ export default function PrimeiraExecucao() {
       }
     >
       <Frase>{frase}</Frase>
+    </Tela>
+  );
+}
+
+// `ficar`: o passo continua na tela (falhou, ou o chip não junta ligações) para a pessoa ler a frase.
+function PassoAssistente({
+  aoTerminar,
+  aoPular,
+}: {
+  aoTerminar: (ficar: boolean) => Promise<void>;
+  aoPular?: () => void;
+}) {
+  const [telefone, setTelefone] = useState(lerNumeroDoAparelho);
+  const [tratamento, setTratamento] = useState('');
+  const [resultado, setResultado] = useState<ResultadoAssistente | null>(null);
+  const [testando, setTestando] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+
+  const ligar = async () => {
+    if (ocupado) return;
+    setOcupado(true);
+    setResultado(null);
+    try {
+      await executarPasso('assistente');
+      const r = await configurarAssistente({ telefone, tratamento, aoTestar: () => setTestando(true) });
+      setTestando(false);
+      setResultado(r);
+      await aoTerminar(r === 'falhou' || r === 'chip_nao_permite');
+    } catch {
+      setTestando(false);
+      setResultado('falhou');
+    } finally {
+      setOcupado(false);
+    }
+  };
+  const chip = resultado === 'chip_nao_permite';
+  const sair = aoPular ?? (() => router.replace('/inicio'));
+
+  return (
+    <Tela
+      topo={<Text style={[texto.label, styles.contadorTexto]}>Passo extra</Text>}
+      titulo="Deixar a assistente atender desconhecidos"
+      botoes={
+        chip ? (
+          <Botao variante="escuro" altura={112} rotulo="Continuar" onPress={sair} />
+        ) : (
+          <>
+            <Botao variante="escuro" altura={112} rotulo={ocupado ? 'Ligando…' : 'Ligar a assistente'} onPress={ligar} desabilitado={ocupado} />
+            <Botao variante="contorno" altura={96} rotulo="Fazer isso depois" onPress={sair} />
+          </>
+        )
+      }
+    >
+      <Frase>Quando um número que você não conhece ligar, a assistente atende e avisa você.</Frase>
+      <Frase forte>Seu número de celular</Frase>
+      <TextInput
+        accessibilityLabel="Seu número de celular"
+        keyboardType="phone-pad"
+        value={telefone}
+        onChangeText={setTelefone}
+        style={[texto.body, styles.campoTexto]}
+      />
+      <Frase forte>Como chamar a pessoa</Frase>
+      <TextInput
+        accessibilityLabel="Como chamar a pessoa"
+        placeholder="dona Maria"
+        placeholderTextColor={cor.inkMuted}
+        value={tratamento}
+        onChangeText={setTratamento}
+        style={[texto.body, styles.campoTexto]}
+      />
+      {testando ? (
+        <Text accessibilityLiveRegion="polite" style={[texto.body, styles.forte, { color: cor.ink }]}>
+          {TESTANDO}
+        </Text>
+      ) : null}
+      {resultado === 'falhou' ? <Text style={[texto.body, styles.forte, { color: cor.sos }]}>{FALHA_ASSISTENTE}</Text> : null}
+      {chip ? <Frase forte>{CHIP_NAO_PERMITE}</Frase> : null}
     </Tela>
   );
 }
@@ -265,6 +383,15 @@ const styles = StyleSheet.create({
     borderRadius: raio.md,
     paddingHorizontal: espaco[4],
     letterSpacing: 8,
+  },
+  campoTexto: {
+    minHeight: 72,
+    color: cor.ink,
+    backgroundColor: cor.surfaceRaised,
+    borderWidth: 3,
+    borderColor: cor.ink,
+    borderRadius: raio.md,
+    paddingHorizontal: espaco[4],
   },
   botoes: { gap: espaco[3] },
 });

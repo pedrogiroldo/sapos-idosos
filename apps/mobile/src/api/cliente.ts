@@ -62,11 +62,21 @@ export async function entrarAnonimo(): Promise<string> {
   return token;
 }
 
-async function tokenAtual(): Promise<string> {
+type OuvinteToken = (token: string) => void;
+let ouvinteToken: OuvinteToken | null = null;
+
+/** Avisa quem precisa do token fora do JS (o nativo da assistente) sempre que nasce uma sessão nova. */
+export function aoMudarToken(ouvinte: OuvinteToken | null): void {
+  ouvinteToken = ouvinte;
+}
+
+/** Token da sessão; cria uma anônima se ainda não houver. Usado também pela ponte da assistente (src/api.ts). */
+export async function tokenDaSessao(): Promise<string> {
   const guardado = await SecureStore.getItemAsync(CHAVE_TOKEN);
   if (guardado) return guardado;
   const novo = await entrarAnonimo();
   await SecureStore.setItemAsync(CHAVE_TOKEN, novo);
+  ouvinteToken?.(novo);
   return novo;
 }
 
@@ -74,13 +84,14 @@ export async function api<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
   let renovou = false;
   let registrou = false;
   for (;;) {
-    const r = await chamar(caminho, opcoes, await tokenAtual());
+    const r = await chamar(caminho, opcoes, await tokenDaSessao());
     if (r.status === 401 && !renovou) {
       renovou = true;
       await SecureStore.deleteItemAsync(CHAVE_TOKEN);
       // Sessão nova = outro celular para a API: o pareamento e a configuração antigos não valem mais.
-      // (Chaves de src/modo.ts e src/configLocal.ts, apagadas aqui para não importar os dois.)
-      await AsyncStorage.multiRemove(['pareado', 'config_idoso']);
+      // A API nova também não tem a config da assistente: sem a marca, src/configurarAssistente.ts a devolve.
+      // (Chaves de src/modo.ts, src/configLocal.ts e src/configurarAssistente.ts, apagadas aqui sem importá-los.)
+      await AsyncStorage.multiRemove(['pareado', 'config_idoso', 'assistente_na_api']);
       continue;
     }
     // 409: a API não conhece o modo deste celular. 403: conhece o modo antigo (o aviso da troca
@@ -94,7 +105,8 @@ export async function api<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
       }
     }
     if (!r.ok) throw new ErroApi(r.status, await mensagemDe(r));
-    if (r.status === 204) return undefined as T;
-    return (await r.json()) as T;
+    // 204, ou 200 sem corpo (PUT /chamadas/config): não há JSON para ler.
+    const texto = r.status === 204 ? '' : await r.text();
+    return (texto ? JSON.parse(texto) : undefined) as T;
   }
 }

@@ -175,3 +175,53 @@ model Evento {
 
   @@index([idosoId, ocorridoEm])
 }
+
+// ---------------------------------------------------------------------------
+// Verificador de chamadas (issue #4). `dispositivoId` é o `Dispositivo.id` do celular da pessoa protegida.
+
+// Como o assistente deve ligar para o idoso.
+model ConfigChamadas {
+  dispositivoId String  @id
+  telefone      String
+  tratamento    String
+  ativa         Boolean
+}
+
+// Uma ligação com o assistente. Não guarda áudio nem transcrição: só a decisão e a frase final.
+model ChamadaAssistida {
+  id            String    @id @default(cuid())
+  dispositivoId String
+  numeroOrigem  String?
+  sidTwilio     String?   @unique
+  estado        String
+  decisao       String?
+  frase         String?
+  resultado     String?
+  criadaEm      DateTime  @default(now())
+  encerradaEm   DateTime?
+
+  @@index([dispositivoId, criadaEm])
+}
+
+// O que o app mostra ao idoso/família sobre as ligações (interface com a issue #5).
+model EventoChamada {
+  id            String   @id @default(cuid())
+  dispositivoId String
+  tipo          String
+  numeroOrigem  String?
+  frase         String?
+  criadoEm      DateTime @default(now())
+
+  @@index([dispositivoId, criadoEm])
+}
+
+// Teste de instalação: o app pede duas ligações para ver se o chip junta a conferência.
+// Só guarda se passou; apagado após 30 dias.
+model TesteInstalacao {
+  id            String   @id @default(cuid())
+  dispositivoId String
+  passou        Boolean?
+  criadoEm      DateTime @default(now())
+
+  @@index([dispositivoId, criadoEm])
+}

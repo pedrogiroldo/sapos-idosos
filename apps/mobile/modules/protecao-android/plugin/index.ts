@@ -6,6 +6,7 @@ type FiltroIntent = NonNullable<AndroidConfig.Manifest.ManifestActivity['intent-
 const SERVICO_TRIAGEM = 'com.saposidosos.protecao.TriagemService';
 const SERVICO_LEITOR = 'com.saposidosos.protecao.LeitorWhatsappService';
 const SERVICO_ANALISE = 'com.saposidosos.protecao.AnaliseTaskService';
+const SERVICO_CHAMADAS = 'com.saposidosos.protecao.ServicoChamadas';
 
 // Apps que o app abre ou que o bloqueio pausa: sem declarar, o Android 11+ esconde o pacote.
 const PACOTES_CONSULTADOS = [
@@ -16,7 +17,6 @@ const PACOTES_CONSULTADOS = [
   'com.samsung.android.messaging',
 ];
 
-const SERVICO_CHAMADA = 'com.saposidosos.protecao.SaposInCallService';
 const ATIVIDADE_CHAMADA = 'com.saposidosos.protecao.ChamadaActivity';
 const RECEIVER_PERDIDAS = 'com.saposidosos.protecao.PerdidasReceiver';
 const RECEIVER_ACOES = 'com.saposidosos.protecao.AcoesLigacaoReceiver';
@@ -29,7 +29,12 @@ const PERMISSOES = [
   'android.permission.USE_FULL_SCREEN_INTENT',
   'android.permission.POST_NOTIFICATIONS',
   'android.permission.ANSWER_PHONE_CALLS',
+  // Discador padrão: ligar, falar com a API, mexer no áudio e ler o próprio número.
   'android.permission.CALL_PHONE',
+  'android.permission.INTERNET',
+  'android.permission.ACCESS_NETWORK_STATE',
+  'android.permission.MODIFY_AUDIO_SETTINGS',
+  'android.permission.READ_PHONE_NUMBERS',
   // Alarmes próprios.
   'android.permission.USE_EXACT_ALARM',
   'android.permission.RECEIVE_BOOT_COMPLETED',
@@ -56,14 +61,25 @@ function registrar(lista: Componente[] | undefined, componente: Componente): Com
 }
 
 const nome = (valor: string) => ({ $: { 'android:name': valor } });
+const metadado = (valor: string) => ({ $: { 'android:name': valor, 'android:value': 'true' } });
 
-/** Registra os serviços (triagem, leitor do WhatsApp, análise), as permissões e a opção de ser a tela inicial. */
+/** Registra os serviços (triagem, leitor do WhatsApp, análise, chamadas), as permissões, o discador e a tela inicial. */
 export function aplicarManifesto(manifesto: Manifesto): Manifesto {
   AndroidConfig.Permissions.ensurePermissions(manifesto, PERMISSOES);
 
   const app = AndroidConfig.Manifest.getMainApplicationOrThrow(manifesto);
-  const nossos = [SERVICO_TRIAGEM, SERVICO_CHAMADA, SERVICO_LEITOR, SERVICO_ANALISE];
+  const nossos = [SERVICO_TRIAGEM, SERVICO_LEITOR, SERVICO_ANALISE, SERVICO_CHAMADAS];
   const servicos = (app.service ?? []).filter((s) => !nossos.includes(s.$['android:name']));
+    // O app desenha a tela da ligação e toca ele mesmo (IN_CALL_SERVICE_RINGING).
+  servicos.push({
+    $: {
+      'android:name': SERVICO_CHAMADAS,
+      'android:permission': 'android.permission.BIND_INCALL_SERVICE',
+      'android:exported': 'true',
+    },
+    'meta-data': [metadado('android.telecom.IN_CALL_SERVICE_UI'), metadado('android.telecom.IN_CALL_SERVICE_RINGING')],
+    'intent-filter': [{ action: [nome('android.telecom.InCallService')] }],
+  } as unknown as NonNullable<typeof app.service>[number]);
   servicos.push({
     $: {
       'android:name': SERVICO_TRIAGEM,
@@ -72,18 +88,7 @@ export function aplicarManifesto(manifesto: Manifesto): Manifesto {
     },
     'intent-filter': [{ action: [nome('android.telecom.CallScreeningService')] }],
   });
-  // UI de chamada do telefone padrão. Sem IN_CALL_SERVICE_RINGING: o Android continua tocando o toque.
-  servicos.push(
-    {
-      $: {
-        'android:name': SERVICO_CHAMADA,
-        'android:permission': 'android.permission.BIND_INCALL_SERVICE',
-        'android:exported': 'true',
-      },
-      'meta-data': [{ $: { 'android:name': 'android.telecom.IN_CALL_SERVICE_UI', 'android:value': 'true' } }],
-      'intent-filter': [{ action: [nome('android.telecom.InCallService')] }],
-    } as (typeof servicos)[number],
-  );
+
   // Lê só o WhatsApp aberto (configuração em res/xml/leitor_whatsapp.xml do módulo).
   servicos.push({
     $: {
@@ -139,21 +144,19 @@ export function aplicarManifesto(manifesto: Manifesto): Manifesto {
   const ehFiltroDial = (f: FiltroIntent) =>
     (f.action ?? []).some((a) => a.$['android:name'] === 'android.intent.action.DIAL');
   const filtros = (atividade['intent-filter'] ?? []).filter((f) => !ehFiltroHome(f) && !ehFiltroDial(f));
-  // Requisito do papel de Telefone: discar com e sem número (tel:).
-  filtros.push(
-    {
-      action: [nome('android.intent.action.DIAL')],
-      category: [nome('android.intent.category.DEFAULT')],
-    },
-    {
-      action: [nome('android.intent.action.DIAL')],
-      category: [nome('android.intent.category.DEFAULT')],
-      data: [{ $: { 'android:scheme': 'tel' } }],
-    } as FiltroIntent,
-  );
   filtros.push({
     action: [nome('android.intent.action.MAIN')],
     category: [nome('android.intent.category.HOME'), nome('android.intent.category.DEFAULT')],
+  });
+  // Exigido para ser o discador padrão: DIAL sem dados e DIAL com tel:.
+  filtros.push({
+    action: [nome('android.intent.action.DIAL')],
+    category: [nome('android.intent.category.DEFAULT')],
+  });
+  filtros.push({
+    action: [nome('android.intent.action.DIAL')],
+    category: [nome('android.intent.category.DEFAULT')],
+    data: [{ $: { 'android:scheme': 'tel' } }],
   });
   atividade['intent-filter'] = filtros;
 

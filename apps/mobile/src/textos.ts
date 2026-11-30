@@ -51,3 +51,14 @@ export function formatarDigitando(digitos: string): string {
 }
 
 export const podeLigar = (digitos: string): boolean => digitos.length >= 3;
+// Número que aparece na tela de chamada: sem número, a pessoa lê "Número oculto".
+export const formatarNumero = (numero: string | null): string =>
+  numero === null ? 'Número oculto' : formatarTelefone(numero);
+
+const ATENDIDAS = {
+  golpe_barrado: 'A assistente não deixou passar',
+  ligacao_aprovada: 'A assistente passou para você',
+  desistiu: 'Desligou antes de dizer quem era',
+} as const;
+
+export const descreverAtendida = (tipo: keyof typeof ATENDIDAS): string => ATENDIDAS[tipo];

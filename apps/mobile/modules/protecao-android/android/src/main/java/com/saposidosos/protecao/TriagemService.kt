@@ -2,6 +2,9 @@ package com.saposidosos.protecao
 
 import android.app.role.RoleManager
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.telecom.TelecomManager
 import android.telecom.Call
 import android.telecom.CallScreeningService
 import android.util.Log
@@ -17,18 +20,32 @@ class TriagemService : CallScreeningService() {
     try {
       if (details.callDirection != Call.Details.DIRECTION_INCOMING) return
       val base = base(this)
+      val numeroBruto = details.handle?.schemeSpecificPart
+      // Ligação de volta da própria assistente: sempre passa, em silêncio, sem triagem.
+      if (Numero.mesmoNumero(base.numeroAssistente, numeroBruto)) {
+        resposta = CallResponse.Builder().setSilenceCall(true).build()
+        return
+      }
+      val assistenteAtiva = base.assistenteLigada &&
+        base.urlApi != null && base.tokenApi != null &&
+        ehDiscadorPadrao() && temRede()
       val decisao = decidir(
-        details.handle?.schemeSpecificPart,
+        numeroBruto,
         base.numeros(),
         base.regra,
         AlertaNotificacao.podeAvisar(this),
+        assistenteAtiva,
       )
       when (decisao) {
         Decisao.Permitir -> Unit
+        is Decisao.Assistente -> {
+          FilaAssistente.marcar(decisao.numero)
+          resposta = CallResponse.Builder().setSilenceCall(true).build()
+        }
         is Decisao.Avisar -> {
           // A família vê o evento sempre; o aviso na tela depende de quem mostra a ligação.
           val eventoId = registrar("ligacao_avisada", decisao.tipo)
-          // Como Telefone padrão, o aviso é a tela de golpe do SaposInCallService: nada de alerta React.
+          // Como Telefone padrão, o aviso é a tela de golpe do ServicoChamadas (ChamadaActivity): nada de alerta React.
           if (!ehTelefonePadrao()) {
             AlertaNotificacao.mostrar(this, decisao.numero, decisao.tipo, eventoId)
             if (AppVisivel.visivel) abrirAlertaDireto(decisao.numero, decisao.tipo, eventoId)
@@ -50,6 +67,21 @@ class TriagemService : CallScreeningService() {
     } finally {
       respondToCall(details, resposta)
     }
+  }
+
+  private fun ehDiscadorPadrao(): Boolean = try {
+    getSystemService(TelecomManager::class.java)?.defaultDialerPackage == packageName
+  } catch (e: Exception) {
+    false
+  }
+
+  // Sem ACCESS_NETWORK_STATE (ou em qualquer falha), conta como sem rede.
+  private fun temRede(): Boolean = try {
+    val gerente = getSystemService(ConnectivityManager::class.java)
+    val capacidades = gerente?.activeNetwork?.let { gerente.getNetworkCapabilities(it) }
+    capacidades?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+  } catch (e: Exception) {
+    false
   }
 
   private fun permitir() = CallResponse.Builder().build()

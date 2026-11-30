@@ -11,7 +11,7 @@ interface ControleLigacao {
 }
 
 /**
- * Fonte única do que a tela de ligação mostra. O `SaposInCallService` escreve `tela` e `rotaAudio`;
+ * Fonte única do que a tela de ligação mostra. O `ServicoChamadas` escreve `tela` e `rotaAudio`;
  * a `ChamadaActivity` e as notificações leem e pedem ações por aqui.
  * Usado sempre na thread principal (callbacks do Telecom, da activity e do receiver).
  */
@@ -108,6 +108,7 @@ object EstadoLigacao {
   private fun chaveDe(t: Tela): String = when (t) {
     is Tela.Tocando -> "tocando|${t.numero}|${t.nome}"
     is Tela.Golpe -> "golpe|${t.numero}"
+    is Tela.Resumo -> "resumo|${t.numero}|${t.cuidado}|${t.frase}"
     is Tela.Chamando -> "chamando|${t.numero}|${t.nome}"
     is Tela.EmLigacao -> "emLigacao|${t.numero}|${t.nome}|${t.inicioMs}"
     Tela.Fechar -> "fechar"

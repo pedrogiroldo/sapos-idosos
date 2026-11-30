@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 
-import { api, ErroApi, SemInternet } from '../src/api/cliente';
+import { aoMudarToken, api, ErroApi, SemInternet } from '../src/api/cliente';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -21,7 +21,8 @@ const resposta = ({ status, corpo, token }: Resposta) => ({
   ok: status >= 200 && status < 300,
   status,
   headers: { get: (n: string) => (n.toLowerCase() === 'set-auth-token' ? (token ?? null) : null) },
-  json: async () => corpo,
+  // Como o fetch de verdade: corpo vazio faz json() estourar.
+  json: async () => JSON.parse(corpo === undefined ? '' : JSON.stringify(corpo)),
   text: async () => (corpo === undefined ? '' : JSON.stringify(corpo)),
 });
 
@@ -69,10 +70,29 @@ describe('cliente da API', () => {
     expect(chamada(2).init.headers.Authorization).toBe('Bearer novo');
   });
 
+  it('quem ouve a troca de token recebe o novo quando a sessão é renovada', async () => {
+    const ouvinte = jest.fn();
+    aoMudarToken(ouvinte);
+    try {
+      dadosSeguros.set('sessao_token', 'velho');
+      fetchMock
+        .mockResolvedValueOnce(resposta({ status: 401 }))
+        .mockResolvedValueOnce(resposta({ status: 200, corpo: {}, token: 'novo' }))
+        .mockResolvedValueOnce(resposta({ status: 200, corpo: [] }));
+      await api('/acompanhados');
+      expect(ouvinte).toHaveBeenCalledTimes(1);
+      expect(ouvinte).toHaveBeenCalledWith('novo');
+    } finally {
+      aoMudarToken(null);
+    }
+  });
+
   it('trocar de sessão apaga o pareamento e a configuração guardados (é outro celular para a API)', async () => {
     dadosSeguros.set('sessao_token', 'velho');
     await AsyncStorage.setItem('pareado', 'sim');
     await AsyncStorage.setItem('config_idoso', '{"versao":5}');
+    await AsyncStorage.setItem('assistente_na_api', 'sim');
+    await AsyncStorage.setItem('assistente_config', '{"telefone":"+5511900000001"}');
     fetchMock
       .mockResolvedValueOnce(resposta({ status: 401 }))
       .mockResolvedValueOnce(resposta({ status: 200, corpo: {}, token: 'novo' }))
@@ -80,6 +100,9 @@ describe('cliente da API', () => {
     await api('/acompanhados');
     await expect(AsyncStorage.getItem('pareado')).resolves.toBeNull();
     await expect(AsyncStorage.getItem('config_idoso')).resolves.toBeNull();
+    // A API nova não tem a config da assistente; o app guarda o que mandou para devolver depois.
+    await expect(AsyncStorage.getItem('assistente_na_api')).resolves.toBeNull();
+    await expect(AsyncStorage.getItem('assistente_config')).resolves.not.toBeNull();
   });
 
   it('a primeira sessão não apaga nada', async () => {
@@ -153,6 +176,12 @@ describe('cliente da API', () => {
     dadosSeguros.set('sessao_token', 'tok');
     fetchMock.mockRejectedValueOnce(new TypeError('Network request failed'));
     await expect(api('/acompanhados')).rejects.toBeInstanceOf(SemInternet);
+  });
+
+  it('200 sem corpo devolve undefined (PUT /chamadas/config responde assim)', async () => {
+    dadosSeguros.set('sessao_token', 'tok');
+    fetchMock.mockResolvedValueOnce(resposta({ status: 200 }));
+    await expect(api('/chamadas/config', { metodo: 'PUT', corpo: {} })).resolves.toBeUndefined();
   });
 
   it('204 devolve undefined', async () => {

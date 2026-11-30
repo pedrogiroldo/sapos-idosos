@@ -1,7 +1,9 @@
 import {
+  descreverAtendida,
   descreverTipo,
   ehEmergencia,
   formatarDigitando,
+  formatarNumero,
   formatarTelefone,
   normalizarNumero,
   podeLigar,
@@ -70,5 +72,26 @@ describe('podeLigar', () => {
   it('exige 3 ou mais caracteres', () => {
     expect(podeLigar('19')).toBe(false);
     expect(podeLigar('190')).toBe(true);
+  });
+});
+
+describe('formatarNumero', () => {
+  it('formata celular e fixo brasileiros', () => {
+    expect(formatarNumero('+5511988880001')).toBe('(11) 98888-0001');
+    expect(formatarNumero('+551133334444')).toBe('(11) 3333-4444');
+  });
+  it('diz "Número oculto" quando não há número', () => {
+    expect(formatarNumero(null)).toBe('Número oculto');
+  });
+  it('devolve outros formatos como estão', () => {
+    expect(formatarNumero('+14155550100')).toBe('+14155550100');
+  });
+});
+
+describe('descreverAtendida', () => {
+  it('descreve cada tipo', () => {
+    expect(descreverAtendida('golpe_barrado')).toBe('A assistente não deixou passar');
+    expect(descreverAtendida('ligacao_aprovada')).toBe('A assistente passou para você');
+    expect(descreverAtendida('desistiu')).toBe('Desligou antes de dizer quem era');
   });
 });

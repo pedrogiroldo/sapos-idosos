@@ -7,6 +7,8 @@ enum class EstadoCall { TOCANDO, DISCANDO, ATIVA, ESPERA, DESCONECTADA }
 sealed interface Tela {
   data class Tocando(val nome: String?, val relacao: String?, val numero: String?) : Tela
   data class Golpe(val numero: String?, val tipo: String) : Tela
+  /** A assistente atendeu antes: `frase` é o resumo dela; `cuidado` quando ela não teve certeza (ou falhou). */
+  data class Resumo(val frase: String?, val cuidado: Boolean, val numero: String?) : Tela
   data class Chamando(val nome: String?, val relacao: String?, val numero: String?) : Tela
   data class EmLigacao(
     val nome: String?,
@@ -43,3 +45,16 @@ fun telaPara(
 
 fun rotuloVivaVoz(rotaAtual: Int): String =
   if (rotaAtual == ROTA_VIVA_VOZ) "Viva-voz ligado" else "Viva-voz"
+
+/**
+ * Ligação do fluxo da assistente (ServicoChamadas): tocando para o idoso com o resumo ou com o aviso de cuidado.
+ * `null` = a tela comum da ligação vale (sem resumo, ou já atendida).
+ */
+fun telaDoFluxo(recebendo: Boolean, frase: String?, cuidado: Boolean, numero: String?): Tela? =
+  if (recebendo && (frase != null || cuidado)) Tela.Resumo(frase, cuidado, numero) else null
+
+const val TEXTO_CUIDADO = "Não passe senha nem código."
+
+fun tituloResumo(tela: Tela.Resumo): String = if (tela.cuidado) "Atenda com cuidado" else "A assistente atendeu"
+
+fun textoResumo(tela: Tela.Resumo): String = tela.frase ?: if (tela.cuidado) TEXTO_CUIDADO else ""

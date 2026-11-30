@@ -27,7 +27,7 @@ enum class TipoNotificacao { TOQUE_ALERTA, TOQUE_ALERTA_SEM_TELA_CHEIA, TOQUE_SI
 
 /** Com a tela da ligação à vista o Android ainda mostraria a de alta importância como pop-up: ela desce de canal. */
 fun qualNotificacao(tela: Tela, telaVisivel: Boolean): TipoNotificacao = when (tela) {
-  is Tela.Tocando, is Tela.Golpe -> if (telaVisivel) TipoNotificacao.TOQUE_SILENCIOSO else TipoNotificacao.TOQUE_ALERTA
+  is Tela.Tocando, is Tela.Golpe, is Tela.Resumo -> if (telaVisivel) TipoNotificacao.TOQUE_SILENCIOSO else TipoNotificacao.TOQUE_ALERTA
   is Tela.Chamando, is Tela.EmLigacao -> TipoNotificacao.EM_CURSO
   Tela.Fechar -> TipoNotificacao.NENHUMA
 }
@@ -48,7 +48,7 @@ fun idsACancelar(tipo: TipoNotificacao): Set<Int> = when (tipo) {
  * `null`: fora do toque, nada muda.
  */
 fun aoSairDaTela(tela: Tela, aparelhoAcordado: Boolean): TipoNotificacao? = when (tela) {
-  is Tela.Tocando, is Tela.Golpe ->
+  is Tela.Tocando, is Tela.Golpe, is Tela.Resumo ->
     if (aparelhoAcordado) TipoNotificacao.TOQUE_ALERTA else TipoNotificacao.TOQUE_ALERTA_SEM_TELA_CHEIA
   else -> null
 }
@@ -96,6 +96,15 @@ fun conteudoNotificacao(tela: Tela, tipo: TipoNotificacao): ConteudoNotificacao?
       listOf(
         AcaoNotificacao(AcaoLigacao.RECUSAR, "Não atender"),
         AcaoNotificacao(AcaoLigacao.ATENDER, "Atender mesmo assim"),
+      ),
+      tipo,
+    )
+    is Tela.Resumo -> ConteudoNotificacao(
+      tituloResumo(tela),
+      textoResumo(tela),
+      listOf(
+        AcaoNotificacao(AcaoLigacao.ATENDER, "Atender"),
+        AcaoNotificacao(AcaoLigacao.RECUSAR, "Recusar"),
       ),
       tipo,
     )
@@ -180,7 +189,7 @@ object NotificacaoLigacao {
   fun intentTela(context: Context): Intent =
     Intent(context, ChamadaActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-  // Sem som nem vibração: quem toca é o Android (Telecom).
+  // Sem som nem vibração: quem toca é a Campainha do ServicoChamadas.
   private fun criarCanais(context: Context) {
     val toque = NotificationChannel(CANAL, "Ligações", NotificationManager.IMPORTANCE_HIGH)
     toque.description = "Mostra a ligação que está tocando."

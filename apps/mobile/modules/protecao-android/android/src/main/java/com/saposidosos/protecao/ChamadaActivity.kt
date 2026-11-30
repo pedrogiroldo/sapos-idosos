@@ -80,7 +80,7 @@ class ChamadaActivity : Activity() {
       }
       // A tela está à vista: a notificação de toque sai do canal de pop-up (fica a silenciosa, com os botões).
       val tela = EstadoLigacao.tela
-      if (tela is Tela.Tocando || tela is Tela.Golpe) {
+      if (tela is Tela.Tocando || tela is Tela.Golpe || tela is Tela.Resumo) {
         NotificacaoLigacao.mostrar(this, tela, TipoNotificacao.TOQUE_SILENCIOSO)
       }
     }
@@ -130,7 +130,7 @@ class ChamadaActivity : Activity() {
     seguro("voltar") {
       when (EstadoLigacao.tela) {
         // Tocando e golpe: voltar não faz nada (a pessoa decide pelos botões).
-        is Tela.Tocando, is Tela.Golpe -> Unit
+        is Tela.Tocando, is Tela.Golpe, is Tela.Resumo -> Unit
         // Com a ligação seguindo, vai para a tela inicial; a notificação contínua traz de volta.
         is Tela.Chamando, is Tela.EmLigacao -> moveTaskToBack(true)
         Tela.Fechar -> finish()
@@ -167,6 +167,7 @@ class ChamadaActivity : Activity() {
     when (tela) {
       is Tela.Tocando -> desenharTocando(tela, topo, base)
       is Tela.Golpe -> desenharGolpe(tela, topo, base)
+      is Tela.Resumo -> desenharResumo(tela, topo, base)
       is Tela.Chamando -> desenharLigacao("Chamando…", tela.nome, tela.relacao, tela.numero, null, rota, topo, base)
       is Tela.EmLigacao -> desenharLigacao("Em ligação com", tela.nome, tela.relacao, tela.numero, tela, rota, topo, base)
       Tela.Fechar -> return
@@ -175,7 +176,7 @@ class ChamadaActivity : Activity() {
     aplicarMargens(raiz)
     setContentView(raiz)
     pintarBarras(fundo)
-    manterTelaAcesa(tela is Tela.Tocando || tela is Tela.Golpe)
+    manterTelaAcesa(tela is Tela.Tocando || tela is Tela.Golpe || tela is Tela.Resumo)
     atualizarProximidade(tela, rota)
     if (tela is Tela.EmLigacao && visivel) principal.post(relogio)
   }
@@ -196,6 +197,49 @@ class ChamadaActivity : Activity() {
     )
     base.addView(espaco(R.dimen.ligacao_espaco))
     base.addView(texto("Toque uma vez. Não precisa arrastar.", R.dimen.ligacao_texto_dica, R.color.ligacao_ink_muted, negrito = false))
+  }
+
+  /** A assistente atendeu antes: o resumo dela (ou o aviso de cuidado), com Atender e Recusar. */
+  private fun desenharResumo(tela: Tela.Resumo, topo: LinearLayout, base: LinearLayout) {
+    topo.addView(status("Estão ligando para você"))
+    val circulo = Circulo(this, R.dimen.ligacao_circulo_golpe).apply {
+      background = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(cor(if (tela.cuidado) R.color.ligacao_sos else R.color.ligacao_fn_ligar))
+      }
+      setIcone(icone(if (tela.cuidado) R.drawable.ic_ligacao_alerta else R.drawable.ic_ligacao_telefone, R.color.ligacao_ink_inverse))
+    }
+    adicionarCirculo(topo, circulo)
+    topo.addView(
+      texto(tituloResumo(tela), R.dimen.ligacao_texto_titulo, if (tela.cuidado) R.color.ligacao_sos_ink else R.color.ligacao_ink, linhas = 2),
+      comMargem(R.dimen.ligacao_espaco_pequeno),
+    )
+    topo.addView(
+      secundario(texto(textoResumo(tela), R.dimen.ligacao_texto_descricao, R.color.ligacao_ink, linhas = 4)),
+      comMargem(R.dimen.ligacao_espaco),
+    )
+    // Com a frase da assistente e cuidado, o lembrete vem embaixo dela.
+    if (tela.cuidado && tela.frase != null) {
+      topo.addView(
+        secundario(texto(TEXTO_CUIDADO, R.dimen.ligacao_texto_relacao, R.color.ligacao_sos_ink, linhas = 2)),
+        comMargem(R.dimen.ligacao_espaco),
+      )
+    }
+    topo.addView(
+      secundario(texto(tela.numero?.let { numeroLegivel(it) } ?: NUMERO_ESCONDIDO, R.dimen.ligacao_texto_relacao, R.color.ligacao_ink_muted, negrito = false, linhas = 1)),
+      comMargem(R.dimen.ligacao_espaco),
+    )
+    base.addView(
+      botao("Atender", R.drawable.ic_ligacao_telefone, Estilo.CHEIO, R.color.ligacao_fn_ligar, R.dimen.ligacao_botao_principal) {
+        EstadoLigacao.atender()
+      },
+    )
+    base.addView(espaco(R.dimen.ligacao_espaco_botoes))
+    base.addView(
+      botao("Recusar", R.drawable.ic_ligacao_x, Estilo.CONTORNO, R.color.ligacao_sos, R.dimen.ligacao_botao_secundario) {
+        EstadoLigacao.recusar()
+      },
+    )
   }
 
   private fun desenharGolpe(tela: Tela.Golpe, topo: LinearLayout, base: LinearLayout) {

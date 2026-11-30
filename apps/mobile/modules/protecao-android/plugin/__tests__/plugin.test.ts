@@ -80,6 +80,58 @@ describe('plugin protecao-android', () => {
     expect(nomes(filtroLauncher!.action)).toContain('android.intent.action.MAIN');
   });
 
+  it('registra o ServicoChamadas como InCallService com interface e toque próprios', () => {
+    const app = aplicarManifesto(manifestoMinimo()).manifest.application![0];
+    const servicos = (app.service ?? []).filter(
+      (s) => s.$['android:name'] === 'com.saposidosos.protecao.ServicoChamadas',
+    );
+    expect(servicos).toHaveLength(1);
+    const [servico] = servicos as unknown as {
+      $: Record<string, string>;
+      'meta-data'?: { $: Record<string, string> }[];
+      'intent-filter'?: { action?: { $: { 'android:name': string } }[] }[];
+    }[];
+    expect(servico.$['android:permission']).toBe('android.permission.BIND_INCALL_SERVICE');
+    expect(servico.$['android:exported']).toBe('true');
+    const metadados = Object.fromEntries(
+      (servico['meta-data'] ?? []).map((m) => [m.$['android:name'], m.$['android:value']]),
+    );
+    expect(metadados).toEqual({
+      'android.telecom.IN_CALL_SERVICE_UI': 'true',
+      'android.telecom.IN_CALL_SERVICE_RINGING': 'true',
+    });
+    const acoes = (servico['intent-filter'] ?? []).flatMap((f) => nomes(f.action));
+    expect(acoes).toContain('android.telecom.InCallService');
+  });
+
+  it('deixa a MainActivity atender DIAL, com e sem tel:', () => {
+    const atividade = aplicarManifesto(manifestoMinimo()).manifest.application![0].activity![0];
+    const filtrosDial = (atividade['intent-filter'] ?? []).filter((f) =>
+      nomes(f.action).includes('android.intent.action.DIAL'),
+    );
+    expect(filtrosDial).toHaveLength(2);
+    for (const filtro of filtrosDial) {
+      expect(nomes(filtro.category)).toContain('android.intent.category.DEFAULT');
+    }
+    const esquemas = filtrosDial.map((f) =>
+      (f.data ?? []).map((d) => (d.$ as Record<string, string>)['android:scheme']),
+    );
+    expect(esquemas).toEqual(expect.arrayContaining([[], ['tel']]));
+  });
+
+  it('pede as permissões do discador', () => {
+    const permissoes = nomes(aplicarManifesto(manifestoMinimo()).manifest['uses-permission']);
+    expect(permissoes).toEqual(
+      expect.arrayContaining([
+        'android.permission.CALL_PHONE',
+        'android.permission.INTERNET',
+        'android.permission.ACCESS_NETWORK_STATE',
+        'android.permission.MODIFY_AUDIO_SETTINGS',
+        'android.permission.READ_PHONE_NUMBERS',
+      ]),
+    );
+  });
+
   it('não duplica nada quando aplicado duas vezes', () => {
     const manifesto = aplicarManifesto(aplicarManifesto(manifestoMinimo()));
     const app = manifesto.manifest.application![0];
@@ -88,10 +140,11 @@ describe('plugin protecao-android', () => {
     ).toHaveLength(1);
     const permissoes = nomes(manifesto.manifest['uses-permission']);
     expect(new Set(permissoes).size).toBe(permissoes.length);
-    const filtrosHome = (app.activity![0]['intent-filter'] ?? []).filter((f) =>
-      nomes(f.category).includes('android.intent.category.HOME'),
-    );
+    const filtros = app.activity![0]['intent-filter'] ?? [];
+    const filtrosHome = filtros.filter((f) => nomes(f.category).includes('android.intent.category.HOME'));
     expect(filtrosHome).toHaveLength(1);
+    const filtrosDial = filtros.filter((f) => nomes(f.action).includes('android.intent.action.DIAL'));
+    expect(filtrosDial).toHaveLength(2);
   });
 
   it('declara o pacote do WhatsApp em queries, uma só vez', () => {
@@ -259,9 +312,9 @@ describe('plugin protecao-android', () => {
   describe('app como telefone padrão', () => {
     const app = () => aplicarManifesto(manifestoMinimo()).manifest.application![0];
 
-    it('registra o SaposInCallService como UI de chamada, sem tocar o toque', () => {
+    it('registra o ServicoChamadas (discador do Pedro) como UI de chamada, tocando ele mesmo', () => {
       const servicos = (app().service ?? []).filter(
-        (s) => s.$['android:name'] === 'com.saposidosos.protecao.SaposInCallService',
+        (s) => s.$['android:name'] === 'com.saposidosos.protecao.ServicoChamadas',
       );
       expect(servicos).toHaveLength(1);
       const [servico] = servicos;
@@ -272,7 +325,9 @@ describe('plugin protecao-android', () => {
       );
       const meta = ((servico as Record<string, unknown>)['meta-data'] ?? []) as { $: Record<string, string> }[];
       expect(meta.find((m) => m.$['android:name'] === 'android.telecom.IN_CALL_SERVICE_UI')?.$['android:value']).toBe('true');
-      expect(JSON.stringify(aplicarManifesto(manifestoMinimo()))).not.toContain('IN_CALL_SERVICE_RINGING');
+      // A Campainha do ServicoChamadas toca: a assistente precisa calar o toque de quem ela atende.
+      expect(meta.find((m) => m.$['android:name'] === 'android.telecom.IN_CALL_SERVICE_RINGING')?.$['android:value']).toBe('true');
+      expect(JSON.stringify(aplicarManifesto(manifestoMinimo()))).not.toContain('SaposInCallService');
     });
 
     it('registra a ChamadaActivity sobre a tela de bloqueio, fora dos recentes', () => {
@@ -329,7 +384,7 @@ describe('plugin protecao-android', () => {
       const a = m.manifest.application![0];
       const cont = (lista: any[] | undefined, n: string) =>
         (lista ?? []).filter((x) => x.$['android:name'] === n).length;
-      expect(cont(a.service, 'com.saposidosos.protecao.SaposInCallService')).toBe(1);
+      expect(cont(a.service, 'com.saposidosos.protecao.ServicoChamadas')).toBe(1);
       expect(cont(a.activity, 'com.saposidosos.protecao.ChamadaActivity')).toBe(1);
       expect(cont((a as any).receiver, 'com.saposidosos.protecao.PerdidasReceiver')).toBe(1);
       expect(cont((a as any).receiver, 'com.saposidosos.protecao.AcoesLigacaoReceiver')).toBe(1);
