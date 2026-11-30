@@ -33,10 +33,10 @@ export const mostrarAlertaMensagem = (r: ResultadoVerificacao, conversa: string)
     conversa,
   );
 // Golpe (das regras ou da IA): pausa WhatsApp, Facebook e SMS. Sem chave do responsável, não bloqueia (devolve false).
-// `contexto`: as mensagens que causaram o golpe. O leitor guarda só o hash delas e as tira das próximas leituras.
+// `chaves`: as mensagens (texto + horário) que causaram o golpe. O leitor guarda só o hash delas e as tira das próximas leituras.
 // `conversa`: hash do título. Logo depois de liberar, a mesma conversa tem 5 min sem bloqueio.
-export const bloquear = (r: ResultadoVerificacao, contexto: string[], conversa: string): boolean =>
-  Nativo.bloquear(r.motivos[0] ?? '', r.frase, contexto, conversa);
+export const bloquear = (r: ResultadoVerificacao, chaves: string[], conversa: string): boolean =>
+  Nativo.bloquear(r.motivos[0] ?? '', r.frase, chaves, conversa);
 export const estadoBloqueio = (): EstadoBloqueio => Nativo.estadoBloqueio();
 export const liberar = (codigo: string): ResultadoLiberar => Nativo.liberar(codigo);
 export const temTotp = (): boolean => Nativo.temTotp();

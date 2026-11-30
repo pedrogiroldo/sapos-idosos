@@ -15,7 +15,7 @@ import android.view.accessibility.AccessibilityNodeInfo
  */
 class LeitorWhatsappService : AccessibilityService() {
   private val memoria by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
-  private val repetidas by lazy { Repetidas(prefs = memoria, chave = "vistas", hash = hashComSal(memoria)) }
+  private val repetidas by lazy { Repetidas(prefs = memoria, chave = "vistas_hora", hash = hashComSal(memoria)) }
   private var ultimaLeitura = 0L
 
   override fun onServiceConnected() {
@@ -62,16 +62,18 @@ class LeitorWhatsappService : AccessibilityService() {
     val leitura = ExtratorWhatsapp.extrair(converter(raiz, 0))
     // Mensagens que já causaram um bloqueio saem de vez: senão o golpe antigo bloquearia de novo.
     val tratadas = tratadas(this)
-    val livres = leitura.recebidas.filter { !tratadas.contem(it) }
-    val novas = repetidas.novas(livres)
-    if (novas.isEmpty()) return
-    analisar(novas, livres.takeLast(CONTEXTO), sha256(leitura.conversa.orEmpty()))
+    val livres = leitura.recebidas.filter { !tratadas.contem(it.chave) }
+    val chavesNovas = repetidas.novas(livres.map { it.chave }).toSet()
+    if (chavesNovas.isEmpty()) return
+    analisar(livres.filter { it.chave in chavesNovas }, livres.takeLast(CONTEXTO), sha256(leitura.conversa.orEmpty()))
   }
 
-  private fun analisar(novas: List<String>, contexto: List<String>, conversa: String) {
+  private fun analisar(novas: List<Recebida>, contexto: List<Recebida>, conversa: String) {
     val intent = Intent(this, AnaliseTaskService::class.java)
-      .putStringArrayListExtra(AnaliseTaskService.EXTRA_NOVAS, ArrayList(novas.map { it.take(LIMITE_TEXTO) }))
-      .putStringArrayListExtra(AnaliseTaskService.EXTRA_CONTEXTO, ArrayList(contexto.map { it.take(LIMITE_TEXTO) }))
+      .putStringArrayListExtra(AnaliseTaskService.EXTRA_NOVAS, ArrayList(novas.map { it.texto.take(LIMITE_TEXTO) }))
+      .putStringArrayListExtra(AnaliseTaskService.EXTRA_CONTEXTO, ArrayList(contexto.map { it.texto.take(LIMITE_TEXTO) }))
+      // As chaves (texto + horário) voltam no bloqueio, para marcar as mensagens como tratadas.
+      .putStringArrayListExtra(AnaliseTaskService.EXTRA_CHAVES, ArrayList(contexto.map { it.chave }))
       .putExtra(AnaliseTaskService.EXTRA_CONVERSA, conversa)
     try {
       startService(intent)
@@ -98,7 +100,7 @@ class LeitorWhatsappService : AccessibilityService() {
     /** As mensagens que já causaram um bloqueio (hash com sal, gravado). */
     fun tratadas(context: android.content.Context): Repetidas {
       val prefs = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
-      return Repetidas(prefs = prefs, chave = "tratadas", hash = hashComSal(prefs))
+      return Repetidas(prefs = prefs, chave = "tratadas_hora", hash = hashComSal(prefs))
     }
 
     /** O serviço ligado agora (o módulo pede a ele para trocar os pacotes e desviar). */

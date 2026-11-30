@@ -10,11 +10,13 @@ import { verificar } from './verificador';
 
 // O que o serviço de leitura do WhatsApp manda: as mensagens novas, as últimas recebidas
 // visíveis (terminando na mais nova) e um hash da conversa (nunca o nome).
-export type Pedido = { novas: string[]; contexto: string[]; conversa: string };
+// `chaves`: identidade de cada mensagem do contexto (texto + horário da bolha); voltam no bloqueio
+// para o leitor marcar essas mensagens como tratadas.
+export type Pedido = { novas: string[]; contexto: string[]; chaves: string[]; conversa: string };
 
 export type Acoes = {
   notificar(r: ResultadoVerificacao, conversa: string): void;
-  bloquear(r: ResultadoVerificacao, contexto: string[], conversa: string): void;
+  bloquear(r: ResultadoVerificacao, chaves: string[], conversa: string): void;
   agora(): number;
   fetch?: typeof fetch;
 };
@@ -39,7 +41,7 @@ export async function analisarMensagens(p: Pedido, acoes: Acoes): Promise<void> 
     const regras = verificarDeterministico(contexto.join('\n'));
     if (regras.veredito === 'golpe') {
       const resultado = comoResultado(regras);
-      acoes.bloquear(resultado, p.contexto, p.conversa);
+      acoes.bloquear(resultado, p.chaves, p.conversa);
       acoes.notificar(resultado, p.conversa);
       return;
     }
@@ -51,7 +53,7 @@ export async function analisarMensagens(p: Pedido, acoes: Acoes): Promise<void> 
     const resultado = await verificar(contexto.filter(temSinal).join('\n'), { fetch: acoes.fetch });
     // Golpe da IA também bloqueia: ela entende gírias e jeitos de falar fora do dicionário.
     if (resultado.veredito === 'golpe') {
-      acoes.bloquear(resultado, p.contexto, p.conversa);
+      acoes.bloquear(resultado, p.chaves, p.conversa);
       acoes.notificar(resultado, p.conversa);
     }
   } catch {

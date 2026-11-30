@@ -2,6 +2,7 @@ package com.saposidosos.protecao
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class ExtratorWhatsappTest {
@@ -23,7 +24,7 @@ class ExtratorWhatsappTest {
   fun separaRecebidasDeEnviadas() {
     assertEquals(
       listOf("Oi mãe, troquei de número. Salva esse.", "Consegue fazer um Pix de R$ 1.800 pra mim?"),
-      ExtratorWhatsapp.extrair(conversa()).recebidas,
+      ExtratorWhatsapp.extrair(conversa()).recebidas.map { it.texto },
     )
   }
 
@@ -45,6 +46,25 @@ class ExtratorWhatsappTest {
 
   @Test
   fun ignoraCampoDeDigitacao() {
-    assert("rascunho do idoso" !in ExtratorWhatsapp.extrair(conversa()).recebidas)
+    assert(ExtratorWhatsapp.extrair(conversa()).recebidas.none { it.texto == "rascunho do idoso" })
+  }
+
+  // O horário da bolha entra na identidade: o mesmo texto repetido mais tarde é outra mensagem.
+  @Test
+  fun cadaRecebidaTrazOHorarioDaBolha() {
+    assertEquals(listOf("10:02", "10:04"), ExtratorWhatsapp.extrair(conversa()).recebidas.map { it.hora })
+  }
+
+  @Test
+  fun mesmoTextoEmOutroHorarioTemOutraChave() {
+    assertNotEquals(Recebida("faz um Pix", "21:10").chave, Recebida("faz um Pix", "21:17").chave)
+    assertEquals(Recebida("faz um Pix", "21:10").chave, Recebida("faz um Pix", "21:10").chave)
+  }
+
+  @Test
+  fun mesmoTextoRepetidoMaisTardeENovoParaAsRepetidas() {
+    val r = Repetidas()
+    r.novas(listOf(Recebida("faz um Pix", "21:10").chave))
+    assertEquals(1, r.novas(listOf(Recebida("faz um Pix", "21:10").chave, Recebida("faz um Pix", "21:17").chave)).size)
   }
 }

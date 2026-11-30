@@ -12,6 +12,7 @@ class AnaliseTaskService : HeadlessJsTaskService() {
     val dados = Arguments.createMap().apply {
       putArray("novas", Arguments.fromList(extras.getStringArrayList(EXTRA_NOVAS) ?: arrayListOf<String>()))
       putArray("contexto", Arguments.fromList(extras.getStringArrayList(EXTRA_CONTEXTO) ?: arrayListOf<String>()))
+      putArray("chaves", Arguments.fromList(extras.getStringArrayList(EXTRA_CHAVES) ?: arrayListOf<String>()))
       putString("conversa", extras.getString(EXTRA_CONVERSA).orEmpty())
     }
     return HeadlessJsTaskConfig(TAREFA, dados, TIMEOUT_MS, true)
@@ -21,6 +22,7 @@ class AnaliseTaskService : HeadlessJsTaskService() {
     const val TAREFA = "AnalisarMensagens"
     const val EXTRA_NOVAS = "novas"
     const val EXTRA_CONTEXTO = "contexto"
+    const val EXTRA_CHAVES = "chaves"
     const val EXTRA_CONVERSA = "conversa"
     private const val TIMEOUT_MS = 30_000L
   }

@@ -3,8 +3,16 @@ package com.saposidosos.protecao
 /** Árvore simplificada da tela (vem de AccessibilityNodeInfo), para testar sem Android. */
 data class No(val id: String?, val texto: String?, val filhos: List<No>)
 
+/**
+ * Uma mensagem recebida e o horário da bolha ("21:17"). A identidade é texto + horário: o mesmo
+ * texto repetido mais tarde é outra mensagem, e rolar a conversa não muda o horário.
+ */
+data class Recebida(val texto: String, val hora: String?) {
+  val chave: String get() = "${hora.orEmpty()}|$texto"
+}
+
 /** O que a tela da conversa mostra: o título e as mensagens recebidas visíveis, em ordem. */
-data class Leitura(val conversa: String?, val recebidas: List<String>)
+data class Leitura(val conversa: String?, val recebidas: List<Recebida>)
 
 object ExtratorWhatsapp {
   // IDs da tela do WhatsApp conferidos no Galaxy A57 (29/11/2026). Mudam entre versões do WhatsApp:
@@ -14,15 +22,18 @@ object ExtratorWhatsapp {
   // Só as mensagens enviadas pelo idoso têm o indicador de status (os tiques).
   private const val STATUS = "com.whatsapp:id/status"
   private const val LINHA = "com.whatsapp:id/conversation_row_"
+  private const val HORA = "com.whatsapp:id/date"
 
   fun extrair(raiz: No): Leitura {
     var titulo: String? = null
-    val recebidas = mutableListOf<String>()
+    val recebidas = mutableListOf<Recebida>()
     fun visitar(no: No) {
       if (no.id == TITULO && titulo == null) titulo = no.texto
       if (no.id?.startsWith(LINHA) == true) {
         val texto = primeiro(no) { it.id == TEXTO && !it.texto.isNullOrBlank() }?.texto
-        if (texto != null && primeiro(no) { it.id == STATUS } == null) recebidas += texto
+        if (texto != null && primeiro(no) { it.id == STATUS } == null) {
+          recebidas += Recebida(texto, primeiro(no) { it.id == HORA }?.texto)
+        }
         return
       }
       no.filhos.forEach(::visitar)

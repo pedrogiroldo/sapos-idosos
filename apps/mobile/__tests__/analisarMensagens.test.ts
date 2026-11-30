@@ -27,7 +27,9 @@ let relogio = 0;
 function acoes(fetch?: jest.Mock): Acoes & { notificar: jest.Mock; bloquear: jest.Mock } {
   return { notificar: jest.fn(), bloquear: jest.fn(), agora: () => relogio, fetch };
 }
-const novas = (...m: string[]) => ({ novas: [m[m.length - 1]], contexto: m, conversa: CONVERSA });
+// `chaves`: identidade de cada mensagem do contexto (texto + horário da bolha), vinda do leitor.
+const chave = (t: string) => `21:00|${t}`;
+const novas = (...m: string[]) => ({ novas: [m[m.length - 1]], contexto: m, chaves: m.map(chave), conversa: CONVERSA });
 
 beforeEach(() => {
   process.env.EXPO_PUBLIC_API_URL = 'https://api.teste';
@@ -52,7 +54,7 @@ test('golpe das regras: bloqueia e notifica, sem fetch', async () => {
   // A conversa vai junto: depois de liberar, ela tem 5 min de carência no bloqueio.
   expect(a.bloquear).toHaveBeenCalledWith(
     expect.objectContaining({ veredito: 'golpe', origem: 'regras' }),
-    [CASO_BASE],
+    [chave(CASO_BASE)],
     CONVERSA,
   );
   expect(a.notificar).toHaveBeenCalledWith(expect.objectContaining({ veredito: 'golpe' }), CONVERSA);
@@ -67,7 +69,7 @@ test('golpe dividido em duas mensagens: bloqueia', async () => {
   // O contexto que causou o bloqueio vai junto: o leitor marca essas mensagens como tratadas.
   expect(a.bloquear).toHaveBeenCalledWith(
     expect.anything(),
-    ['Oi mãe, troquei de número. Salva esse.', 'Consegue fazer um Pix de R$ 1.800 pra mim?'],
+    ['Oi mãe, troquei de número. Salva esse.', 'Consegue fazer um Pix de R$ 1.800 pra mim?'].map(chave),
     CONVERSA,
   );
   expect(a.notificar).toHaveBeenCalledTimes(1);
@@ -90,7 +92,7 @@ test('dúvida: o corpo do fetch só tem as mensagens com sinal, mascaradas', asy
 test('golpe da IA: bloqueia e notifica', async () => {
   const a = acoes(jest.fn(() => respostaJson(GOLPE_IA)));
   await analisarMensagens(novas('É urgente, responde logo'), a);
-  expect(a.bloquear).toHaveBeenCalledWith(GOLPE_IA, ['É urgente, responde logo'], CONVERSA);
+  expect(a.bloquear).toHaveBeenCalledWith(GOLPE_IA, [chave('É urgente, responde logo')], CONVERSA);
   expect(a.notificar).toHaveBeenCalledWith(GOLPE_IA, CONVERSA);
 });
 
