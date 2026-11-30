@@ -200,6 +200,7 @@ Com o bloqueio ligado, a partir da tela inicial:
 ### (m) Wi-Fi no app
 
 - Na tela inicial, sem internet (desligue o Wi-Fi e os dados), toque em "Sem internet".
+  Esperado: abre a tela "Internet", com "Você está sem internet". Toque em "Wi-Fi".
   Esperado: "Escolha a internet" pede a localização (e, no Android 13+, também dispositivos por perto), procura e lista as redes.
 - Escolha uma rede com senha, digite a senha certa, toque em "Conectar".
   Na primeira vez aparece "Falta só um toque"; toque em "Entendi". Na janela do Android "Salvar esta rede?", toque em "Salvar".
@@ -209,6 +210,15 @@ Com o bloqueio ligado, a partir da tela inicial:
 - Toque em "Cancelar" na janela do Android. Esperado: volta para a tela anterior, sem mensagem de erro.
 - Com a localização do celular desligada, abra "Escolha a internet".
   Esperado: lista as redes ou mostra "Peça para alguém da família ligar a localização deste celular" (anote qual).
+
+### (m2) Internet do chip
+
+- Na tela inicial, toque em "Internet" na faixa do topo. Esperado: tela "Internet", com Wi-Fi e "Internet do chip".
+  Tocar na bateria da faixa não abre nada.
+- Com o bloqueio ligado, toque em "Internet do chip". Esperado: abre a janelinha "Internet" do Android,
+  e o vigia não fecha essa janela.
+- Ligue ou desligue a chave "Dados móveis" e feche a janelinha. Esperado: a etiqueta muda para "Ligada" ou "Desligada".
+- Sem chip no celular. Esperado: "Sem chip no celular", e o cartão não abre nada.
 
 ### (n) Alarmes
 

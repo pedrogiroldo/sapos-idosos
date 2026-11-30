@@ -71,12 +71,14 @@ function Parte({
   rotulo: string;
   alerta?: boolean;
   fundo?: string;
-  onPress: () => void;
+  /** Sem onPress a parte só mostra (a bateria). */
+  onPress?: () => void;
 }) {
   const corTexto = alerta ? cor.inkInverse : cor.ink;
+  const Caixa = onPress ? Pressable : View;
   return (
-    <Pressable
-      accessibilityRole="button"
+    <Caixa
+      accessibilityRole={onPress ? 'button' : undefined}
       onPress={onPress}
       style={[styles.parte, { backgroundColor: alerta ? cor.ink : (fundo ?? 'transparent') }]}
     >
@@ -84,7 +86,7 @@ function Parte({
       <Text style={[texto.caption, { color: corTexto, fontFamily: texto.label.fontFamily }]}>
         {rotulo}
       </Text>
-    </Pressable>
+    </Caixa>
   );
 }
 
@@ -180,7 +182,6 @@ export default function Inicio() {
   const bateriaFraca =
     !celular.carregando && celular.bateria !== null && celular.bateria <= BATERIA_FRACA;
   const semInternet = celular.internet === 'nenhuma';
-  const abrirMeuCelular = () => router.push('/meu-celular');
 
   const abrirAtalho = async (id: AtalhoId) => {
     if (abrindo.current) return; // ignora toque duplo enquanto abre
@@ -224,13 +225,12 @@ export default function Inicio() {
                     : `${celular.bateria}%`
             }
             alerta={bateriaFraca}
-            onPress={abrirMeuCelular}
           />
           <Parte
             Icone={semInternet ? WifiOff : Wifi}
             rotulo={semInternet ? 'Sem internet' : 'Internet'}
             alerta={semInternet}
-            onPress={semInternet ? () => router.push('/wifi') : abrirMeuCelular}
+            onPress={() => router.push('/internet')}
           />
           {lanterna.disponivel ? (
             <Parte

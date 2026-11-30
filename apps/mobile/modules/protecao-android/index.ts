@@ -1,8 +1,8 @@
 // O alerta de ligação abre `saposidosos://alerta-ligacao?numero=<E.164>&tipo=<TipoGolpe>`.
 import Nativo from './src/ProtecaoAndroidModule';
-import type { Alarme, Contato, EstadoBloqueio, NumeroGolpe, RedeWifi, Regra, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
+import type { Alarme, Contato, DadosMoveis, EstadoBloqueio, NumeroGolpe, RedeWifi, Regra, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
 
-export type { Alarme, Contato, EstadoBloqueio, NumeroGolpe, RedeWifi, Regra, Repeticao, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
+export type { Alarme, Contato, DadosMoveis, EstadoBloqueio, NumeroGolpe, RedeWifi, Regra, Repeticao, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
 
 export const temPapelTriagem = (): boolean => Nativo.temPapelTriagem();
 export const pedirPapelTriagem = (): Promise<boolean> => Nativo.pedirPapelTriagem();
@@ -45,6 +45,9 @@ export const procurarRedes = (): Promise<RedeWifi[]> => Nativo.procurarRedes();
 export const salvarRede = (nome: string, senha: string | null): Promise<ResultadoSalvar> =>
   Nativo.salvarRede(nome, senha);
 export const redeAtual = (): string | null => Nativo.redeAtual();
+// Internet do chip: o app só lê o estado; ligar e desligar é na janelinha "Internet" do Android.
+export const dadosMoveis = (): DadosMoveis | null => Nativo.dadosMoveis();
+export const abrirInternetDoChip = (): Promise<boolean> => Nativo.abrirInternetDoChip();
 export const explicouSalvarRede = (): boolean => Nativo.explicouSalvarRede();
 export const marcarExplicouSalvarRede = (): void => Nativo.marcarExplicouSalvarRede();
 export const estadoBloqueio = (): EstadoBloqueio => Nativo.estadoBloqueio();

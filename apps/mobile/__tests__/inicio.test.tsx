@@ -223,17 +223,17 @@ describe('tela inicial', () => {
     expect(await screen.findByText('Sem internet')).toBeTruthy();
   });
 
-  it('sem internet abre o Wi-Fi', async () => {
+  it('sem internet abre a tela Internet', async () => {
     mock(useEstadoCelular).mockReturnValue({ bateria: 80, carregando: false, internet: 'nenhuma', sinal: 3 });
     await render(<Inicio />);
     await fireEvent.press(await screen.findByText('Sem internet'));
-    expect(router.push).toHaveBeenCalledWith('/wifi');
+    expect(router.push).toHaveBeenCalledWith('/internet');
   });
 
-  it('com internet abre Meu celular', async () => {
+  it('com internet abre a tela Internet', async () => {
     await render(<Inicio />);
     await fireEvent.press(await screen.findByText('Internet'));
-    expect(router.push).toHaveBeenCalledWith('/meu-celular');
+    expect(router.push).toHaveBeenCalledWith('/internet');
   });
 
   it('lanterna acende e mostra Acesa', async () => {
@@ -270,10 +270,11 @@ describe('tela inicial', () => {
     expect(screen.queryByText('Lanterna')).toBeNull();
   });
 
-  it('tocar em bateria abre /meu-celular', async () => {
+  it('bateria só mostra, não abre nada', async () => {
     await render(<Inicio />);
     await fireEvent.press(await screen.findByText('80%'));
-    expect(router.push).toHaveBeenCalledWith('/meu-celular');
+    expect(router.push).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /80%/ })).toBeNull();
   });
 
   it('fica clara no modo escuro', async () => {

@@ -30,3 +30,6 @@ export type RedeWifi = { nome: string; nivel: 1 | 2 | 3; comSenha: boolean; atua
 export type ResultadoSalvar = 'salva' | 'cancelada' | 'falhou';
 
 export type EstadoBloqueio = { vigiaLigado: boolean; ativo: boolean };
+
+/** Internet do chip (dados móveis). */
+export type DadosMoveis = 'ligada' | 'desligada' | 'semChip';

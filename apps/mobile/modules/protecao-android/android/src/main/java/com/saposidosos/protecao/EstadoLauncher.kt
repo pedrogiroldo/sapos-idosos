@@ -16,7 +16,8 @@ class EstadoLauncher(
     }
 
   /**
-   * Enquanto o app espera a resposta de "Salvar esta rede?", o vigia libera a janela do Android.
+   * Enquanto o app espera a resposta de "Salvar esta rede?" ou a janelinha "Internet" (internet do
+   * chip) está aberta, o vigia libera essa janela do Android.
    * Expira sozinha em 2 minutos: se o app morrer com a janela aberta, as Configurações não ficam
    * liberadas para sempre.
    */

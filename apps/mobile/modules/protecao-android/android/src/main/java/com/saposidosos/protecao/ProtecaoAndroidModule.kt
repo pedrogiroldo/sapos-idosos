@@ -68,6 +68,7 @@ class ProtecaoAndroidModule : Module() {
   private var pedidoPapel: Promise? = null
   private var pedidoRede: Promise? = null
   private var pedidoTelefone: Promise? = null
+  private var pedidoPainelInternet: Promise? = null
 
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
@@ -141,6 +142,11 @@ class ProtecaoAndroidModule : Module() {
         PEDIDO_PAPEL_TELEFONE -> {
           pedidoTelefone?.resolve(temPapelTelefone())
           pedidoTelefone = null
+        }
+        PEDIDO_PAINEL_INTERNET -> {
+          EstadoLauncher.abrir(context).janelaWifiLiberada = false
+          pedidoPainelInternet?.resolve(true)
+          pedidoPainelInternet = null
         }
       }
     }
@@ -217,6 +223,25 @@ class ProtecaoAndroidModule : Module() {
     }
 
     Function("redeAtual") { Wifi(context).redeAtual() }
+
+    // 'ligada' | 'desligada' | 'semChip' | null
+    Function("dadosMoveis") { lerDadosMoveis(context) }
+
+    // Abre a janelinha "Internet" do Android (chave Dados móveis). true quando ela fecha; false se não abriu.
+    AsyncFunction("abrirInternetDoChip") { promise: Promise ->
+      val atividade = appContext.currentActivity ?: throw Exceptions.MissingActivity()
+      pedidoPainelInternet?.resolve(true)
+      pedidoPainelInternet = promise
+      EstadoLauncher.abrir(context).janelaWifiLiberada = true
+      try {
+        atividade.startActivityForResult(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY), PEDIDO_PAINEL_INTERNET)
+      } catch (e: Exception) {
+        Log.w(TAG, "Não foi possível abrir a janela Internet", e)
+        EstadoLauncher.abrir(context).janelaWifiLiberada = false
+        pedidoPainelInternet = null
+        promise.resolve(false)
+      }
+    }.runOnQueue(Queues.MAIN)
 
     Function("explicouSalvarRede") { EstadoLauncher.abrir(context).explicouSalvarRede }
 
@@ -446,6 +471,7 @@ class ProtecaoAndroidModule : Module() {
     private const val PEDIDO_PAPEL_TRIAGEM = 7301
     private const val PEDIDO_PAPEL_TELEFONE = 7303
     private const val PEDIDO_SALVAR_REDE = 7302
+    private const val PEDIDO_PAINEL_INTERNET = 7304
 
     /** RESULT_OK com sucesso (ou rede que já existia) → 'salva'; RESULT_CANCELED → 'cancelada'; o resto → 'falhou'. */
     fun resultadoSalvarRede(codigo: Int, dados: Intent?): String {

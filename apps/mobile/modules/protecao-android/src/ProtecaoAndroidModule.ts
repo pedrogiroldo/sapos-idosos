@@ -1,6 +1,6 @@
 import { NativeModule, requireNativeModule } from 'expo';
 
-import type { Alarme, Contato, EstadoBloqueio, RedeWifi, ResultadoSalvar, NumeroGolpe, Regra, TipoGolpe } from './ProtecaoAndroid.types';
+import type { Alarme, Contato, DadosMoveis, EstadoBloqueio, RedeWifi, ResultadoSalvar, NumeroGolpe, Regra, TipoGolpe } from './ProtecaoAndroid.types';
 
 declare class ProtecaoAndroidModule extends NativeModule<{}> {
   temPapelTriagem(): boolean;
@@ -38,6 +38,8 @@ declare class ProtecaoAndroidModule extends NativeModule<{}> {
   procurarRedes(): Promise<RedeWifi[]>;
   salvarRede(nome: string, senha: string | null): Promise<ResultadoSalvar>;
   redeAtual(): string | null;
+  dadosMoveis(): DadosMoveis | null;
+  abrirInternetDoChip(): Promise<boolean>;
   explicouSalvarRede(): boolean;
   marcarExplicouSalvarRede(): void;
   estadoBloqueio(): EstadoBloqueio;
