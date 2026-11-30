@@ -231,6 +231,16 @@ export function aplicarManifesto(manifesto: Manifesto): Manifesto {
     'intent-filter': [{ action: [nome('android.accessibilityservice.AccessibilityService')] }],
     'meta-data': [{ $: { 'android:name': 'android.accessibilityservice', 'android:resource': '@xml/vigia' } }],
   } as Componente);
+  // Só responde se há notificação do WhatsApp, para a tela de bloqueio (não lê título nem texto).
+  appComp.service = registrar(appComp.service, {
+    $: {
+      'android:name': `${PACOTE}OuvinteNotificacoes`,
+      'android:permission': 'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE',
+      'android:exported': 'true',
+      'android:label': '@string/ouvinte_nome',
+    },
+    'intent-filter': [{ action: [nome('android.service.notification.NotificationListenerService')] }],
+  } as Componente);
   appComp.service = registrar(appComp.service, {
     $: {
       'android:name': `${PACOTE}AlarmeSomService`,

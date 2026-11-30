@@ -4,9 +4,9 @@ import type { Evento } from '@sapos/contratos';
 import type { ResultadoVerificacao } from '@sapos/regras';
 
 import Nativo from './src/ProtecaoAndroidModule';
-import type { Alarme, Atendida, Contato, DadosMoveis, EstadoBloqueio, EstadoChamada, EstadoVigia, NumeroGolpe, RedeWifi, Regra, ResultadoDestravar, ResultadoLiberar, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
+import type { Alarme, Atendida, Contato, DadosMoveis, EstadoBloqueio, EstadoChamada, EstadoTrava, EstadoVigia, NumeroGolpe, RedeWifi, Regra, ResultadoDestravar, ResultadoLiberar, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
 
-export type { Alarme, Atendida, Contato, DadosMoveis, EstadoBloqueio, EstadoChamada, EstadoVigia, NumeroGolpe, RedeWifi, Regra, Repeticao, ResultadoDestravar, ResultadoLiberar, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
+export type { Alarme, Atendida, Contato, DadosMoveis, EstadoBloqueio, EstadoChamada, EstadoTrava, EstadoVigia, NumeroGolpe, RedeWifi, Regra, Repeticao, ResultadoDestravar, ResultadoLiberar, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
 
 export const temPapelTriagem = (): boolean => Nativo.temPapelTriagem();
 export const pedirPapelTriagem = (): Promise<boolean> => Nativo.pedirPapelTriagem();
@@ -69,6 +69,13 @@ export const marcarExplicouSalvarRede = (): void => Nativo.marcarExplicouSalvarR
 // Vigia: prende o celular nas telas do app (não confundir com o bloqueio de mensagens, abaixo).
 export const estadoVigia = (): EstadoVigia => Nativo.estadoVigia();
 export const definirVigia = (ativo: boolean): void => Nativo.definirVigia(ativo);
+/** Há notificação ativa do WhatsApp (sem ler nada dela). Sem o acesso às notificações, false. */
+export const temMensagemWhatsapp = (): boolean => Nativo.temMensagemWhatsapp();
+export const acessoNotificacoesLigado = (): boolean => Nativo.acessoNotificacoesLigado();
+export const abrirAcessoNotificacoes = (): void => Nativo.abrirAcessoNotificacoes();
+export const estadoTrava = (): EstadoTrava => Nativo.estadoTrava();
+/** Abre a tela de bloqueio do Android, para escolher "Nenhum". */
+export const abrirTravaDoAndroid = (): void => Nativo.abrirTravaDoAndroid();
 export const abrirAcessibilidade = (): void => Nativo.abrirAcessibilidade();
 export const abrirInfoDoApp = (): void => Nativo.abrirInfoDoApp();
 export const restaurarCelular = (): void => Nativo.restaurarCelular();

@@ -1,6 +1,6 @@
 import { NativeModule, requireNativeModule } from 'expo';
 
-import type { Alarme, Atendida, ConfigAssistente, Contato, DadosMoveis, EstadoBloqueio, EstadoChamada, EstadoVigia, NumeroGolpe, RedeWifi, Regra, ResultadoDestravar, ResultadoLiberar, ResultadoSalvar, TipoGolpe } from './ProtecaoAndroid.types';
+import type { Alarme, Atendida, ConfigAssistente, Contato, DadosMoveis, EstadoBloqueio, EstadoChamada, EstadoTrava, EstadoVigia, NumeroGolpe, RedeWifi, Regra, ResultadoDestravar, ResultadoLiberar, ResultadoSalvar, TipoGolpe } from './ProtecaoAndroid.types';
 
 type Eventos = { aoMudarChamada: (estado: EstadoChamada) => void };
 
@@ -50,6 +50,11 @@ declare class ProtecaoAndroidModule extends NativeModule<Eventos> {
   marcarExplicouSalvarRede(): void;
   estadoVigia(): EstadoVigia;
   definirVigia(ativo: boolean): void;
+  temMensagemWhatsapp(): boolean;
+  acessoNotificacoesLigado(): boolean;
+  abrirAcessoNotificacoes(): void;
+  estadoTrava(): EstadoTrava;
+  abrirTravaDoAndroid(): void;
   abrirAcessibilidade(): void;
   abrirInfoDoApp(): void;
   restaurarCelular(): void;

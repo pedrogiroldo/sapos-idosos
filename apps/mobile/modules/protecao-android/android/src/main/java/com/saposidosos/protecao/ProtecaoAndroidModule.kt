@@ -63,6 +63,11 @@ class EstadoVigiaRecord : Record {
   @Field var ativo: Boolean = false
 }
 
+class EstadoTravaRecord : Record {
+  @Field var comSenha: Boolean = false
+  @Field var viuTrava: Boolean = false
+}
+
 class PerdidaDeContatoRecord : Record {
   @Field var nome: String = ""
   @Field var numero: String = ""
@@ -220,6 +225,30 @@ class ProtecaoAndroidModule : Module() {
         vigiaLigado = VigiaService.ligado(context)
         ativo = EstadoLauncher.abrir(context).ativo
       }
+    }
+
+    // Tela de bloqueio: "Há mensagens no WhatsApp" e o passo "Tirar a senha da tela".
+    Function("temMensagemWhatsapp") { OuvinteNotificacoes.temMensagemWhatsapp() }
+
+    Function("acessoNotificacoesLigado") {
+      androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+    }
+
+    Function("abrirAcessoNotificacoes") {
+      abrirTela(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    }
+
+    Function("estadoTrava") {
+      EstadoTravaRecord().apply {
+        comSenha = context.getSystemService(android.app.KeyguardManager::class.java).isDeviceSecure
+        viuTrava = EstadoLauncher.abrir(context).viuTravaDoAndroid
+      }
+    }
+
+    // Zera o que o vigia viu: depois de escolher "Nenhum", o passo conta como feito até a trava aparecer de novo.
+    Function("abrirTravaDoAndroid") {
+      EstadoLauncher.abrir(context).viuTravaDoAndroid = false
+      abrirTela(Intent(Settings.ACTION_SECURITY_SETTINGS))
     }
 
     Function("definirVigia") { ativo: Boolean -> EstadoLauncher.abrir(context).ativo = ativo }

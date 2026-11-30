@@ -287,6 +287,22 @@ describe('plugin protecao-android', () => {
       });
     });
 
+    it('registra o ouvinte de notificações', () => {
+      const app = aplicarManifesto(manifestoMinimo()).manifest.application![0];
+      const ouvinte = (app.service ?? []).find(
+        (s) => s.$['android:name'] === 'com.saposidosos.protecao.OuvinteNotificacoes',
+      )! as unknown as {
+        $: Record<string, string>;
+        'intent-filter': { action: { $: { 'android:name': string } }[] }[];
+      };
+      expect(ouvinte.$['android:permission']).toBe('android.permission.BIND_NOTIFICATION_LISTENER_SERVICE');
+      expect(ouvinte.$['android:exported']).toBe('true');
+      expect(ouvinte.$['android:label']).toBe('@string/ouvinte_nome');
+      expect(ouvinte['intent-filter'].flatMap((f) => nomes(f.action))).toContain(
+        'android.service.notification.NotificationListenerService',
+      );
+    });
+
     it('consultas do vigia', () => {
       const texto = JSON.stringify((aplicarManifesto(manifestoMinimo()).manifest as unknown as { queries: unknown[] }).queries);
       for (const nome of [

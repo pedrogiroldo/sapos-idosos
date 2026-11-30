@@ -27,6 +27,9 @@ export type ResultadoSalvar = 'salva' | 'cancelada' | 'falhou';
 /** Vigia (acessibilidade) que prende o celular nas telas do app. */
 export type EstadoVigia = { vigiaLigado: boolean; ativo: boolean };
 
+/** Trava do Android: `comSenha` (PIN, senha ou padrão) e `viuTrava` (o vigia viu "Deslizar" ao acender). */
+export type EstadoTrava = { comSenha: boolean; viuTrava: boolean };
+
 /** Internet do chip (dados móveis). */
 export type DadosMoveis = 'ligada' | 'desligada' | 'semChip';
 
