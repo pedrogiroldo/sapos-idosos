@@ -4,9 +4,9 @@ import type { Evento } from '@sapos/contratos';
 import type { ResultadoVerificacao } from '@sapos/regras';
 
 import Nativo from './src/ProtecaoAndroidModule';
-import type { Alarme, Atendida, Contato, DadosMoveis, EstadoBloqueio, EstadoChamada, EstadoVigia, NumeroGolpe, RedeWifi, Regra, ResultadoLiberar, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
+import type { Alarme, Atendida, Contato, DadosMoveis, EstadoBloqueio, EstadoChamada, EstadoVigia, NumeroGolpe, RedeWifi, Regra, ResultadoDestravar, ResultadoLiberar, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
 
-export type { Alarme, Atendida, Contato, DadosMoveis, EstadoBloqueio, EstadoChamada, EstadoVigia, NumeroGolpe, RedeWifi, Regra, Repeticao, ResultadoLiberar, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
+export type { Alarme, Atendida, Contato, DadosMoveis, EstadoBloqueio, EstadoChamada, EstadoVigia, NumeroGolpe, RedeWifi, Regra, Repeticao, ResultadoDestravar, ResultadoLiberar, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
 
 export const temPapelTriagem = (): boolean => Nativo.temPapelTriagem();
 export const pedirPapelTriagem = (): Promise<boolean> => Nativo.pedirPapelTriagem();
@@ -88,6 +88,9 @@ export const bloquear = (r: ResultadoVerificacao, chaves: string[], conversa: st
 export const estadoBloqueio = (): EstadoBloqueio => Nativo.estadoBloqueio();
 export const liberar = (codigo: string): ResultadoLiberar => Nativo.liberar(codigo);
 export const temTotp = (): boolean => Nativo.temTotp();
+// Código fixo de 4 dígitos para destravar: o celular guarda só o sal e o hash, nunca o código.
+export const definirCodigoDestravar = (sal: string, hash: string): void => Nativo.definirCodigoDestravar(sal, hash);
+export const conferirCodigoDestravar = (codigo: string): ResultadoDestravar => Nativo.conferirCodigoDestravar(codigo);
 // Configuração do responsável: a chave (base32) só existe até o primeiro código confirmar.
 export const gerarSegredoTotp = (): string => Nativo.gerarSegredoTotp();
 export const confirmarTotp = (codigo: string): boolean => Nativo.confirmarTotp(codigo);

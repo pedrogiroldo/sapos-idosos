@@ -593,6 +593,15 @@ class ProtecaoAndroidModule : Module() {
 
     Function("temTotp") { Segredo.existe(context) }
 
+    // Código fixo de 4 dígitos do responsável: o celular só guarda sal e hash.
+    Function("definirCodigoDestravar") { sal: String, hash: String ->
+      CodigoDestravar.abrir(context).definir(sal, hash)
+    }
+
+    Function("conferirCodigoDestravar") { codigo: String ->
+      CodigoDestravar.abrir(context).conferir(codigo).name.lowercase()
+    }
+
     // A chave pendente fica só na memória do módulo até o primeiro código confirmar.
     Function("gerarSegredoTotp") {
       val novo = ByteArray(20).also { SecureRandom().nextBytes(it) }

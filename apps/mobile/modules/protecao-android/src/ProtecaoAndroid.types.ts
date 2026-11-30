@@ -34,6 +34,7 @@ export type DadosMoveis = 'ligada' | 'desligada' | 'semChip';
 export type EstadoBloqueio = { bloqueado: boolean; motivo: string | null; frase: string | null };
 
 export type ResultadoLiberar = 'liberado' | 'codigo_errado' | 'travado';
+export type ResultadoDestravar = 'certo' | 'errado' | 'travado' | 'sem_codigo';
 /** Ligação que a tela do discador mostra. Sem ligação visível: `ativa: false`. */
 export type EstadoChamada = {
   ativa: boolean;
