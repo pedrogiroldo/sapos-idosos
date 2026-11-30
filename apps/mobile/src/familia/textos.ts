@@ -120,8 +120,16 @@ export function descreverEventos(eventos: Evento[]): ItemEvento[] {
           icone: 'mensagem',
         });
         break;
+      // O idoso não recebe notificação: este evento é o golpe que o celular NÃO pausou (logo depois
+      // de liberar, na carência de 5 min, ou sem código de destravar). A família precisa saber.
       case 'mensagem_avisada':
-        itens.push({ ...base, titulo: 'Mensagem de golpe avisada', detalhe: tipo(e.dados.tipoGolpe), tom: 'atencao', icone: 'mensagem' });
+        itens.push({
+          ...base,
+          titulo: 'Mensagem de golpe sem bloqueio',
+          detalhe: `${tipo(e.dados.tipoGolpe)} · o celular não pausou os apps (logo depois de liberar ou sem código)`,
+          tom: 'atencao',
+          icone: 'mensagem',
+        });
         break;
       case 'mensagem_conferida':
         if (e.dados.veredito === 'golpe') {

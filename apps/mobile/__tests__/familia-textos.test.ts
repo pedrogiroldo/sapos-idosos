@@ -107,7 +107,9 @@ describe('itensProtecao', () => {
 });
 
 describe('descreverEventos', () => {
-  it('mensagem de golpe com apps pausados e só avisada', () => {
+  // Sem notificação para o idoso, "mensagem_avisada" é o golpe que NÃO pausou os apps (carência
+  // depois de liberar ou celular sem código): o texto não pode dizer que alguém foi avisado.
+  it('mensagem de golpe com apps pausados e golpe que não pausou', () => {
     const base = { ocorridoEm: '2026-11-30T12:00:00.000Z', dados: { tipoGolpe: 'falso_parente' as const } };
     const itens = descreverEventos([
       { ...base, id: 'm1', tipo: 'mensagem_bloqueada' },
@@ -115,9 +117,11 @@ describe('descreverEventos', () => {
     ]);
     expect(itens.map((i) => [i.titulo, i.icone, i.tom])).toEqual([
       ['Mensagem de golpe pausou o WhatsApp', 'mensagem', 'atencao'],
-      ['Mensagem de golpe avisada', 'mensagem', 'atencao'],
+      ['Mensagem de golpe sem bloqueio', 'mensagem', 'atencao'],
     ]);
     expect(itens[0].detalhe).toContain('WhatsApp, Facebook e SMS pausados até liberar');
+    expect(itens[1].detalhe).toContain('o celular não pausou os apps');
+    expect(itens[1].titulo).not.toMatch(/avisad/);
   });
   const avisada: Evento = {
     id: 'e1',
