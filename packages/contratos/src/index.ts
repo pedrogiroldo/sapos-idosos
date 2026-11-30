@@ -94,7 +94,20 @@ export const esquemaCorpoSincronizar = z.object({
 });
 export type CorpoSincronizar = z.infer<typeof esquemaCorpoSincronizar>;
 
-export type RespostaSincronizar = { eventosRecebidos: string[]; config: ConfigIdoso | null };
+// Código de destravar: o celular do idoso guarda só o sal e o hash (PBKDF2), nunca o código em texto.
+export const esquemaDestravar = z.object({ sal: z.string().min(1), hash: z.string().min(1) });
+export type Destravar = z.infer<typeof esquemaDestravar>;
+
+export type RespostaSincronizar = {
+  eventosRecebidos: string[];
+  config: ConfigIdoso | null;
+  destravar: Destravar | null;
+};
+
+export type PareamentoAtual = { pareado: boolean; totalResponsaveis: number; destravar: Destravar | null };
+
+// Código em texto, mostrado só para o responsável (nunca vai para o celular do idoso).
+export type CodigoDestravar = { codigoDestravar: string };
 
 export type Acompanhado = {
   idosoId: string;
@@ -105,7 +118,11 @@ export type Acompanhado = {
   golpesHoje: number;
 };
 
-export type DetalheAcompanhado = Acompanhado & { versaoBase: number; eventosHoje: Evento[] };
+export type DetalheAcompanhado = Acompanhado & {
+  versaoBase: number;
+  eventosHoje: Evento[];
+  codigoDestravar: string | null;
+};
 
 export function configPadrao(regra: Regra): ConfigIdoso {
   return {

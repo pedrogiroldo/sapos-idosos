@@ -4,6 +4,7 @@ import {
   configPadrao,
   esquemaConfigEntrada,
   esquemaCorpoSincronizar,
+  esquemaDestravar,
   esquemaEvento,
 } from './index';
 
@@ -137,5 +138,15 @@ describe('esquemaCorpoSincronizar', () => {
 
   it('recusa regra desconhecida', () => {
     expect(esquemaCorpoSincronizar.safeParse({ ...corpo, regraAtual: 'talvez' }).success).toBe(false);
+  });
+});
+
+describe('esquemaDestravar', () => {
+  it('aceita sal e hash em base64', () => {
+    expect(esquemaDestravar.safeParse({ sal: 'AAECAwQFBgcICQoLDA0ODw==', hash: 'x' }).success).toBe(true);
+  });
+
+  it('recusa sal vazio', () => {
+    expect(esquemaDestravar.safeParse({ sal: '', hash: 'x' }).success).toBe(false);
   });
 });
