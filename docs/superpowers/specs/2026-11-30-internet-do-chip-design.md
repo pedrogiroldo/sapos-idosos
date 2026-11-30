@@ -10,7 +10,8 @@ ele não chega às Configurações do Android.
 ## O que é
 
 - Tocar em **Internet** na faixa do início (com ou sem internet) abre a tela nova **Internet**.
-  O cartão de internet de "Meu celular" também leva para ela.
+- A tela "Meu celular" deixa de existir (pedido da Ingridy). Na faixa, a bateria só mostra e não
+  abre nada, e a lanterna continua acendendo no toque. O cartão de sinal some junto.
 - A tela tem, de cima para baixo:
   - Voltar;
   - o título;
