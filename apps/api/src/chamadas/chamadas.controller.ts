@@ -1,4 +1,5 @@
 import {
+  applyDecorators,
   BadRequestException,
   Body,
   Controller,
@@ -8,7 +9,9 @@ import {
   Post,
   Put,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { z } from 'zod';
 
 import { Papel } from '../auth/sessao.js';
@@ -35,6 +38,15 @@ function ler<T>(schema: z.ZodType<T>, corpo: unknown, mensagem: string): T {
   if (!lido.success) throw new BadRequestException(mensagem);
   return lido.data;
 }
+
+// Teto por IP nas rotas que fazem a Twilio ligar. Antes da integração ele vinha da criação da chave
+// (5 por hora por IP, 6 ligações por chave = 30); com sessões anônimas sem limite, vale aqui direto.
+// Folgado porque vários celulares de operadora saem pelo mesmo IP. Conta só pedidos com sessão de idoso
+// (o guard da sessão, na classe, roda antes).
+const UMA_HORA_MS = 60 * 60 * 1000;
+const limitePorIp = () => Number(process.env.LIMITE_CHAMADAS_POR_IP) || 30;
+const LimiteDeLigacoes = () =>
+  applyDecorators(UseGuards(ThrottlerGuard), Throttle({ default: { limit: limitePorIp, ttl: UMA_HORA_MS } }));
 
 // Só o celular da pessoa protegida, pela sessão do Better Auth (o mesmo do modo responsável).
 @Controller('chamadas')
@@ -63,6 +75,7 @@ export class ChamadasController {
   }
 
   @Post()
+  @LimiteDeLigacoes()
   pedir(@DispositivoId() dispositivoId: string, @Body() corpo: unknown): Promise<{ id: string }> {
     const { numeroOrigem } = ler(pedidoSchema, corpo, 'Mande { numeroOrigem? } como texto.');
     return this.chamadas.pedir(dispositivoId, numeroOrigem);
@@ -70,6 +83,7 @@ export class ChamadasController {
 
   // Antes de ":id", para "teste" não ser tomado por um id.
   @Post('teste')
+  @LimiteDeLigacoes()
   pedirTeste(@DispositivoId() dispositivoId: string): Promise<{ id: string }> {
     return this.chamadas.pedirTeste(dispositivoId);
   }

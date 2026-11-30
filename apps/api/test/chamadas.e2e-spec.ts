@@ -53,6 +53,8 @@ describe('chamadas (e2e)', () => {
   beforeAll(async () => {
     // O modo antigo (a Twilio liga para o idoso); o modo "ligar" tem o seu bloco.
     process.env.ASSISTENTE_ENTRADA = 'receber';
+    // O teto por IP tem teste próprio (chamadas-limite-ip.e2e-spec.ts); aqui todos os pedidos vêm do mesmo IP.
+    process.env.LIMITE_CHAMADAS_POR_IP = '1000';
     ({ app, ligar } = await montarApp());
     prisma = app.get(PrismaService);
     servico = app.get(ChamadasService);
@@ -62,6 +64,7 @@ describe('chamadas (e2e)', () => {
   });
 
   afterAll(async () => {
+    delete process.env.LIMITE_CHAMADAS_POR_IP;
     await limparChamadas(prisma);
     await app.close();
   });
