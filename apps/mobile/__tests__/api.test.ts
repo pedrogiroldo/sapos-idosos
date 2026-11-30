@@ -2,7 +2,7 @@
 // uma identidade só por celular, a do Better Auth.
 import { definirConexao } from '../modules/protecao-android';
 import { dispositivo, pedir, reiniciarApi } from '../src/api';
-import { api, ErroApi, SemInternet, tokenDaSessao } from '../src/api/cliente';
+import { aoMudarToken, api, ErroApi, SemInternet, tokenDaSessao } from '../src/api/cliente';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -11,10 +11,12 @@ jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn(), setItemAsync: j
 jest.mock('../modules/protecao-android', () => ({ definirConexao: jest.fn() }));
 jest.mock('../src/api/cliente', () => {
   const real = jest.requireActual('../src/api/cliente');
-  return { ...real, api: jest.fn(), tokenDaSessao: jest.fn() };
+  return { ...real, api: jest.fn(), tokenDaSessao: jest.fn(), aoMudarToken: jest.fn() };
 });
 
 const mock = (f: unknown) => f as jest.Mock;
+// Guardado antes do clearAllMocks: a ponte se inscreve ao carregar.
+const aoTrocarToken = mock(aoMudarToken).mock.calls[0]?.[0] as ((token: string) => void) | undefined;
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -52,6 +54,14 @@ describe('dispositivo', () => {
     mock(tokenDaSessao).mockRejectedValueOnce(new SemInternet());
     expect(await dispositivo()).toBeNull();
     expect(await dispositivo()).toEqual({ url: 'https://api.teste', chave: 'token-1' });
+  });
+});
+
+describe('token renovado', () => {
+  it('chega ao nativo na hora, sem esperar um pedido da assistente', () => {
+    expect(aoTrocarToken).toBeInstanceOf(Function);
+    aoTrocarToken!('token-renovado');
+    expect(definirConexao).toHaveBeenCalledWith('https://api.teste', 'token-renovado');
   });
 });
 

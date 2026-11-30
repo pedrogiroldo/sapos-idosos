@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 
-import { api, ErroApi, SemInternet } from '../src/api/cliente';
+import { aoMudarToken, api, ErroApi, SemInternet } from '../src/api/cliente';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -67,6 +67,23 @@ describe('cliente da API', () => {
       .mockResolvedValueOnce(resposta({ status: 200, corpo: [] }));
     await expect(api('/acompanhados')).resolves.toEqual([]);
     expect(chamada(2).init.headers.Authorization).toBe('Bearer novo');
+  });
+
+  it('quem ouve a troca de token recebe o novo quando a sessão é renovada', async () => {
+    const ouvinte = jest.fn();
+    aoMudarToken(ouvinte);
+    try {
+      dadosSeguros.set('sessao_token', 'velho');
+      fetchMock
+        .mockResolvedValueOnce(resposta({ status: 401 }))
+        .mockResolvedValueOnce(resposta({ status: 200, corpo: {}, token: 'novo' }))
+        .mockResolvedValueOnce(resposta({ status: 200, corpo: [] }));
+      await api('/acompanhados');
+      expect(ouvinte).toHaveBeenCalledTimes(1);
+      expect(ouvinte).toHaveBeenCalledWith('novo');
+    } finally {
+      aoMudarToken(null);
+    }
   });
 
   it('trocar de sessão apaga o pareamento e a configuração guardados (é outro celular para a API)', async () => {

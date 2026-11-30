@@ -1,7 +1,7 @@
 // Ponte da assistente de ligações (issue #4) com a API. Uma identidade só por celular: a sessão do
 // Better Auth do modo responsável (issue #5). O código nativo recebe o mesmo token por definirConexao.
 import { definirConexao } from '../modules/protecao-android';
-import { api, tokenDaSessao } from './api/cliente';
+import { aoMudarToken, api, tokenDaSessao } from './api/cliente';
 import { urlDaApi } from './urlDaApi';
 
 const TEMPO_MAXIMO_MS = 5000;
@@ -15,14 +15,24 @@ export const reiniciarApi = (): void => {
   ultimaConexao = null;
 };
 
-// Passa ao nativo a URL e o token, só quando mudam (a porta da API renova o token num 401).
+// Passa ao nativo a URL e o token, só quando mudam.
+function avisarNativo(url: string, chave: string): void {
+  const conexao = `${url}\n${chave}`;
+  if (conexao === ultimaConexao) return;
+  definirConexao(url, chave);
+  ultimaConexao = conexao;
+}
+
+// A porta da API renova a sessão num 401 de qualquer rota (até do modo responsável): o nativo recebe
+// o token novo na hora. Sem isso ele ficava com um token morto até a próxima sincronização da base.
+aoMudarToken((chave) => {
+  const url = urlDaApi();
+  if (url) avisarNativo(url, chave);
+});
+
 async function conectar(url: string): Promise<Dispositivo> {
   const chave = await tokenDaSessao();
-  const conexao = `${url}\n${chave}`;
-  if (conexao !== ultimaConexao) {
-    definirConexao(url, chave);
-    ultimaConexao = conexao;
-  }
+  avisarNativo(url, chave);
   return { url, chave };
 }
 

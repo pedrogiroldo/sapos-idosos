@@ -62,12 +62,21 @@ export async function entrarAnonimo(): Promise<string> {
   return token;
 }
 
+type OuvinteToken = (token: string) => void;
+let ouvinteToken: OuvinteToken | null = null;
+
+/** Avisa quem precisa do token fora do JS (o nativo da assistente) sempre que nasce uma sessão nova. */
+export function aoMudarToken(ouvinte: OuvinteToken | null): void {
+  ouvinteToken = ouvinte;
+}
+
 /** Token da sessão; cria uma anônima se ainda não houver. Usado também pela ponte da assistente (src/api.ts). */
 export async function tokenDaSessao(): Promise<string> {
   const guardado = await SecureStore.getItemAsync(CHAVE_TOKEN);
   if (guardado) return guardado;
   const novo = await entrarAnonimo();
   await SecureStore.setItemAsync(CHAVE_TOKEN, novo);
+  ouvinteToken?.(novo);
   return novo;
 }
 
