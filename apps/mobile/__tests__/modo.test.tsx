@@ -39,7 +39,7 @@ describe('escolha do modo', () => {
 describe('rota inicial', () => {
   it.each([
     [null, false, '/modo'],
-    ['idoso', false, '/parear'],
+    ['idoso', false, '/parear?primeira=1'],
     ['idoso', true, '/inicio'],
     ['responsavel', false, '/familia'],
   ])('modo %s, pareado %s vai para %s', async (modo, pareado, destino) => {

@@ -4,8 +4,9 @@ import { View } from 'react-native';
 
 import { lerModo, lerPareado, type Modo } from '../src/modo';
 
-// O launcher do idoso só existe depois de parear com o responsável.
-type Destino = '/modo' | '/parear' | '/inicio' | '/familia';
+// O launcher do idoso só existe depois de parear com o responsável. Sem parear, a tela de parear
+// abre como "primeira vez": tem o "Voltar" (e o voltar do Android) para trocar o modo.
+type Destino = '/modo' | '/parear?primeira=1' | '/inicio' | '/familia';
 
 const DESTINO: Record<Modo | 'nenhum', Destino> = {
   nenhum: '/modo',
@@ -18,7 +19,7 @@ export default function Index() {
   useEffect(() => {
     (async () => {
       const modo = (await lerModo()) ?? 'nenhum';
-      if (modo === 'idoso' && !(await lerPareado())) return '/parear' as const;
+      if (modo === 'idoso' && !(await lerPareado())) return '/parear?primeira=1' as const;
       return DESTINO[modo];
     })()
       .catch(() => '/modo' as const)
