@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ajustar a tela inicial</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F4FB8}a:hover{color:#173c8c}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F7F4EE; color: #1A1A1A; font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; padding: 20px 20px 28px; display: flex; flex-direction: column; gap: 14px">
+  <a href="Idoso.dc.html" style="align-self: flex-start; min-height: 48px; display: flex; align-items: center; gap: 6px; text-decoration: none; color: #1A1A1A; font-size: 17px; font-weight: 700">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>
+    Mãe
+  </a>
+  <div style="display: flex; flex-direction: column; gap: 4px">
+    <h1 style="margin: 0; font-size: 28px; line-height: 1.15; font-weight: 700">Funções da tela inicial</h1>
+    <p style="margin: 0; font-size: 15px; line-height: 1.4; color: #4A463F">O que ficar desligado some do celular dela. A ordem nunca muda sozinha.</p>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <sc-for list="{{funcoes}}" as="f" hint-placeholder-count="5">
+      <button type="button" aria-pressed="{{f.ligada}}" onClick="{{f.alternar}}" style="min-height: 52px; box-sizing: border-box; border: 2px solid #D9D3C7; border-radius: 16px; background: #FFFFFF; padding: 0 12px; display: flex; align-items: center; gap: 12px; font-family: inherit; font-size: 17px; font-weight: 700; color: #1A1A1A; cursor: pointer; text-align: left">
+        <span style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 10px; background: {{f.cor}}"></span>
+        <span style="flex-grow: 1">{{f.rotulo}}</span>
+        <span style="width: 52px; height: 32px; flex-shrink: 0; box-sizing: border-box; border-radius: 999px; padding: 3px; display: flex; background: {{f.trilho}}; justify-content: {{f.lado}}">
+          <span style="width: 26px; height: 26px; border-radius: 999px; background: #FFFFFF"></span>
+        </span>
+      </button>
+    </sc-for>
+    <div style="min-height: 52px; box-sizing: border-box; border: 2px dashed #D9D3C7; border-radius: 16px; padding: 0 12px; display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 700; color: #4A463F">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1E7A46" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"></path></svg>
+      “Isso é golpe?” fica sempre
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <span style="font-size: 15px; font-weight: 700; color: #4A463F">Como vai ficar no celular dela</span>
+    <div style="background: #E3DED3; border-radius: 16px; padding: 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{ligadas}}" as="t" hint-placeholder-count="4">
+        <span style="height: 34px; border-radius: 8px; color: #FFFFFF; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; background: {{t.cor}}; grid-column: {{t.coluna}}">{{t.rotulo}}</span>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px">
+    <a href="Idoso.dc.html" style="min-height: 56px; border-radius: 22px; background: #1E7A46; color: #FFFFFF; text-decoration: none; font-size: 20px; font-weight: 700; display: flex; align-items: center; justify-content: center">Mandar para o celular dela</a>
+    <span style="font-size: 15px; color: #4A463F; text-align: center">Muda na próxima vez que o celular dela estiver na internet.</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { ligar: true, mensagens: true, video: false, fotos: true, camera: true };
+  }
+  renderVals() {
+    const base = [
+      { id: 'ligar', rotulo: 'Ligar', cor: '#1E7A46' },
+      { id: 'mensagens', rotulo: 'Mensagens', cor: '#1F4FB8' },
+      { id: 'video', rotulo: 'Vídeo', cor: '#0F6E74' },
+      { id: 'fotos', rotulo: 'Fotos', cor: '#6B3FA0' },
+      { id: 'camera', rotulo: 'Câmera', cor: '#2B2B2B' },
+    ];
+    const funcoes = base.map((f) => {
+      const ligada = !!this.state[f.id];
+      return {
+        ...f,
+        ligada,
+        trilho: ligada ? '#1E7A46' : '#8C867B',
+        lado: ligada ? 'flex-end' : 'flex-start',
+        alternar: () => this.setState({ [f.id]: !ligada }),
+      };
+    });
+    const lista = funcoes.filter((f) => f.ligada);
+    const ligadas = lista.map((f, i) => ({
+      rotulo: f.rotulo,
+      cor: f.cor,
+      coluna: lista.length % 2 === 1 && i === lista.length - 1 ? 'span 2' : 'auto',
+    }));
+    return { funcoes, ligadas };
+  }
+}
+</script>
+</body>
+</html>

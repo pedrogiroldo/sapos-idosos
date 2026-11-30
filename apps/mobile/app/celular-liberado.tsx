@@ -2,7 +2,7 @@ import { House, Lock, LockOpen } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { abrirAcessibilidade, abrirEscolhaTelaInicial } from '../modules/protecao-android';
-import { reiniciarRestaurado } from '../src/bloqueio';
+import { reiniciarRestaurado } from '../src/vigia';
 import { Botao } from '../src/componentes/Botao';
 import { senior } from '../src/temaSenior';
 

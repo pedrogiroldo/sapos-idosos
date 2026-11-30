@@ -3,7 +3,7 @@ import { useContext, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
-import { conferirCodigo } from '../src/bloqueio';
+import { conferirCodigo } from '../src/vigia';
 import { Botao } from '../src/componentes/Botao';
 import { Voltar } from '../src/componentes/Voltar';
 import { senior } from '../src/temaSenior';

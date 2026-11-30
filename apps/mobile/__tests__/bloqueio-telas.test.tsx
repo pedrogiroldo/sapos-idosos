@@ -5,7 +5,7 @@ import CelularLiberado from '../app/celular-liberado';
 import CodigoResponsavel from '../app/codigo-responsavel';
 import ParteFechada from '../app/parte-fechada';
 import * as nativo from '../modules/protecao-android';
-import { conferirCodigo, foiRestaurado, marcarRestaurado, reiniciarRestaurado } from '../src/bloqueio';
+import { conferirCodigo, foiRestaurado, marcarRestaurado, reiniciarRestaurado } from '../src/vigia';
 
 jest.mock('expo-router', () => ({ router: { replace: jest.fn(), back: jest.fn(), push: jest.fn() } }));
 jest.mock('../modules/protecao-android', () => ({

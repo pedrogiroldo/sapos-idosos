@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { estadoBloqueio, type EstadoBloqueio } from '../modules/protecao-android';
+import { estadoVigia, type EstadoVigia } from '../modules/protecao-android';
 
 export type ResultadoCodigo = 'indisponivel' | 'certo' | 'errado';
 
@@ -24,17 +24,17 @@ export const reiniciarRestaurado = () => {
   restaurado = false;
 };
 
-function ler(): EstadoBloqueio | null {
+function ler(): EstadoVigia | null {
   try {
-    return estadoBloqueio() ?? null;
+    return estadoVigia() ?? null;
   } catch {
     return null;
   }
 }
 
-/** Estado do bloqueio, relido sempre que o app volta ao primeiro plano. `null` = não deu para ler. */
-export function useBloqueio(): { estado: EstadoBloqueio | null; reler: () => void } {
-  const [estado, setEstado] = useState<EstadoBloqueio | null>(ler);
+/** Estado do vigia (prender o celular nas telas do app), relido sempre que o app volta ao primeiro plano. `null` = não deu para ler. */
+export function useVigia(): { estado: EstadoVigia | null; reler: () => void } {
+  const [estado, setEstado] = useState<EstadoVigia | null>(ler);
   const reler = useCallback(() => setEstado(ler()), []);
   useEffect(() => {
     const s = AppState.addEventListener('change', (a) => {

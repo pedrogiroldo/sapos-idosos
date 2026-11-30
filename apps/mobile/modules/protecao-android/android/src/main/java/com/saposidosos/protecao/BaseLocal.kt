@@ -12,13 +12,20 @@ class BaseLocal(
   private val prefs: SharedPreferences,
   private val embutida: Map<String, String>,
 ) {
-  fun numeros(): Map<String, String> = embutida + ler(CHAVE_NUMEROS) + ler(CHAVE_TESTE)
+  fun numeros(): Map<String, String> =
+    embutida + ler(CHAVE_NUMEROS) + ler(CHAVE_EXTRAS) + ler(CHAVE_TESTE)
 
   fun gravar(numeros: Map<String, String>, versao: Int) {
     prefs.edit()
       .putString(CHAVE_NUMEROS, JSONObject(normalizarChaves(numeros)).toString())
       .putInt(CHAVE_VERSAO, versao)
       .commit()
+  }
+
+  /** Números a mais que a família mandou barrar; substitui os anteriores. */
+  fun gravarExtras(numeros: List<String>) {
+    val extras = numeros.mapNotNull { Numero.normalizar(it) }.associateWith { TIPO_EXTRA }
+    prefs.edit().putString(CHAVE_EXTRAS, JSONObject(extras).toString()).commit()
   }
 
   fun adicionarTeste(numero: String, tipo: String) {
@@ -56,6 +63,8 @@ class BaseLocal(
     const val ARQUIVO = "protecao_base"
     private const val CHAVE_NUMEROS = "numeros"
     private const val CHAVE_TESTE = "teste"
+    private const val CHAVE_EXTRAS = "extras"
+    private const val TIPO_EXTRA = "outro"
     private const val CHAVE_VERSAO = "versao"
     private const val CHAVE_REGRA = "regra"
 

@@ -12,12 +12,13 @@ import {
   WifiOff,
 } from 'lucide-react-native';
 import { useCallback, useContext, useEffect, useRef, useState, type ComponentType } from 'react';
-import { AppState, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
-import { perdidaDeContato } from '../modules/protecao-android';
+import { estadoBloqueio, perdidaDeContato, type EstadoBloqueio } from '../modules/protecao-android';
 import { atalhos, type AtalhoId } from '../src/atalhos';
-import { foiRestaurado, useBloqueio } from '../src/bloqueio';
+import { AreaLiberar, QuadroBloqueio } from '../src/QuadroBloqueio';
+import { foiRestaurado, useVigia } from '../src/vigia';
 import { IconeBateria } from '../src/componentes/IconeBateria';
 import { BATERIA_FRACA, useEstadoCelular } from '../src/estadoCelular';
 import { consumirPrimeiraVisita, proximaPendente, usePermissoes } from '../src/estadoPermissoes';
@@ -90,6 +91,31 @@ function Parte({
   );
 }
 
+const LIVRE: EstadoBloqueio = { bloqueado: false, motivo: null, frase: null };
+
+function lerBloqueioMensagens(): EstadoBloqueio {
+  try {
+    return estadoBloqueio();
+  } catch {
+    return LIVRE;
+  }
+}
+
+// Bloqueio de mensagens (golpe pausou WhatsApp, Facebook e SMS). Pode começar com o app em segundo plano
+// (o leitor manda o idoso para a tela inicial): relê ao voltar o foco e quando o app volta ao primeiro plano.
+function useBloqueioMensagens() {
+  const [estado, setEstado] = useState<EstadoBloqueio>(LIVRE);
+  const reler = useCallback(() => setEstado(lerBloqueioMensagens()), []);
+  useFocusEffect(reler);
+  useEffect(() => {
+    const assinatura = AppState.addEventListener('change', (s) => {
+      if (s === 'active') reler();
+    });
+    return () => assinatura.remove();
+  }, [reler]);
+  return { estado, reler };
+}
+
 type Perdida = { nome: string; numero: string; quantidade: number };
 
 // Perdida mais recente de um contato da lista; sem ela (ou se o nativo falhar) não há faixa.
@@ -146,7 +172,9 @@ function FaixaPerdida({ perdida }: { perdida: Perdida }) {
 
 export default function Inicio() {
   const { estado } = usePermissoes();
-  const { estado: bloqueio } = useBloqueio();
+  const { estado: bloqueio } = useVigia();
+  const mensagens = useBloqueioMensagens();
+  const bloqueado = mensagens.estado.bloqueado;
   const perdida = usePerdida();
   const agora = useAgora();
   const celular = useEstadoCelular();
@@ -196,7 +224,8 @@ export default function Inicio() {
   };
 
   return (
-    <View testID="tela-inicio" style={[styles.tela, styles.conteudo, { paddingTop: topo }]}>
+    // Rola só quando o quadro de bloqueio de mensagens aparece e a tela não cabe tudo.
+    <ScrollView testID="tela-inicio" style={styles.tela} contentContainerStyle={[styles.conteudo, { paddingTop: topo }]}>
         <View>
           <Pressable onLongPress={() => router.push('/demo')} delayLongPress={1000}>
             <Text style={[texto.clock, { color: cor.ink }]}>{hora}</Text>
@@ -259,10 +288,13 @@ export default function Inicio() {
           <FaixaPerdida perdida={perdida} />
         ) : null}
 
+        {bloqueado ? <QuadroBloqueio estado={mensagens.estado} /> : null}
+
         <View style={styles.grade}>
-          {[0, 2, 4].map((i) => (
+          {/* Durante o bloqueio de mensagens o WhatsApp some da tela inicial. */}
+          {emPares(atalhos.filter((a) => !(bloqueado && a.id === 'whatsapp'))).map((par, i) => (
             <View key={i} style={styles.linha}>
-              {atalhos.slice(i, i + 2).map((atalho) => {
+              {par.map((atalho) => {
                 const IconeAtalho = ICONES[atalho.id];
                 return (
                   <Pressable
@@ -280,20 +312,23 @@ export default function Inicio() {
           ))}
         </View>
 
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/golpe')}
-          style={styles.golpe}
-        >
-          <Text style={[texto.action, { color: cor.ink }]}>Isso é golpe?</Text>
-        </Pressable>
-    </View>
+        {bloqueado ? <AreaLiberar aoLiberar={mensagens.reler} /> : null}
+    </ScrollView>
   );
+}
+
+// Linhas de dois blocos; com um número ímpar, o último bloco ocupa a linha sozinho.
+function emPares<T>(lista: T[]): T[][] {
+  const pares: T[][] = [];
+  for (let i = 0; i < lista.length; i += 2) pares.push(lista.slice(i, i + 2));
+  return pares;
 }
 
 const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cor.surface },
   conteudo: {
+    // flexGrow (e não flex): na ScrollView a grade ocupa a tela, e rola quando o quadro de bloqueio aparece.
+    flexGrow: 1,
     padding: espaco[4],
     paddingBottom: espaco[5],
     gap: espaco[3],
@@ -371,13 +406,5 @@ const styles = StyleSheet.create({
     borderRadius: raio.lg,
     padding: espaco[3],
     justifyContent: 'space-between',
-  },
-  golpe: {
-    minHeight: tamanho.alvoMin,
-    borderWidth: 3,
-    borderColor: cor.ink,
-    borderRadius: raio.full,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

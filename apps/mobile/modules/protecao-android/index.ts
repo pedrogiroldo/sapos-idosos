@@ -1,8 +1,11 @@
-// O alerta de ligação abre `saposidosos://alerta-ligacao?numero=<E.164>&tipo=<TipoGolpe>`.
-import Nativo from './src/ProtecaoAndroidModule';
-import type { Alarme, Contato, DadosMoveis, EstadoBloqueio, NumeroGolpe, RedeWifi, Regra, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
+// O alerta de ligação abre `saposidosos://alerta-ligacao?numero=<E.164>&tipo=<TipoGolpe>&evento=<id>`.
+import type { Evento } from '@sapos/contratos';
+import type { ResultadoVerificacao } from '@sapos/regras';
 
-export type { Alarme, Contato, DadosMoveis, EstadoBloqueio, NumeroGolpe, RedeWifi, Regra, Repeticao, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
+import Nativo from './src/ProtecaoAndroidModule';
+import type { Alarme, Contato, DadosMoveis, EstadoBloqueio, EstadoVigia, NumeroGolpe, RedeWifi, Regra, ResultadoLiberar, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
+
+export type { Alarme, Contato, DadosMoveis, EstadoBloqueio, EstadoVigia, NumeroGolpe, RedeWifi, Regra, Repeticao, ResultadoLiberar, ResultadoSalvar, TipoGolpe } from './src/ProtecaoAndroid.types';
 
 export const temPapelTriagem = (): boolean => Nativo.temPapelTriagem();
 export const pedirPapelTriagem = (): Promise<boolean> => Nativo.pedirPapelTriagem();
@@ -25,6 +28,18 @@ export const gravarBase = (numeros: NumeroGolpe[], versao: number): void =>
   Nativo.gravarBase(numeros, versao);
 export const adicionarNumeroTeste = (numero: string, tipo: TipoGolpe): void =>
   Nativo.adicionarNumeroTeste(numero, tipo);
+export const gravarExtras = (numeros: string[]): void => Nativo.gravarExtras(numeros);
+// O Kotlin guarda e devolve os eventos como texto JSON.
+export const eventosPendentes = (): Evento[] => {
+  try {
+    const lista: unknown = JSON.parse(Nativo.eventosPendentes());
+    return Array.isArray(lista) ? (lista as Evento[]) : [];
+  } catch {
+    return [];
+  }
+};
+export const confirmarEventos = (ids: string[]): void => Nativo.confirmarEventos(ids);
+export const enfileirarEvento = (evento: Evento): void => Nativo.enfileirarEvento(JSON.stringify(evento));
 export const versaoBase = (): number => Nativo.versaoBase();
 export const totalNumeros = (): number => Nativo.totalNumeros();
 export const definirRegra = (regra: Regra): void => Nativo.definirRegra(regra);
@@ -50,8 +65,28 @@ export const dadosMoveis = (): DadosMoveis | null => Nativo.dadosMoveis();
 export const abrirInternetDoChip = (): Promise<boolean> => Nativo.abrirInternetDoChip();
 export const explicouSalvarRede = (): boolean => Nativo.explicouSalvarRede();
 export const marcarExplicouSalvarRede = (): void => Nativo.marcarExplicouSalvarRede();
-export const estadoBloqueio = (): EstadoBloqueio => Nativo.estadoBloqueio();
-export const definirBloqueio = (ativo: boolean): void => Nativo.definirBloqueio(ativo);
+// Vigia: prende o celular nas telas do app (não confundir com o bloqueio de mensagens, abaixo).
+export const estadoVigia = (): EstadoVigia => Nativo.estadoVigia();
+export const definirVigia = (ativo: boolean): void => Nativo.definirVigia(ativo);
 export const abrirAcessibilidade = (): void => Nativo.abrirAcessibilidade();
 export const abrirInfoDoApp = (): void => Nativo.abrirInfoDoApp();
 export const restaurarCelular = (): void => Nativo.restaurarCelular();
+export const leitorAtivo = (): boolean => Nativo.leitorAtivo();
+export const abrirConfiguracaoAcessibilidade = (): void => Nativo.abrirConfiguracaoAcessibilidade();
+// Só os campos do veredito vão para o link da notificação: nunca o texto da mensagem.
+export const mostrarAlertaMensagem = (r: ResultadoVerificacao, conversa: string): void =>
+  Nativo.mostrarAlertaMensagem(
+    JSON.stringify({ veredito: r.veredito, tipo: r.tipo, frase: r.frase, motivos: r.motivos, origem: r.origem }),
+    conversa,
+  );
+// Golpe (das regras ou da IA): pausa WhatsApp, Facebook e SMS. Sem chave do responsável, não bloqueia (devolve false).
+// `chaves`: as mensagens (texto + horário) que causaram o golpe. O leitor guarda só o hash delas e as tira das próximas leituras.
+// `conversa`: hash do título. Logo depois de liberar, a mesma conversa tem 5 min sem bloqueio.
+export const bloquear = (r: ResultadoVerificacao, chaves: string[], conversa: string): boolean =>
+  Nativo.bloquear(r.motivos[0] ?? '', r.frase, chaves, conversa);
+export const estadoBloqueio = (): EstadoBloqueio => Nativo.estadoBloqueio();
+export const liberar = (codigo: string): ResultadoLiberar => Nativo.liberar(codigo);
+export const temTotp = (): boolean => Nativo.temTotp();
+// Configuração do responsável: a chave (base32) só existe até o primeiro código confirmar.
+export const gerarSegredoTotp = (): string => Nativo.gerarSegredoTotp();
+export const confirmarTotp = (codigo: string): boolean => Nativo.confirmarTotp(codigo);

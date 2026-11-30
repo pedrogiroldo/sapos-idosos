@@ -1,0 +1,85 @@
+{
+  "_aviso": "Números inventados (edital 6.9).",
+  "numeros": [
+    {
+      "numero": "+5511900000001",
+      "tipo": "falso_banco"
+    },
+    {
+      "numero": "+5511900000002",
+      "tipo": "falso_parente"
+    },
+    {
+      "numero": "+5511900000003",
+      "tipo": "falso_inss"
+    },
+    {
+      "numero": "+5511900000004",
+      "tipo": "pix_urgente"
+    },
+    {
+      "numero": "+5511900000005",
+      "tipo": "codigo_verificacao"
+    },
+    {
+      "numero": "+5511900000006",
+      "tipo": "link_falso"
+    },
+    {
+      "numero": "+5511900000007",
+      "tipo": "outro"
+    },
+    {
+      "numero": "+5511900000008",
+      "tipo": "falso_banco"
+    },
+    {
+      "numero": "+5511900000009",
+      "tipo": "falso_parente"
+    },
+    {
+      "numero": "+5511900000010",
+      "tipo": "pix_urgente"
+    },
+    {
+      "numero": "+5511900000011",
+      "tipo": "falso_banco"
+    },
+    {
+      "numero": "+5511900000012",
+      "tipo": "falso_parente"
+    },
+    {
+      "numero": "+5511900000013",
+      "tipo": "falso_inss"
+    },
+    {
+      "numero": "+5511900000014",
+      "tipo": "pix_urgente"
+    },
+    {
+      "numero": "+5511900000015",
+      "tipo": "codigo_verificacao"
+    },
+    {
+      "numero": "+5511900000016",
+      "tipo": "link_falso"
+    },
+    {
+      "numero": "+5511900000017",
+      "tipo": "outro"
+    },
+    {
+      "numero": "+5511900000018",
+      "tipo": "falso_banco"
+    },
+    {
+      "numero": "+5511900000019",
+      "tipo": "pix_urgente"
+    },
+    {
+      "numero": "+5511900000020",
+      "tipo": "falso_parente"
+    }
+  ]
+}

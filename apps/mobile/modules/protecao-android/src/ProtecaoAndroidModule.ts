@@ -1,6 +1,6 @@
 import { NativeModule, requireNativeModule } from 'expo';
 
-import type { Alarme, Contato, DadosMoveis, EstadoBloqueio, RedeWifi, ResultadoSalvar, NumeroGolpe, Regra, TipoGolpe } from './ProtecaoAndroid.types';
+import type { Alarme, Contato, DadosMoveis, EstadoBloqueio, EstadoVigia, NumeroGolpe, RedeWifi, Regra, ResultadoLiberar, ResultadoSalvar, TipoGolpe } from './ProtecaoAndroid.types';
 
 declare class ProtecaoAndroidModule extends NativeModule<{}> {
   temPapelTriagem(): boolean;
@@ -19,6 +19,10 @@ declare class ProtecaoAndroidModule extends NativeModule<{}> {
   mostrarTelaChamada(): void;
   gravarBase(numeros: NumeroGolpe[], versao: number): void;
   adicionarNumeroTeste(numero: string, tipo: TipoGolpe): void;
+  gravarExtras(numeros: string[]): void;
+  eventosPendentes(): string;
+  confirmarEventos(ids: string[]): void;
+  enfileirarEvento(eventoJson: string): void;
   versaoBase(): number;
   totalNumeros(): number;
   definirRegra(regra: Regra): void;
@@ -42,11 +46,20 @@ declare class ProtecaoAndroidModule extends NativeModule<{}> {
   abrirInternetDoChip(): Promise<boolean>;
   explicouSalvarRede(): boolean;
   marcarExplicouSalvarRede(): void;
-  estadoBloqueio(): EstadoBloqueio;
-  definirBloqueio(ativo: boolean): void;
+  estadoVigia(): EstadoVigia;
+  definirVigia(ativo: boolean): void;
   abrirAcessibilidade(): void;
   abrirInfoDoApp(): void;
   restaurarCelular(): void;
+  leitorAtivo(): boolean;
+  abrirConfiguracaoAcessibilidade(): void;
+  mostrarAlertaMensagem(resultadoJson: string, conversa: string): void;
+  bloquear(motivo: string, frase: string, chaves: string[], conversa: string): boolean;
+  estadoBloqueio(): EstadoBloqueio;
+  liberar(codigo: string): ResultadoLiberar;
+  temTotp(): boolean;
+  gerarSegredoTotp(): string;
+  confirmarTotp(codigo: string): boolean;
 }
 
 export default requireNativeModule<ProtecaoAndroidModule>('ProtecaoAndroid');

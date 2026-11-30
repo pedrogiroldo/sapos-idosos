@@ -4,22 +4,29 @@ import { PermissionsAndroid, StyleSheet } from 'react-native';
 
 import Demo from '../app/demo';
 import * as nativo from '../modules/protecao-android';
-import { foiRestaurado } from '../src/bloqueio';
+import { foiRestaurado } from '../src/vigia';
 import { CONTATOS_DEMO } from '../src/contatos';
 
+import { escolherModo, lerPareado } from '../src/modo';
+
+const mockRecomecar = jest.fn();
+jest.mock('../src/recomecar', () => ({ useRecomecar: () => mockRecomecar }));
 jest.mock('expo-router', () => ({ router: { replace: jest.fn(), push: jest.fn() } }));
+jest.mock('../src/modo', () => ({ lerPareado: jest.fn(), escolherModo: jest.fn(async () => undefined) }));
 jest.mock('../modules/protecao-android', () => ({
   ehTelaInicialPadrao: jest.fn(() => true),
   ehTelefonePadrao: jest.fn(() => false),
   temPapelTriagem: jest.fn(() => false),
   podeAvisar: jest.fn(() => true),
+  leitorAtivo: jest.fn(() => true),
+  temTotp: jest.fn(() => false),
   versaoBase: jest.fn(() => 7),
   totalNumeros: jest.fn(),
   regra: jest.fn(() => 'avisar'),
   definirRegra: jest.fn(),
   adicionarNumeroTeste: jest.fn(),
   gravarContatos: jest.fn(() => true),
-  estadoBloqueio: jest.fn(() => ({ vigiaLigado: true, ativo: true })),
+  estadoVigia: jest.fn(() => ({ vigiaLigado: true, ativo: true })),
   restaurarCelular: jest.fn(),
 }));
 
@@ -29,17 +36,20 @@ beforeEach(() => {
   jest.clearAllMocks();
   mock(nativo.totalNumeros).mockReturnValue(3);
   mock(nativo.regra).mockReturnValue('avisar');
+  mock(lerPareado).mockResolvedValue(false);
   jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(false);
 });
 
 describe('painel de demo', () => {
-  it('mostra versão da base, total de números e as 4 permissões', async () => {
+  it('mostra versão da base, total de números e as 6 permissões', async () => {
     await render(<Demo />);
     expect(await screen.findByText('Versão da base: 7')).toBeTruthy();
     expect(screen.getByText('Números na base: 3')).toBeTruthy();
     expect(screen.getByText('Tela inicial: sim')).toBeTruthy();
     expect(screen.getByText('Triagem de chamadas: não')).toBeTruthy();
     expect(screen.getByText('Avisos: sim')).toBeTruthy();
+    expect(screen.getByText('Leitura do WhatsApp: sim')).toBeTruthy();
+    expect(screen.getByText('Responsável cadastrado: não')).toBeTruthy();
     expect(screen.getByText('Desligar chamada: não')).toBeTruthy();
   });
 
@@ -119,5 +129,31 @@ describe('painel de demo', () => {
     await render(<Demo />);
     await fireEvent.press(await screen.findByText('Digitar o código do responsável'));
     expect(router.push).toHaveBeenCalledWith('/codigo-responsavel');
+  });
+
+  it('depois de pareado, a regra não se troca aqui', async () => {
+    mock(lerPareado).mockResolvedValue(true);
+    await render(<Demo />);
+    expect(await screen.findByText('Quem muda é a família')).toBeTruthy();
+    expect(screen.queryByText('Trocar para bloquear')).toBeNull();
+  });
+
+  it('"Mostrar código para a família" abre o pareamento', async () => {
+    await render(<Demo />);
+    await fireEvent.press(await screen.findByText('Mostrar código para a família'));
+    expect(router.push).toHaveBeenCalledWith('/parear');
+  });
+
+  it('"Usar como celular da família" pede confirmação antes de trocar o modo', async () => {
+    await render(<Demo />);
+    await fireEvent.press(await screen.findByText('Usar como celular da família'));
+    expect(escolherModo).not.toHaveBeenCalled();
+    expect(screen.getByText(/a família para de acompanhar/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Cancelar'));
+    expect(screen.queryByText(/a família para de acompanhar/)).toBeNull();
+    await fireEvent.press(screen.getByText('Usar como celular da família'));
+    await fireEvent.press(screen.getByText('Trocar'));
+    expect(escolherModo).toHaveBeenCalledWith('responsavel');
+    expect(mockRecomecar).toHaveBeenCalledWith('familia');
   });
 });

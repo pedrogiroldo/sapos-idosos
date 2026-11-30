@@ -2,6 +2,7 @@ package com.saposidosos.protecao
 
 import android.Manifest
 import android.app.role.RoleManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.app.Activity
@@ -16,6 +17,7 @@ import android.provider.Settings
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
 import android.util.Log
+import java.security.SecureRandom
 import androidx.core.content.ContextCompat
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
@@ -24,6 +26,8 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
+import org.json.JSONArray
+import org.json.JSONObject
 
 class NumeroGolpe : Record {
   @Field val numero: String = ""
@@ -53,7 +57,7 @@ class RedeWifiRecord : Record {
   @Field var atual: Boolean = false
 }
 
-class EstadoBloqueioRecord : Record {
+class EstadoVigiaRecord : Record {
   @Field var vigiaLigado: Boolean = false
   @Field var ativo: Boolean = false
 }
@@ -69,6 +73,7 @@ class ProtecaoAndroidModule : Module() {
   private var pedidoRede: Promise? = null
   private var pedidoTelefone: Promise? = null
   private var pedidoPainelInternet: Promise? = null
+  private var segredoPendente: ByteArray? = null
 
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
@@ -197,14 +202,14 @@ class ProtecaoAndroidModule : Module() {
       }
     }.runOnQueue(Queues.MAIN)
 
-    Function("estadoBloqueio") {
-      EstadoBloqueioRecord().apply {
+    Function("estadoVigia") {
+      EstadoVigiaRecord().apply {
         vigiaLigado = VigiaService.ligado(context)
         ativo = EstadoLauncher.abrir(context).ativo
       }
     }
 
-    Function("definirBloqueio") { ativo: Boolean -> EstadoLauncher.abrir(context).ativo = ativo }
+    Function("definirVigia") { ativo: Boolean -> EstadoLauncher.abrir(context).ativo = ativo }
 
     Function("abrirAcessibilidade") {
       val vigia = android.content.ComponentName(context, VigiaService::class.java).flattenToString()
@@ -338,6 +343,17 @@ class ProtecaoAndroidModule : Module() {
       base().adicionarTeste(numero, tipo)
     }
 
+    Function("gravarExtras") { numeros: List<String> -> base().gravarExtras(numeros) }
+
+    // Fila de eventos: o JS lê como texto JSON, envia ao servidor e confirma os recebidos.
+    Function("eventosPendentes") { JSONArray(FilaEventos.abrir(context).pendentes()).toString() }
+
+    Function("confirmarEventos") { ids: List<String> -> FilaEventos.abrir(context).confirmar(ids.toSet()) }
+
+    Function("enfileirarEvento") { eventoJson: String ->
+      FilaEventos.abrir(context).acrescentar(JSONObject(eventoJson))
+    }
+
     Function("versaoBase") { base().versao() }
 
     Function("totalNumeros") { base().numeros().size }
@@ -433,6 +449,71 @@ class ProtecaoAndroidModule : Module() {
       } catch (e: Exception) {
         -1
       }
+    }
+
+    // Leitura do WhatsApp: o serviço de acessibilidade está ligado nas configurações?
+    Function("leitorAtivo") {
+      val ligados = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+      val nosso = ComponentName(context, LeitorWhatsappService::class.java)
+      ligados.split(':').any { ComponentName.unflattenFromString(it) == nosso }
+    }
+
+    Function("abrirConfiguracaoAcessibilidade") {
+      val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+      val atividade = appContext.currentActivity
+      if (atividade != null) atividade.startActivity(intent)
+      else context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    Function("mostrarAlertaMensagem") { resultadoJson: String, conversa: String ->
+      AlertaMensagem.mostrar(context, resultadoJson, conversa)
+    }
+
+    // Golpe (das regras ou da IA): pausa os apps. Sem chave do responsável não bloqueia (false).
+    Function("bloquear") { motivo: String, frase: String, chaves: List<String>, conversa: String ->
+      if (!bloqueioDoAparelho(context).bloquear(motivo, frase, conversa)) return@Function false
+      LeitorWhatsappService.tratadas(context).marcar(chaves)
+      val leitor = LeitorWhatsappService.instancia
+      if (leitor != null) {
+        leitor.aplicarPacotes(true)
+        leitor.desviar()
+      } else if (!LeitorWhatsappService.ehTelaInicialPadrao(context)) {
+        LeitorWhatsappService.abrirTelaInicial(context)
+      }
+      true
+    }
+
+    Function("estadoBloqueio") {
+      val b = bloqueioDoAparelho(context)
+      mapOf("bloqueado" to b.bloqueado(), "motivo" to b.motivo(), "frase" to b.frase())
+    }
+
+    Function("liberar") { codigo: String ->
+      when (bloqueioDoAparelho(context).liberar(codigo)) {
+        Bloqueio.Resultado.LIBERADO -> {
+          LeitorWhatsappService.instancia?.aplicarPacotes(false)
+          "liberado"
+        }
+        Bloqueio.Resultado.CODIGO_ERRADO -> "codigo_errado"
+        Bloqueio.Resultado.TRAVADO -> "travado"
+      }
+    }
+
+    Function("temTotp") { Segredo.existe(context) }
+
+    // A chave pendente fica só na memória do módulo até o primeiro código confirmar.
+    Function("gerarSegredoTotp") {
+      val novo = ByteArray(20).also { SecureRandom().nextBytes(it) }
+      segredoPendente = novo
+      Base32.codificar(novo)
+    }
+
+    Function("confirmarTotp") { codigo: String ->
+      val pendente = segredoPendente ?: return@Function false
+      if (Totp.periodoValido(pendente, codigo, System.currentTimeMillis() / 1000, -1) == null) return@Function false
+      Segredo.gravar(context, pendente)
+      segredoPendente = null
+      true
     }
 
     Function("encerrarChamada") {

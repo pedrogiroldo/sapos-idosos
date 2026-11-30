@@ -1,13 +1,13 @@
 import { Redirect, router } from 'expo-router';
 import { useContext, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
-import { abrirAcessibilidade, abrirInfoDoApp } from '../modules/protecao-android';
-import { useBloqueio } from '../src/bloqueio';
+import { abrirAcessibilidade, abrirInfoDoApp, confirmarTotp, gerarSegredoTotp } from '../modules/protecao-android';
 import { Botao } from '../src/componentes/Botao';
 import { executarPasso, ORDEM, proximaPendente, usePermissoes, type Passo } from '../src/estadoPermissoes';
 import { senior } from '../src/temaSenior';
+import { useVigia } from '../src/vigia';
 
 const { cor, texto, espaco, raio } = senior;
 
@@ -25,13 +25,23 @@ const PASSOS: Record<Passo, { frase: string; botao: string }> = {
     frase: 'Para mostrar o aviso na tela quando o telefone tocar, permita os avisos.',
     botao: 'Permitir avisos',
   },
+  leitorWhatsapp: {
+    frase:
+      'Para avisar quando uma mensagem do WhatsApp for golpe, o app precisa ver a tela do WhatsApp. Ele só olha o WhatsApp. As mensagens não saem do celular, a não ser as suspeitas, e mesmo essas vão sem CPF, telefone, cartão ou e-mail. Se aparecer um golpe, o app pausa o WhatsApp, o Facebook e o SMS até o responsável liberar.',
+    botao: 'Ativar proteção do WhatsApp',
+  },
+  responsavel: {
+    frase:
+      'O responsável precisa ter o Google Authenticator instalado no celular dele. É com esse app que ele libera o WhatsApp, o Facebook e o SMS se aparecer um golpe. Ele é grátis, na Play Store e na App Store.',
+    botao: 'Confirmar',
+  },
   encerrar: {
     frase: 'Assim você pode desligar o golpista com um toque.',
     botao: 'Permitir desligar golpista',
   },
 };
 
-// "Fazer isso depois" no passo do bloqueio vale até o app fechar.
+// "Fazer isso depois" no passo do vigia vale até o app fechar.
 let pulouPrender = false;
 export function reiniciarPassoBloqueio() {
   pulouPrender = false;
@@ -40,24 +50,22 @@ export function reiniciarPassoBloqueio() {
 const AJUDA_RESTRITA =
   'O celular não deixou? Toque em Abrir informações, depois nos três pontinhos e em Permitir configurações restritas.';
 
-/** Layout das telas 4a e 4b do canvas: contador em cima, texto, e os botões no pé da tela. */
-function Tela({ topo, titulo, frase, ajuda, children }: {
+/** Layout das telas 4a e 4b do canvas: contador em cima, texto (rola se for longo) e os botões no pé da tela. */
+function Tela({ topo, titulo, children, botoes }: {
   topo: ReactNode;
   titulo: string;
-  frase: string;
-  ajuda?: string | null;
   children: ReactNode;
+  botoes: ReactNode;
 }) {
   const recuo = (useContext(SafeAreaInsetsContext)?.top ?? 0) + espaco[5];
   return (
     <View testID="tela-protecao" style={[styles.tela, { paddingTop: recuo }]}>
       {topo}
-      <View style={styles.texto}>
+      <ScrollView style={styles.rolagem} contentContainerStyle={styles.texto}>
         <Text style={[texto.title, styles.titulo]}>{titulo}</Text>
-        <Text style={[texto.body, { color: cor.ink }]}>{frase}</Text>
-        {ajuda ? <Text style={[texto.body, styles.ajuda]}>{ajuda}</Text> : null}
-      </View>
-      <View style={styles.botoes}>{children}</View>
+        {children}
+      </ScrollView>
+      <View style={styles.botoes}>{botoes}</View>
     </View>
   );
 }
@@ -76,58 +84,140 @@ function Contador({ passo }: { passo: Passo }) {
   );
 }
 
+const Frase = ({ children, forte }: { children: ReactNode; forte?: boolean }) => (
+  <Text style={[texto.body, forte ? styles.forte : null, { color: cor.ink }]}>{children}</Text>
+);
+
+const Depois = () => (
+  <Botao variante="contorno" altura={96} rotulo="Fazer isso depois" onPress={() => router.replace('/inicio')} />
+);
+
 export default function PrimeiraExecucao() {
   const { estado, reler } = usePermissoes();
-  const { estado: bloqueio } = useBloqueio();
+  const { estado: vigia } = useVigia();
   const [tentouPrender, setTentouPrender] = useState(false);
 
   if (!estado) return <View testID="tela-protecao" style={styles.tela} />;
   const passo = proximaPendente(estado);
   if (!passo) {
-    // Fora de ORDEM: o passo do bloqueio não conta no "Passo N de 5".
-    if (!bloqueio || bloqueio.vigiaLigado || pulouPrender) return <Redirect href="/inicio" />;
+    // Fora de ORDEM: o passo do vigia não conta no "Passo N de M".
+    if (!vigia || vigia.vigiaLigado || pulouPrender) return <Redirect href="/inicio" />;
     return (
       <Tela
         topo={<Text style={[texto.label, styles.contadorTexto]}>Último passo</Text>}
         titulo="Prender o celular no app"
-        frase="Assim o celular fica só nas telas do Sapo e ninguém se perde. Toque no botão. Na tela que abrir, toque em Aplicativos instalados, depois em App família, e ligue."
-        ajuda={tentouPrender ? AJUDA_RESTRITA : null}
+        botoes={
+          <>
+            <Botao
+              variante="escuro"
+              altura={112}
+              rotulo="Prender o celular"
+              onPress={() => {
+                setTentouPrender(true);
+                abrirAcessibilidade();
+              }}
+            />
+            {tentouPrender ? (
+              <Botao variante="contorno" altura={96} rotulo="Abrir informações" onPress={() => abrirInfoDoApp()} />
+            ) : null}
+            <Botao
+              variante="contorno"
+              altura={96}
+              rotulo="Fazer isso depois"
+              onPress={() => {
+                pulouPrender = true;
+                router.replace('/inicio');
+              }}
+            />
+          </>
+        }
       >
-        <Botao
-          variante="escuro"
-          altura={112}
-          rotulo="Prender o celular"
-          onPress={() => {
-            setTentouPrender(true);
-            abrirAcessibilidade();
-          }}
-        />
-        {tentouPrender ? (
-          <Botao variante="contorno" altura={96} rotulo="Abrir informações" onPress={() => abrirInfoDoApp()} />
-        ) : null}
-        <Botao
-          variante="contorno"
-          altura={96}
-          rotulo="Fazer isso depois"
-          onPress={() => {
-            pulouPrender = true;
-            router.replace('/inicio');
-          }}
-        />
+        <Frase>
+          Assim o celular fica só nas telas do Sapo e ninguém se perde. Toque no botão. Na tela que abrir, toque em
+          Aplicativos instalados, depois em App família: prender o celular, e ligue.
+        </Frase>
+        {tentouPrender ? <Frase forte>{AJUDA_RESTRITA}</Frase> : null}
       </Tela>
     );
   }
 
   const { frase, botao } = PASSOS[passo];
+  if (passo === 'responsavel') return <PassoResponsavel frase={frase} aoConcluir={reler} />;
   const avancar = async () => {
     await executarPasso(passo);
     await reler();
   };
 
   return (
-    <Tela topo={<Contador passo={passo} />} titulo="Vamos proteger seu celular" frase={frase}>
-      <Botao variante="escuro" altura={112} rotulo={botao} onPress={avancar} />
-      <Botao variante="contorno" altura={96} rotulo="Fazer isso depois" onPress={() => router.replace('/inicio')} />
+    <Tela
+      topo={<Contador passo={passo} />}
+      titulo="Vamos proteger seu celular"
+      botoes={
+        <>
+          <Botao variante="escuro" altura={112} rotulo={botao} onPress={avancar} />
+          <Depois />
+        </>
+      }
+    >
+      <Frase>{frase}</Frase>
+    </Tela>
+  );
+}
+
+const emGrupos = (chave: string) => chave.match(/.{1,4}/g)?.join(' ') ?? chave;
+
+// Cadastro do responsável: a chave é digitada no Google Authenticator dele (sem QR code)
+// e o primeiro código confirma. Depois de confirmada, a chave não aparece mais.
+function PassoResponsavel({ frase, aoConcluir }: { frase: string; aoConcluir: () => Promise<void> }) {
+  const [chave] = useState(gerarSegredoTotp);
+  const [codigo, setCodigo] = useState('');
+  const [errou, setErrou] = useState(false);
+
+  const confirmar = async () => {
+    if (confirmarTotp(codigo.trim())) {
+      await aoConcluir();
+      return;
+    }
+    setErrou(true);
+    setCodigo('');
+  };
+
+  return (
+    <Tela
+      topo={<Contador passo="responsavel" />}
+      titulo="Quem pode liberar o WhatsApp"
+      botoes={
+        <>
+          <Botao variante="escuro" altura={112} rotulo="Confirmar" onPress={confirmar} />
+          <Depois />
+        </>
+      }
+    >
+      {/* O aviso vem antes de tudo: sem o Google Authenticator no celular do responsável, ninguém libera. */}
+      <Text style={[texto.body, styles.aviso]}>{frase}</Text>
+      <Frase>
+        1. No celular do responsável, abra o Google Authenticator, toque em + e depois em Inserir chave de configuração.
+      </Frase>
+      <Frase>2. Digite a chave abaixo.</Frase>
+      <Text selectable style={[texto.action, styles.chave]}>
+        {emGrupos(chave)}
+      </Text>
+      <Text style={[texto.body, { color: cor.inkMuted }]}>Conta: App família</Text>
+      <Text style={[texto.body, { color: cor.inkMuted }]}>Tipo: baseada em tempo</Text>
+      <Frase>3. Digite aqui o código de 6 números que aparecer.</Frase>
+      <TextInput
+        accessibilityLabel="Primeiro código de 6 números"
+        value={codigo}
+        onChangeText={setCodigo}
+        keyboardType="number-pad"
+        maxLength={6}
+        style={[texto.action, styles.campo]}
+      />
+      {errou ? (
+        <Text style={[texto.body, styles.forte, { color: cor.sos }]}>
+          Esse código não bateu. Confira a chave e digite o código que aparece agora.
+        </Text>
+      ) : null}
     </Tela>
   );
 }
@@ -144,8 +234,37 @@ const styles = StyleSheet.create({
   contadorTexto: { color: cor.ink, fontSize: 22 },
   tracos: { flexDirection: 'row', gap: espaco[2] },
   traco: { width: 28, height: 10, borderRadius: raio.full },
+  rolagem: { flex: 1 },
   texto: { gap: espaco[3] },
   titulo: { color: cor.ink, fontSize: 40, lineHeight: 44 },
-  ajuda: { color: cor.ink, fontFamily: texto.label.fontFamily, fontSize: 22 },
-  botoes: { marginTop: 'auto', gap: espaco[3] },
+  forte: { fontFamily: texto.label.fontFamily, fontSize: 22 },
+  aviso: {
+    color: cor.ink,
+    backgroundColor: cor.surfaceRaised,
+    borderWidth: 3,
+    borderColor: cor.ink,
+    borderRadius: raio.lg,
+    padding: espaco[4],
+  },
+  chave: {
+    color: cor.ink,
+    backgroundColor: cor.surfaceRaised,
+    borderWidth: 2,
+    borderColor: cor.border,
+    borderRadius: raio.md,
+    padding: espaco[4],
+    textAlign: 'center',
+    fontFamily: 'monospace',
+  },
+  campo: {
+    minHeight: 72,
+    color: cor.ink,
+    backgroundColor: cor.surfaceRaised,
+    borderWidth: 3,
+    borderColor: cor.ink,
+    borderRadius: raio.md,
+    paddingHorizontal: espaco[4],
+    letterSpacing: 8,
+  },
+  botoes: { gap: espaco[3] },
 });

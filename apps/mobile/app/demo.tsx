@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import {
@@ -12,9 +12,11 @@ import {
   versaoBase,
   type Regra,
 } from '../modules/protecao-android';
-import { marcarRestaurado, useBloqueio } from '../src/bloqueio';
+import { marcarRestaurado, useVigia } from '../src/vigia';
 import { CONTATOS_DEMO } from '../src/contatos';
 import { usePermissoes } from '../src/estadoPermissoes';
+import { escolherModo, lerPareado } from '../src/modo';
+import { useRecomecar } from '../src/recomecar';
 import { radius, size, space, type } from '../src/theme';
 import { useTema } from '../src/useTema';
 
@@ -23,12 +25,27 @@ const simNao = (v: boolean) => (v ? 'sim' : 'não');
 export default function Demo() {
   const tema = useTema();
   const { estado } = usePermissoes();
-  const { estado: bloqueio } = useBloqueio();
+  const { estado: bloqueio } = useVigia();
   const [regra, setRegra] = useState<Regra>(() => lerRegra());
   const [total, setTotal] = useState(() => totalNumeros());
   const [numero, setNumero] = useState('');
   const [invalido, setInvalido] = useState(false);
   const [totalContatos, setTotalContatos] = useState<number | null>(null);
+  const [pareado, setPareado] = useState(false);
+
+  useEffect(() => {
+    lerPareado()
+      .then(setPareado)
+      .catch(() => setPareado(false));
+  }, []);
+
+  const recomecar = useRecomecar();
+  const [confirmandoTroca, setConfirmandoTroca] = useState(false);
+  const usarComoFamilia = async () => {
+    setConfirmandoTroca(false);
+    await escolherModo('responsavel');
+    recomecar('familia');
+  };
 
   const outraRegra: Regra = regra === 'avisar' ? 'bloquear' : 'avisar';
   const trocarRegra = () => {
@@ -60,6 +77,8 @@ export default function Demo() {
           `Tela inicial: ${simNao(estado.telaInicial)}`,
           `Triagem de chamadas: ${simNao(estado.triagem)}`,
           `Avisos: ${simNao(estado.avisar)}`,
+          `Leitura do WhatsApp: ${simNao(estado.leitorWhatsapp)}`,
+          `Responsável cadastrado: ${simNao(estado.responsavel)}`,
           `Desligar chamada: ${simNao(estado.encerrar)}`,
         ]
       : []),
@@ -80,13 +99,18 @@ export default function Demo() {
       ))}
 
       <Text style={[type.fBody, { color: tema.ink }]}>{`Regra: ${regra}`}</Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={trocarRegra}
-        style={[styles.botao, { backgroundColor: tema.brandSoft }]}
-      >
-        <Text style={[type.pAction, { color: tema.brandInk }]}>{`Trocar para ${outraRegra}`}</Text>
-      </Pressable>
+      {pareado ? (
+        // Depois de pareado, a regra vem da família; trocar aqui faria os dois lados divergirem.
+        <Text style={[type.fBody, { color: tema.inkMuted }]}>Quem muda é a família</Text>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          onPress={trocarRegra}
+          style={[styles.botao, { backgroundColor: tema.brandSoft }]}
+        >
+          <Text style={[type.pAction, { color: tema.brandInk }]}>{`Trocar para ${outraRegra}`}</Text>
+        </Pressable>
+      )}
 
       <View style={styles.campo}>
         <TextInput
@@ -143,6 +167,38 @@ export default function Demo() {
         <Text style={[type.pAction, { color: tema.brandInk }]}>Digitar o código do responsável</Text>
       </Pressable>
 
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/parear')}
+        style={[styles.botao, { backgroundColor: tema.brandSoft }]}
+      >
+        <Text style={[type.pAction, { color: tema.brandInk }]}>Mostrar código para a família</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setConfirmandoTroca(true)}
+        style={[styles.botao, { backgroundColor: tema.fill }]}
+      >
+        <Text style={[type.pAction, { color: tema.ink }]}>Usar como celular da família</Text>
+      </Pressable>
+      {confirmandoTroca ? (
+        // Trocar o modo desfaz os pareamentos na API: só depois de confirmar.
+        <View style={{ gap: 8 }}>
+          <Text style={[type.fBody, { color: tema.ink }]}>
+            Este celular deixa de ser protegido e a família para de acompanhar. Trocar mesmo assim?
+          </Text>
+          <Pressable accessibilityRole="button" onPress={usarComoFamilia} style={[styles.botao, { backgroundColor: tema.brandSoft }]}>
+            <Text style={[type.pAction, { color: tema.brandInk }]}>Trocar</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setConfirmandoTroca(false)}
+            style={[styles.botao, { backgroundColor: tema.fill }]}
+          >
+            <Text style={[type.pAction, { color: tema.ink }]}>Cancelar</Text>
+          </Pressable>
+        </View>
+      ) : null}
       <Pressable
         accessibilityRole="button"
         onPress={() => router.replace('/inicio')}

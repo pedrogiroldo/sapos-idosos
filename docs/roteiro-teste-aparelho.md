@@ -140,7 +140,7 @@ Regra "avisar". Faça duas ligações.
 - Aperte o botão voltar (ou o gesto de voltar) várias vezes.
   Esperado: nada acontece; o app não fecha nem sai para outra tela.
 - Abra um atalho (ex.: Câmera) e volte com o botão voltar: deve retornar à tela inicial do app.
-- Toque em "Isso é golpe?" e aperte voltar: deve voltar à tela inicial (o voltar só fica preso na tela inicial).
+- Toque e segure o relógio (abre o painel de demo) e aperte voltar: deve voltar à tela inicial (o voltar só fica preso na tela inicial).
 
 ### (h) Negar notificações: a ligação toca sem silenciar
 
@@ -152,9 +152,9 @@ Regra "avisar". Faça duas ligações.
 
 ### Preparação do bloqueio de telas (uma vez, depois da proteção)
 
-1. Ao terminar os 5 passos da proteção, a primeira execução mostra "Prender o celular no app".
+1. Ao terminar os 7 passos da proteção, a primeira execução mostra "Prender o celular no app".
    Toque em "Prender o celular": abre a tela de Acessibilidade do Android (no Samsung, com "Aplicativos instalados" destacado).
-   Toque em "Aplicativos instalados" > "App família", ligue a chave e volte.
+   Toque em "Aplicativos instalados" > "App família: prender o celular", ligue a chave e volte.
 2. No Android 13+, o Android pode não deixar ligar ("configuração restrita"), porque o app foi instalado por APK.
    Nesse caso, ao voltar o app mostra a ajuda e o botão "Abrir informações". Na tela de informações do app,
    toque em ⋮ (três pontinhos) > "Permitir configurações restritas", confirme e repita o passo 1.
@@ -241,6 +241,110 @@ Com o bloqueio ligado, a partir da tela inicial:
 - Confira a porcentagem da faixa com a do Android; o ícone enche na mesma proporção.
 - Com 15% ou menos e sem cabo: a faixa fica escura e diz "Carregar".
 - Ligue o cabo: aparece "Carregando", com um raio no ícone, mesmo com a bateria fraca.
+## Modo responsável (issue #5)
+
+O celular testado fica no modo **idoso**. O lado do **responsável** pode ser outro celular Android
+(qualquer um com Android 10+, sem permissões especiais) ou o script `apps/api/scripts/responsavel.ts`,
+que faz o papel do responsável pelo terminal. Com o script, basta um celular (mais o celular de teste para ligar).
+
+### Subir a API no computador
+
+```bash
+# Postgres. Se a porta 5432 estiver livre: docker compose up -d
+# Se não (ex.: PostgreSQL instalado no sistema), um container na 5433:
+docker run -d --name sapos-db -p 127.0.0.1:5433:5432 \
+  -e POSTGRES_USER=sapos -e POSTGRES_PASSWORD=sapos -e POSTGRES_DB=sapos \
+  -v sapos-dados:/var/lib/postgresql/data postgres:17      # depois: docker start sapos-db
+
+cp apps/api/.env.example apps/api/.env   # na 5433, troque a porta em DATABASE_URL
+pnpm --filter @sapos/regras build && pnpm --filter @sapos/contratos build
+pnpm --filter api exec prisma migrate deploy
+pnpm --filter api db:seed
+pnpm --filter api start:dev              # API em http://localhost:3000
+```
+
+### Ligar o celular à API
+
+O endereço entra no app na hora do build (`EXPO_PUBLIC_API_URL`): trocar o endereço pede reiniciar o Metro
+(desenvolvimento) ou gerar o APK de novo (release).
+
+**Opção 1: cabo USB, build de desenvolvimento (recomendada para o primeiro teste).** O build de desenvolvimento aceita `http://`.
+
+```bash
+echo 'EXPO_PUBLIC_API_URL=http://localhost:3000' > apps/mobile/.env
+adb reverse tcp:3000 tcp:3000            # o "localhost" do celular vira o do computador
+adb reverse tcp:8081 tcp:8081
+cd apps/mobile && npx expo run:android --device    # depois: npx expo start --dev-client
+```
+
+O `adb reverse` some quando o cabo sai: rode de novo ao reconectar.
+
+**Opção 2: sem cabo, build release.** O APK release só fala HTTPS. Exponha a API com um túnel HTTPS temporário
+(ex.: `cloudflared tunnel --url http://localhost:3000`, que imprime um endereço `https://….trycloudflare.com`;
+só dados sintéticos passam por ele) ou use a API publicada na VPS, se ela já tiver este código.
+
+```bash
+EXPO_PUBLIC_API_URL=https://<endereço do túnel> npx expo run:android --variant release --device
+```
+
+### O script do responsável
+
+De `apps/api`, com a API no ar (`API_URL` muda o endereço; padrão `http://localhost:3000`):
+
+```bash
+pnpm exec tsx scripts/responsavel.ts aceitar <código> Mãe   # pareia com o código que o celular mostra
+pnpm exec tsx scripts/responsavel.ts painel                 # o que o painel mostraria
+pnpm exec tsx scripts/responsavel.ts detalhe                # estado da proteção e eventos de hoje
+pnpm exec tsx scripts/responsavel.ts regra bloquear         # muda a regra à distância
+pnpm exec tsx scripts/responsavel.ts barrar +5511900000020  # acrescenta um número extra
+pnpm exec tsx scripts/responsavel.ts esquecer               # apaga a sessão do script
+```
+
+### Passos
+
+Faça a "Preparação" acima antes (inclusive cadastrar o número do celular de teste), mas **antes de parear**:
+depois de pareado, a regra só muda pela família.
+
+#### (i) Escolher o modo e parear
+
+- Instalação nova (ou dados do app apagados): ao abrir, aparece "Quem vai usar este celular?".
+  Toque em "Este celular é de quem vou proteger".
+- Esperado: abre "Mostre este número para quem cuida de você" com 6 números em dois grupos e "Vale por 10 minutos".
+- No responsável (celular ou `aceitar <código> Mãe`), digite o código.
+- Esperado: em até ~3 s o celular do idoso mostra "Pronto! Sua família já acompanha você." e segue para a
+  primeira execução. O apelido ("Mãe") nunca aparece no celular do idoso.
+- Abra o app de novo: vai direto para a tela inicial, sem perguntar o modo outra vez.
+
+#### (ii) Ver a proteção à distância
+
+- Com o app do idoso na frente por ~1 min, olhe o painel (`painel` no script).
+- Esperado: "Visto há pouco" / `vistoEm` recente; estado com as 4 permissões iguais às do painel de demonstração.
+
+#### (iii) Barrar à distância
+
+- No responsável, "Ligações suspeitas" > "Barrar sem tocar" > "Mandar para o celular" (ou `regra bloquear`).
+- Deixe o app do idoso na frente (ou abra-o): a regra chega em até ~1 min. No painel de demonstração, "Regra: bloquear"
+  e "Quem muda é a família".
+- Ligue do celular de teste.
+- Esperado: a ligação cai sem tocar. No responsável, "O que aconteceu" mostra "Ligação de golpe barrada" (até ~1 min depois).
+
+#### (iv) Aviso e resposta
+
+- Volte a regra para "avisar" pelo responsável (`regra avisar`) e espere chegar.
+- Ligue do celular de teste e toque em "Não atender".
+- Esperado: no responsável, "Ligação de golpe avisada · Finge ser do banco · não atendeu" e "1 golpe barrado hoje"
+  (ou mais) no painel.
+
+#### (v) Proteção desligada
+
+- No idoso, desligue as notificações do app nas configurações do Android e volte ao app.
+- Esperado: em até ~1 min o painel mostra "Aviso de golpe desligado", e o detalhe lista
+  "Aviso na tela quando o telefone toca" como pendente.
+
+#### (vi) Responsável sem internet
+
+- Só com um segundo celular no modo responsável: abra o painel, desligue o Wi-Fi e os dados dele e espere 30 s.
+- Esperado: os cartões continuam na tela e aparece "Sem internet. Mostrando o que veio às HH:MM.".
 
 ## Resultados
 
@@ -264,3 +368,9 @@ Uma linha por passo. Preencher "Resultado" com OK / FALHOU / PARCIAL.
 | n | Alarmes | | |
 | o | Bateria | | |
 | — | Android 10 (Wi-Fi por sugestão) | não testado | Sem aparelho com Android 10 na equipe. A sugestão pede aprovação numa notificação, que o vigia fecha: esperar "Não deu certo" mesmo com a senha certa. |
+| i | Escolher o modo e parear | | |
+| ii | Ver a proteção à distância | | |
+| iii | Barrar à distância | | |
+| iv | Aviso e resposta | | |
+| v | Proteção desligada | | |
+| vi | Responsável sem internet | | |

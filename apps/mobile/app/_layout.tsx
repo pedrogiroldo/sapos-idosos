@@ -7,7 +7,11 @@ import { FONTES } from '../src/temaSenior';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+import { useSincronizacaoIdoso } from '../src/sincronizacao';
+
 export default function RootLayout() {
+  // Só envia algo no modo idoso, depois de pareado (sincronizar() confere os dois).
+  useSincronizacaoIdoso();
   const [carregou, erro] = useFonts(FONTES);
   const pronto = carregou || erro !== null;
 

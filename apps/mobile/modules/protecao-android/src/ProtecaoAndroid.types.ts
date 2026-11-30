@@ -1,11 +1,6 @@
-export type TipoGolpe =
-  | 'falso_banco'
-  | 'falso_parente'
-  | 'falso_inss'
-  | 'pix_urgente'
-  | 'codigo_verificacao'
-  | 'link_falso'
-  | 'outro';
+import type { TipoGolpe } from '@sapos/regras';
+
+export type { TipoGolpe };
 
 export type Regra = 'avisar' | 'bloquear';
 
@@ -29,7 +24,13 @@ export type RedeWifi = { nome: string; nivel: 1 | 2 | 3; comSenha: boolean; atua
 
 export type ResultadoSalvar = 'salva' | 'cancelada' | 'falhou';
 
-export type EstadoBloqueio = { vigiaLigado: boolean; ativo: boolean };
+/** Vigia (acessibilidade) que prende o celular nas telas do app. */
+export type EstadoVigia = { vigiaLigado: boolean; ativo: boolean };
 
 /** Internet do chip (dados móveis). */
 export type DadosMoveis = 'ligada' | 'desligada' | 'semChip';
+
+/** Bloqueio de mensagens: golpe pausou WhatsApp, Facebook e SMS até o responsável liberar. */
+export type EstadoBloqueio = { bloqueado: boolean; motivo: string | null; frase: string | null };
+
+export type ResultadoLiberar = 'liberado' | 'codigo_errado' | 'travado';
