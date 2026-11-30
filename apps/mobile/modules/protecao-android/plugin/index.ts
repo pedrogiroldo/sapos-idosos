@@ -10,7 +10,22 @@ const PERMISSOES = [
   'android.permission.POST_NOTIFICATIONS',
   'android.permission.ANSWER_PHONE_CALLS',
   'android.permission.CALL_PHONE',
+  // Alarmes próprios.
+  'android.permission.USE_EXACT_ALARM',
+  'android.permission.RECEIVE_BOOT_COMPLETED',
+  'android.permission.FOREGROUND_SERVICE',
+  'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
 ];
+
+const PACOTE = 'com.saposidosos.protecao.';
+
+type Componente = { $: Record<string, string>; 'intent-filter'?: FiltroIntent[] };
+
+/** Troca (ou acrescenta) o componente com o mesmo android:name, para o plugin poder rodar duas vezes. */
+function registrar(lista: Componente[] | undefined, componente: Componente): Componente[] {
+  const nome = componente.$['android:name'];
+  return [...(lista ?? []).filter((c) => c.$['android:name'] !== nome), componente];
+}
 
 const nome = (valor: string) => ({ $: { 'android:name': valor } });
 
@@ -49,14 +64,47 @@ export function aplicarManifesto(manifesto: Manifesto): Manifesto {
   if (!jaTem) {
     consultas[0].package = [...(consultas[0].package ?? []), { $: { 'android:name': 'com.whatsapp' } }];
   }
-  // Para o app descobrir a câmera de vídeo e o app de alarmes (Android 11+).
-  for (const acao of ['android.media.action.VIDEO_CAPTURE', 'android.intent.action.SHOW_ALARMS']) {
+  // Para o app descobrir a câmera de vídeo (Android 11+).
+  for (const acao of ['android.media.action.VIDEO_CAPTURE']) {
     const jaTemAcao = consultas.some((q) =>
       (q.intent ?? []).some((i) => (i.action ?? []).some((a) => a.$['android:name'] === acao)),
     );
     if (!jaTemAcao) consultas[0].intent = [...(consultas[0].intent ?? []), { action: [nome(acao)] }];
   }
   raiz.queries = consultas;
+
+  // Até o Android 12 o alarme exato pede SCHEDULE_EXACT_ALARM; do 13 em diante vale USE_EXACT_ALARM.
+  const permissoes = (manifesto.manifest['uses-permission'] ?? []).filter(
+    (p) => p.$['android:name'] !== 'android.permission.SCHEDULE_EXACT_ALARM',
+  );
+  permissoes.push({
+    $: { 'android:name': 'android.permission.SCHEDULE_EXACT_ALARM', 'android:maxSdkVersion': '32' },
+  } as (typeof permissoes)[number]);
+  manifesto.manifest['uses-permission'] = permissoes;
+
+  const appComp = app as unknown as { receiver?: Componente[]; service?: Componente[] };
+  appComp.receiver = registrar(appComp.receiver, {
+    $: { 'android:name': `${PACOTE}AlarmeReceiver`, 'android:exported': 'false' },
+  });
+  appComp.receiver = registrar(appComp.receiver, {
+    $: { 'android:name': `${PACOTE}ReagendarReceiver`, 'android:exported': 'true' },
+    'intent-filter': [
+      {
+        action: [
+          nome('android.intent.action.BOOT_COMPLETED'),
+          nome('android.intent.action.TIME_SET'),
+          nome('android.intent.action.TIMEZONE_CHANGED'),
+        ],
+      },
+    ],
+  });
+  appComp.service = registrar(appComp.service, {
+    $: {
+      'android:name': `${PACOTE}AlarmeSomService`,
+      'android:exported': 'false',
+      'android:foregroundServiceType': 'mediaPlayback',
+    },
+  });
 
   return manifesto;
 }

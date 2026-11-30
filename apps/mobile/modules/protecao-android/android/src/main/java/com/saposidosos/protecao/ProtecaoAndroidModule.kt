@@ -33,6 +33,15 @@ class ContatoRecord : Record {
   @Field var relacao: String? = null
 }
 
+class AlarmeRecord : Record {
+  @Field var id: String = ""
+  @Field var hora: Int = 0
+  @Field var minuto: Int = 0
+  @Field var repetir: String = "todoDia"
+  @Field var dias: List<Int> = emptyList()
+  @Field var ligado: Boolean = true
+}
+
 class ProtecaoAndroidModule : Module() {
   private var pedidoPapel: Promise? = null
 
@@ -180,6 +189,38 @@ class ProtecaoAndroidModule : Module() {
         Log.w(TAG, "Não foi possível mudar a lanterna", e)
         false
       }
+    }
+
+    Function("alarmes") {
+      AlarmesLocais.abrir(context).lista().map { a ->
+        AlarmeRecord().apply {
+          id = a.id
+          hora = a.hora
+          minuto = a.minuto
+          repetir = a.repetir
+          dias = a.dias
+          ligado = a.ligado
+        }
+      }
+    }
+
+    // Grava e reagenda. false se o Android não deixa agendar ou se a lista foi recusada.
+    Function("gravarAlarmes") { lista: List<AlarmeRecord> ->
+      if (!AgendadorAlarmes.podeAgendar(context)) return@Function false
+      val ok = AlarmesLocais.abrir(context)
+        .gravar(lista.map { AlarmeLocal(it.id, it.hora, it.minuto, it.repetir, it.dias, it.ligado) })
+      if (ok) AgendadorAlarmes.reagendarTodos(context)
+      ok
+    }
+
+    Function("podeAgendarAlarmes") { AgendadorAlarmes.podeAgendar(context) }
+
+    Function("pararAlarme") { AlarmeSomService.parar(context) }
+
+    Function("adiarAlarme") {
+      val id = AlarmeSomService.idTocando()
+      AlarmeSomService.parar(context)
+      if (id != null) AgendadorAlarmes.adiar(context, id)
     }
 
     // 0 a 4; -1 quando não dá para ler.

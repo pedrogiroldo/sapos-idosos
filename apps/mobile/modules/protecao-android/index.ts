@@ -1,8 +1,8 @@
 // O alerta de ligação abre `saposidosos://alerta-ligacao?numero=<E.164>&tipo=<TipoGolpe>`.
 import Nativo from './src/ProtecaoAndroidModule';
-import type { Contato, NumeroGolpe, Regra, TipoGolpe } from './src/ProtecaoAndroid.types';
+import type { Alarme, Contato, NumeroGolpe, Regra, TipoGolpe } from './src/ProtecaoAndroid.types';
 
-export type { Contato, NumeroGolpe, Regra, TipoGolpe } from './src/ProtecaoAndroid.types';
+export type { Alarme, Contato, NumeroGolpe, Regra, Repeticao, TipoGolpe } from './src/ProtecaoAndroid.types';
 
 export const temPapelTriagem = (): boolean => Nativo.temPapelTriagem();
 export const pedirPapelTriagem = (): Promise<boolean> => Nativo.pedirPapelTriagem();
@@ -27,3 +27,8 @@ export const gravarContatos = (lista: Contato[]): boolean => Nativo.gravarContat
 export const lanternaDisponivel = (): boolean => Nativo.lanternaDisponivel();
 export const definirLanterna = (acesa: boolean): boolean => Nativo.definirLanterna(acesa);
 export const nivelSinal = (): number => Nativo.nivelSinal();
+export const alarmes = (): Alarme[] => Nativo.alarmes();
+export const gravarAlarmes = (lista: Alarme[]): boolean => Nativo.gravarAlarmes(lista);
+export const podeAgendarAlarmes = (): boolean => Nativo.podeAgendarAlarmes();
+export const pararAlarme = (): void => Nativo.pararAlarme();
+export const adiarAlarme = (): void => Nativo.adiarAlarme();

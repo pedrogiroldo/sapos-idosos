@@ -81,7 +81,9 @@ describe('plugin protecao-android', () => {
   it('não duplica nada quando aplicado duas vezes', () => {
     const manifesto = aplicarManifesto(aplicarManifesto(manifestoMinimo()));
     const app = manifesto.manifest.application![0];
-    expect(app.service).toHaveLength(1);
+    expect(
+      (app.service ?? []).filter((s) => s.$['android:name'] === 'com.saposidosos.protecao.TriagemService'),
+    ).toHaveLength(1);
     const permissoes = nomes(manifesto.manifest['uses-permission']);
     expect(new Set(permissoes).size).toBe(permissoes.length);
     const filtrosHome = (app.activity![0]['intent-filter'] ?? []).filter((f) =>
@@ -98,13 +100,60 @@ describe('plugin protecao-android', () => {
     expect(pacotes).toHaveLength(1);
   });
 
-  it('declara em queries as ações de câmera de vídeo e alarmes, mantendo o WhatsApp', () => {
+  it('declara em queries a câmera de vídeo, mantendo o WhatsApp, sem o relógio', () => {
     const uma = aplicarManifesto(manifestoMinimo());
     const duas = aplicarManifesto(uma);
     const texto = JSON.stringify((duas.manifest as unknown as { queries: unknown[] }).queries);
     expect(texto.match(/"android:name":"android\.media\.action\.VIDEO_CAPTURE"/g)).toHaveLength(1);
     expect(texto).not.toContain('VIDEO_CAMERA');
-    expect(texto.match(/"android:name":"android\.intent\.action\.SHOW_ALARMS"/g)).toHaveLength(1);
+    expect(texto).not.toContain('SHOW_ALARMS');
     expect(texto).toContain('com.whatsapp');
+  });
+
+  describe('alarmes', () => {
+    const R = 'com.saposidosos.protecao.';
+    it('registra alarmes no manifesto', () => {
+      const m = aplicarManifesto(manifestoMinimo()).manifest;
+      const permissoes = m['uses-permission'] ?? [];
+      expect(nomes(permissoes)).toEqual(
+        expect.arrayContaining([
+          'android.permission.USE_EXACT_ALARM',
+          'android.permission.SCHEDULE_EXACT_ALARM',
+          'android.permission.RECEIVE_BOOT_COMPLETED',
+          'android.permission.FOREGROUND_SERVICE',
+          'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
+        ]),
+      );
+      const agendar = permissoes.find((p) => p.$['android:name'] === 'android.permission.SCHEDULE_EXACT_ALARM')!;
+      expect((agendar.$ as Record<string, string>)['android:maxSdkVersion']).toBe('32');
+
+      const app = m.application![0];
+      const receptores = app.receiver ?? [];
+      const disparo = receptores.find((r) => r.$['android:name'] === `${R}AlarmeReceiver`)!;
+      expect(disparo.$['android:exported']).toBe('false');
+      const reagendar = receptores.find((r) => r.$['android:name'] === `${R}ReagendarReceiver`)!;
+      expect(reagendar.$['android:exported']).toBe('true');
+      expect((reagendar['intent-filter'] ?? []).flatMap((f) => nomes(f.action))).toEqual(
+        expect.arrayContaining([
+          'android.intent.action.BOOT_COMPLETED',
+          'android.intent.action.TIME_SET',
+          'android.intent.action.TIMEZONE_CHANGED',
+        ]),
+      );
+      const som = (app.service ?? []).find((s) => s.$['android:name'] === `${R}AlarmeSomService`)!;
+      expect((som.$ as Record<string, string>)['android:foregroundServiceType']).toBe('mediaPlayback');
+    });
+
+    it('não duplica ao aplicar duas vezes', () => {
+      const m = aplicarManifesto(aplicarManifesto(manifestoMinimo())).manifest;
+      const app = m.application![0];
+      const contar = (lista: { $: { 'android:name': string } }[] | undefined, nome: string) =>
+        (lista ?? []).filter((i) => i.$['android:name'] === nome).length;
+      expect(contar(app.receiver, `${R}AlarmeReceiver`)).toBe(1);
+      expect(contar(app.receiver, `${R}ReagendarReceiver`)).toBe(1);
+      expect(contar(app.service, `${R}AlarmeSomService`)).toBe(1);
+      expect(contar(m['uses-permission'], 'android.permission.USE_EXACT_ALARM')).toBe(1);
+      expect(contar(m['uses-permission'], 'android.permission.SCHEDULE_EXACT_ALARM')).toBe(1);
+    });
   });
 });
