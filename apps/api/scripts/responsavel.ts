@@ -1,6 +1,7 @@
 // Faz o papel do celular do responsável pelo terminal, para testar o modo responsável com um celular só.
 // Uso (de apps/api): pnpm exec tsx scripts/responsavel.ts <comando>
 //   aceitar <codigo> <apelido>   painel   detalhe   eventos   regra <avisar|bloquear>   barrar <+55...>
+//   codigo   trocar-codigo   (código de destravar o celular do idoso)
 // API_URL muda o endereço (padrão http://localhost:3000). A sessão fica num arquivo temporário.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -67,11 +68,17 @@ async function main() {
       else config.numerosExtras = [...new Set([...config.numerosExtras, args[0]])];
       return mostrar((await chamar(`/acompanhados/${id}/config`, 'PUT', config)).json);
     }
+    case 'codigo':
+      return console.log(`Código para destravar: ${(await chamar(`/acompanhados/${idoso(e)}`)).json.codigoDestravar}`);
+    case 'trocar-codigo':
+      return console.log(
+        `Código novo: ${(await chamar(`/acompanhados/${idoso(e)}/codigo-destravar`, 'POST')).json.codigoDestravar}`,
+      );
     case 'esquecer':
       gravar({});
       return console.log('Sessão apagada.');
     default:
-      console.log('Comandos: aceitar <codigo> <apelido> | painel | detalhe | eventos | regra <avisar|bloquear> | barrar <+55...> | esquecer');
+      console.log('Comandos: aceitar <codigo> <apelido> | painel | detalhe | eventos | regra <avisar|bloquear> | barrar <+55...> | codigo | trocar-codigo | esquecer');
   }
 }
 

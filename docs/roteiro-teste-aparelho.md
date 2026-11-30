@@ -325,6 +325,8 @@ pnpm exec tsx scripts/responsavel.ts painel                 # o que o painel mos
 pnpm exec tsx scripts/responsavel.ts detalhe                # estado da proteção e eventos de hoje
 pnpm exec tsx scripts/responsavel.ts regra bloquear         # muda a regra à distância
 pnpm exec tsx scripts/responsavel.ts barrar +5511900000020  # acrescenta um número extra
+pnpm exec tsx scripts/responsavel.ts codigo                 # código para destravar o celular do idoso
+pnpm exec tsx scripts/responsavel.ts trocar-codigo          # sorteia um código novo
 pnpm exec tsx scripts/responsavel.ts esquecer               # apaga a sessão do script
 ```
 
