@@ -24,17 +24,29 @@ const SEM_CERTEZA_IA: ResultadoVerificacao = {
 };
 
 let relogio = 0;
+let esperas: number[] = [];
 function acoes(
   fetch?: jest.Mock,
   bloqueou = true,
 ): Acoes & { bloquear: jest.Mock; registrar: jest.Mock } {
-  return { bloquear: jest.fn(() => bloqueou), registrar: jest.fn(), agora: () => relogio, fetch };
+  return {
+    bloquear: jest.fn(() => bloqueou),
+    registrar: jest.fn(),
+    agora: () => relogio,
+    // Esperar adianta o relógio de mentira (sem timers de verdade).
+    esperar: async (ms: number) => {
+      esperas.push(ms);
+      relogio += ms;
+    },
+    fetch,
+  };
 }
 // `chaves`: identidade de cada mensagem do contexto (texto + horário da bolha), vinda do leitor.
 const chave = (t: string) => `21:00|${t}`;
 const novas = (...m: string[]) => ({ novas: [m[m.length - 1]], contexto: m, chaves: m.map(chave), conversa: CONVERSA });
 
 beforeEach(() => {
+  esperas = [];
   process.env.EXPO_PUBLIC_API_URL = 'https://api.teste';
   relogio = 1_000_000;
   reiniciarLimiteIa();
@@ -110,14 +122,26 @@ test('parece seguro da IA: não bloqueia', async () => {
   expect(a.bloquear).not.toHaveBeenCalled();
 });
 
-test('segunda chamada à IA em menos de 10 s não sai', async () => {
+// Antes a mensagem que chegava dentro dos 10 s era descartada para sempre (code review, 30/11):
+// agora espera a vez e vai para a IA.
+test('mensagem que chega 5 s depois espera a vez e vai para a IA', async () => {
   const fetch = jest.fn(() => respostaJson(SEM_CERTEZA_IA));
   await analisarMensagens(novas('É urgente, responde logo'), acoes(fetch));
   relogio += 5_000;
   await analisarMensagens(novas('Responde, é urgente!'), acoes(fetch));
-  expect(fetch).toHaveBeenCalledTimes(1);
-  relogio += 10_000;
-  await analisarMensagens(novas('Urgente, me responde agora'), acoes(fetch));
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(esperas).toEqual([5_000]);
+});
+
+test('fila de mais de 15 s na IA: a mensagem fica só com as regras', async () => {
+  const fetch = jest.fn(() => respostaJson(SEM_CERTEZA_IA));
+  // Três análises ao mesmo tempo reservam 0 s, 10 s e 20 s: a terceira passa do teto de 15 s.
+  const agora = relogio;
+  await Promise.all([
+    analisarMensagens(novas('É urgente, responde logo'), { ...acoes(fetch), agora: () => agora, esperar: async () => undefined }),
+    analisarMensagens(novas('Responde, é urgente!'), { ...acoes(fetch), agora: () => agora, esperar: async () => undefined }),
+    analisarMensagens(novas('Urgente, me responde agora'), { ...acoes(fetch), agora: () => agora, esperar: async () => undefined }),
+  ]);
   expect(fetch).toHaveBeenCalledTimes(2);
 });
 

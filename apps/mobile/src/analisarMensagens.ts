@@ -21,15 +21,30 @@ export type Acoes = {
   /** Põe o evento na fila que vai para a família na próxima sincronização. */
   registrar(evento: Evento): void;
   agora(): number;
+  /** Espera `ms` (nos testes, sem timers de verdade). */
+  esperar?(ms: number): Promise<void>;
   fetch?: typeof fetch;
 };
 
+// No máximo uma chamada à IA a cada 10 s. Quem chega antes espera a vez (antes era descartado e a
+// mensagem nunca era analisada); a espera vai até 15 s, para caber nos 30 s da tarefa em segundo plano.
 const INTERVALO_IA_MS = 10_000;
+const ESPERA_MAXIMA_MS = 15_000;
 let ultimaIa = Number.NEGATIVE_INFINITY;
 
 export const reiniciarLimiteIa = (): void => {
   ultimaIa = Number.NEGATIVE_INFINITY;
 };
+
+const esperarDeVerdade = (ms: number) => new Promise<void>((pronto) => setTimeout(pronto, ms));
+
+/** Reserva o próximo horário livre da IA; devolve quanto esperar, ou null se a fila passa do teto. */
+function reservarIa(agora: number): number | null {
+  const horario = Math.max(agora, ultimaIa + INTERVALO_IA_MS);
+  if (horario - agora > ESPERA_MAXIMA_MS) return null;
+  ultimaIa = horario;
+  return horario - agora;
+}
 
 const temSinal = (texto: string) => extrairSinais(texto).length > 0;
 
@@ -60,9 +75,9 @@ export async function analisarMensagens(p: Pedido, acoes: Acoes): Promise<void> 
       return;
     }
 
-    const agora = acoes.agora();
-    if (agora - ultimaIa < INTERVALO_IA_MS) return;
-    ultimaIa = agora;
+    const espera = reservarIa(acoes.agora());
+    if (espera === null) return;
+    if (espera > 0) await (acoes.esperar ?? esperarDeVerdade)(espera);
     // Para a IA vão só as mensagens do contexto que têm sinal (já mascaradas).
     const resultado = await verificar(contexto.filter(temSinal).join('\n'), { fetch: acoes.fetch });
     // Golpe da IA também bloqueia: ela entende gírias e jeitos de falar fora do dicionário.
