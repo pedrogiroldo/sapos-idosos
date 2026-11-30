@@ -17,6 +17,9 @@ import { gravarConfigLocal, lerConfigLocal } from './configLocal';
 import { estadoPermissoes } from './estadoPermissoes';
 import { lerModo, lerPareado } from './modo';
 
+// Com o idoso olhando o celular, a mudança do responsável aparece em até 10 s.
+// Em segundo plano o ritmo volta a 60 s (o Android já segura o app com a tela apagada).
+const INTERVALO_NA_FRENTE_MS = 10_000;
 const INTERVALO_MS = 60_000;
 
 export type ResultadoSincronizacao = 'ok' | 'nao_pareado' | 'falhou';
@@ -82,13 +85,19 @@ export function sincronizar(): Promise<ResultadoSincronizacao> {
   return emAndamento;
 }
 
-/** Sincroniza ao abrir, ao voltar para a frente e a cada 60 s. Nunca mostra nada ao idoso. */
+/** Sincroniza ao abrir, ao voltar para a frente e a cada 10 s (na frente) ou 60 s (em segundo plano). Nunca mostra nada ao idoso. */
 export function useSincronizacaoIdoso(): void {
   useEffect(() => {
+    let intervalo: ReturnType<typeof setInterval> | undefined;
+    const ritmo = (estado: string | null | undefined) => {
+      clearInterval(intervalo);
+      intervalo = setInterval(sincronizar, estado === 'active' ? INTERVALO_NA_FRENTE_MS : INTERVALO_MS);
+    };
     sincronizar();
-    const intervalo = setInterval(sincronizar, INTERVALO_MS);
+    ritmo(AppState.currentState);
     const assinatura = AppState.addEventListener('change', (s) => {
       if (s === 'active') sincronizar();
+      ritmo(s);
     });
     return () => {
       clearInterval(intervalo);

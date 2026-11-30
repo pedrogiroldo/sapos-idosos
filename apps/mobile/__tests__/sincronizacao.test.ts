@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState } from 'react-native';
 import { act, renderHook } from '@testing-library/react-native';
 import type { ConfigIdoso } from '@sapos/contratos';
 
@@ -124,19 +125,58 @@ describe('sincronizar', () => {
 });
 
 describe('useSincronizacaoIdoso', () => {
-  it('sincroniza ao montar e a cada 60 s', async () => {
+  // A mudança do responsável (funções, contatos, regra) aparece em até 10 s enquanto o idoso olha o
+  // celular; em segundo plano o ritmo volta a 60 s (o Android já segura o app com a tela apagada).
+  let ouvinte: (estado: string) => void = () => undefined;
+  beforeEach(() => {
     jest.useFakeTimers();
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_, f) => {
+      ouvinte = f as typeof ouvinte;
+      return { remove: jest.fn() };
+    });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  const passar = (ms: number) => act(async () => {
+    await jest.advanceTimersByTimeAsync(ms);
+  });
+
+  it('com o app na frente, sincroniza ao montar e a cada 10 s', async () => {
+    Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
     await marcarPareado();
     await renderHook(() => useSincronizacaoIdoso());
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(0);
-    });
+    await passar(0);
     expect(api).toHaveBeenCalledTimes(1);
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(60_000);
-    });
+    await passar(10_000);
     expect(api).toHaveBeenCalledTimes(2);
-    jest.useRealTimers();
+    await passar(10_000);
+    expect(api).toHaveBeenCalledTimes(3);
+  });
+
+  it('em segundo plano, volta para a cada 60 s', async () => {
+    Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
+    await marcarPareado();
+    await renderHook(() => useSincronizacaoIdoso());
+    await passar(0);
+    await act(async () => ouvinte('background'));
+    const antes = (api as jest.Mock).mock.calls.length;
+    await passar(30_000);
+    expect(api).toHaveBeenCalledTimes(antes);
+    await passar(30_000);
+    expect(api).toHaveBeenCalledTimes(antes + 1);
+  });
+
+  it('ao voltar para a frente, sincroniza na hora e volta aos 10 s', async () => {
+    Object.defineProperty(AppState, 'currentState', { value: 'background', configurable: true });
+    await marcarPareado();
+    await renderHook(() => useSincronizacaoIdoso());
+    await passar(0);
+    const antes = (api as jest.Mock).mock.calls.length;
+    await act(async () => ouvinte('active'));
+    await passar(0);
+    expect(api).toHaveBeenCalledTimes(antes + 1);
+    await passar(10_000);
+    expect(api).toHaveBeenCalledTimes(antes + 2);
   });
 });
 
