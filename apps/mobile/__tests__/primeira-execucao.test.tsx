@@ -1,11 +1,13 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import * as IntentLauncher from 'expo-intent-launcher';
-import { AppState, Linking, PermissionsAndroid, Platform } from 'react-native';
+import { AppState, Linking, PermissionsAndroid, Platform, StyleSheet, useColorScheme } from 'react-native';
 
 import PrimeiraExecucao, { reiniciarPassoBloqueio } from '../app/primeira-execucao';
 import * as nativo from '../modules/protecao-android';
 import { estadoPermissoes, proximaPendente, reiniciarEstadoDaExecucao } from '../src/estadoPermissoes';
+
+jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: jest.fn(() => 'light') }));
 
 const mockRedirect = jest.fn();
 jest.mock('expo-router', () => ({
@@ -65,6 +67,25 @@ describe('proximaPendente', () => {
 });
 
 describe('primeira execução', () => {
+  it.each([
+    ['telaInicial', 'Passo 1 de 5'],
+    ['avisar', 'Passo 3 de 5'],
+    ['telefone', 'Passo 5 de 5'],
+  ] as const)('passo %s mostra "%s"', async (passo, contador) => {
+    definir({ ...todos, [passo]: false });
+    await render(<PrimeiraExecucao />);
+    expect(await screen.findByText(contador)).toBeTruthy();
+    expect(screen.getByText('Vamos proteger seu celular')).toBeTruthy();
+  });
+
+  it('fica clara no modo escuro, no visual do launcher', async () => {
+    (useColorScheme as jest.Mock).mockReturnValue('dark');
+    definir({ ...todos, telaInicial: false });
+    await render(<PrimeiraExecucao />);
+    const tela = await screen.findByTestId('tela-protecao');
+    expect(StyleSheet.flatten(tela.props.style).backgroundColor).toBe('#F7F4EE');
+  });
+
   it.each([
     ['telaInicial', 'Usar como tela inicial'],
     ['triagem', 'Ativar aviso de golpe'],
@@ -283,6 +304,7 @@ describe('primeira execução', () => {
     it('com a proteção completa e o vigia desligado, mostra o passo', async () => {
       await render(<PrimeiraExecucao />);
       expect(await screen.findByText('Prender o celular no app')).toBeTruthy();
+      expect(screen.getByText('Último passo')).toBeTruthy();
       await fireEvent.press(screen.getByText('Prender o celular'));
       expect(nativo.abrirAcessibilidade).toHaveBeenCalled();
       expect(mockRedirect).not.toHaveBeenCalled();
@@ -296,7 +318,7 @@ describe('primeira execução', () => {
       await act(async () => aoMudar.forEach((f) => f('active')));
       expect(
         await screen.findByText(
-          'Se o celular não deixou: toque em Abrir informações, depois nos três pontinhos e em Permitir configurações restritas.',
+          'O celular não deixou? Toque em Abrir informações, depois nos três pontinhos e em Permitir configurações restritas.',
         ),
       ).toBeTruthy();
       await fireEvent.press(screen.getByText('Abrir informações'));

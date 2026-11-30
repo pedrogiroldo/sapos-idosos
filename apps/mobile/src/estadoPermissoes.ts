@@ -35,7 +35,7 @@ export function reiniciarEstadoDaExecucao() {
 }
 
 // `telefone` fica por último: recusá-lo não pode travar os passos anti-golpe.
-const ORDEM: Passo[] = ['telaInicial', 'triagem', 'avisar', 'encerrar', 'telefone'];
+export const ORDEM: Passo[] = ['telaInicial', 'triagem', 'avisar', 'encerrar', 'telefone'];
 const TUDO_PENDENTE: EstadoPermissoes = {
   telaInicial: false,
   telefone: false,
