@@ -3,28 +3,24 @@ import {
   AlarmClock,
   ArrowRight,
   Camera,
-  Flashlight,
   Image as Foto,
   MessageCircle,
   Phone,
   Siren,
   Video,
-  Wifi,
-  WifiOff,
 } from 'lucide-react-native';
 import { useCallback, useContext, useEffect, useRef, useState, type ComponentType } from 'react';
 import { AppState, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
-import { estadoBloqueio, perdidaDeContato, type EstadoBloqueio } from '../modules/protecao-android';
+import { estadoBloqueio, type EstadoBloqueio } from '../modules/protecao-android';
 import { atalhos, type AtalhoId } from '../src/atalhos';
 import { AreaLiberar, QuadroBloqueio } from '../src/QuadroBloqueio';
 import { foiRestaurado, useVigia } from '../src/vigia';
-import { IconeBateria } from '../src/componentes/IconeBateria';
-import { BATERIA_FRACA, useEstadoCelular } from '../src/estadoCelular';
+import { formatarRelogio, useAgora } from '../src/agora';
+import { CartaoPerdida, usePerdida } from '../src/componentes/CartaoPerdida';
+import { FaixaCelular } from '../src/componentes/FaixaCelular';
 import { consumirPrimeiraVisita, proximaPendente, usePermissoes } from '../src/estadoPermissoes';
-import { corDoContato, inicial } from '../src/contatos';
-import { useLanterna } from '../src/lanterna';
 import { senior } from '../src/temaSenior';
 import { lerModo, lerPareado } from '../src/modo';
 
@@ -40,58 +36,6 @@ const ICONES: Record<AtalhoId, Icone> = {
   galeria: Foto,
   alarmes: AlarmClock,
 };
-
-const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-
-function useAgora() {
-  const [agora, setAgora] = useState(() => new Date());
-  useEffect(() => {
-    // Primeira batida no começo do próximo minuto, depois a cada 60s.
-    let intervalo: ReturnType<typeof setInterval> | undefined;
-    const atualizar = () => setAgora(new Date());
-    const espera = 60_000 - (Date.now() % 60_000);
-    const inicio = setTimeout(() => {
-      atualizar();
-      intervalo = setInterval(atualizar, 60_000);
-    }, espera);
-    return () => {
-      clearTimeout(inicio);
-      if (intervalo) clearInterval(intervalo);
-    };
-  }, []);
-  return agora;
-}
-
-// Uma parte da faixa do celular. `alerta` inverte as cores (preto com texto branco).
-function Parte({
-  Icone,
-  rotulo,
-  alerta,
-  fundo,
-  onPress,
-}: {
-  Icone: Icone;
-  rotulo: string;
-  alerta?: boolean;
-  fundo?: string;
-  /** Sem onPress a parte só mostra (a bateria). */
-  onPress?: () => void;
-}) {
-  const corTexto = alerta ? cor.inkInverse : cor.ink;
-  const Caixa = onPress ? Pressable : View;
-  return (
-    <Caixa
-      accessibilityRole={onPress ? 'button' : undefined}
-      onPress={onPress}
-      style={[styles.parte, { backgroundColor: alerta ? cor.ink : (fundo ?? 'transparent') }]}
-    >
-      <Icone size={28} color={corTexto} strokeWidth={2.2} />
-      <Text style={[texto.caption, { color: corTexto, fontFamily: texto.label.fontFamily }]}>
-        {rotulo}
-      </Text>
-    </Caixa>
-  );
-}
 
 const LIVRE: EstadoBloqueio = { bloqueado: false, motivo: null, frase: null };
 
@@ -138,60 +82,6 @@ function useSemParear(): boolean {
   return semParear;
 }
 
-type Perdida = { nome: string; numero: string; quantidade: number };
-
-// Perdida mais recente de um contato da lista; sem ela (ou se o nativo falhar) não há faixa.
-// Relê ao montar, ao ganhar foco e quando o app volta ao primeiro plano.
-function usePerdida(): Perdida | null {
-  const [perdida, setPerdida] = useState<Perdida | null>(null);
-  const reler = useCallback(() => {
-    try {
-      setPerdida(perdidaDeContato());
-    } catch {
-      setPerdida(null);
-    }
-  }, []);
-  useFocusEffect(reler);
-  useEffect(() => {
-    reler();
-    const assinatura = AppState.addEventListener('change', (s) => {
-      if (s === 'active') reler();
-    });
-    return () => assinatura.remove();
-  }, [reler]);
-  return perdida;
-}
-
-function FaixaPerdida({ perdida }: { perdida: Perdida }) {
-  const { nome, numero, quantidade } = perdida;
-  return (
-    <View style={styles.perdida}>
-      <View style={styles.perdidaQuem}>
-        <View style={[styles.perdidaInicial, { backgroundColor: corDoContato(numero) }]}>
-          <Text style={[texto.label, { color: cor.inkInverse }]}>{inicial(nome)}</Text>
-        </View>
-        <View style={styles.perdidaTextos}>
-          <Text numberOfLines={1} style={[texto.body, styles.perdidaNome]}>
-            {nome} ligou
-          </Text>
-          <Text style={[texto.caption, { color: cor.inkMuted }]}>
-            {quantidade > 1 ? `Você perdeu ${quantidade} ligações` : 'Você perdeu uma ligação'}
-          </Text>
-        </View>
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Ligar de volta para ${nome}`}
-        onPress={() => router.push({ pathname: '/ligar', params: { numero } })}
-        style={styles.perdidaBotao}
-      >
-        <Phone size={28} color={cor.inkInverse} strokeWidth={2.2} />
-        <Text style={styles.perdidaBotaoTexto}>Ligar de volta</Text>
-      </Pressable>
-    </View>
-  );
-}
-
 export default function Inicio() {
   const { estado } = usePermissoes();
   const { estado: bloqueio } = useVigia();
@@ -199,8 +89,6 @@ export default function Inicio() {
   const bloqueado = mensagens.estado.bloqueado;
   const perdida = usePerdida();
   const agora = useAgora();
-  const celular = useEstadoCelular();
-  const lanterna = useLanterna();
   const semParear = useSemParear();
   const redirecionar = useRef<boolean | null>(null);
   const abrindo = useRef(false);
@@ -226,14 +114,7 @@ export default function Inicio() {
   if (redirecionar.current === null) redirecionar.current = consumirPrimeiraVisita() && pendente && !bloqueioAtivo;
   if (redirecionar.current && pendente && !bloqueioAtivo) return <Redirect href="/primeira-execucao" />;
 
-  const hora = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  const data = maiuscula(
-    agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }),
-  );
-
-  const bateriaFraca =
-    !celular.carregando && celular.bateria !== null && celular.bateria <= BATERIA_FRACA;
-  const semInternet = celular.internet === 'nenhuma';
+  const { hora, data } = formatarRelogio(agora);
 
   const abrirAtalho = async (id: AtalhoId) => {
     if (abrindo.current) return; // ignora toque duplo enquanto abre
@@ -257,43 +138,7 @@ export default function Inicio() {
           <Text style={[texto.body, { color: cor.inkMuted }]}>{data}</Text>
         </View>
 
-        <View style={styles.faixa}>
-          <Parte
-            Icone={({ color }) => (
-              <IconeBateria
-                porcentagem={celular.bateria}
-                carregando={celular.carregando}
-                cor={color ?? cor.ink}
-                corRaio={bateriaFraca ? cor.ink : cor.surface}
-                largura={36}
-              />
-            )}
-            rotulo={
-              celular.carregando
-                ? 'Carregando'
-                : bateriaFraca
-                  ? 'Carregar'
-                  : celular.bateria === null
-                    ? 'Bateria'
-                    : `${celular.bateria}%`
-            }
-            alerta={bateriaFraca}
-          />
-          <Parte
-            Icone={semInternet ? WifiOff : Wifi}
-            rotulo={semInternet ? 'Sem internet' : 'Internet'}
-            alerta={semInternet}
-            onPress={() => router.push('/internet')}
-          />
-          {lanterna.disponivel ? (
-            <Parte
-              Icone={Flashlight}
-              rotulo={lanterna.acesa ? 'Acesa' : 'Lanterna'}
-              fundo={lanterna.acesa ? cor.lanternaAcesa : undefined}
-              onPress={lanterna.alternar}
-            />
-          ) : null}
-        </View>
+        <FaixaCelular abrirInternet={() => router.push('/internet')} />
 
         {pendente && bloqueioAtivo ? (
           <View style={[styles.protecao, styles.protecaoPendente]}>
@@ -309,7 +154,10 @@ export default function Inicio() {
             <ArrowRight size={32} color={cor.ink} strokeWidth={2.5} />
           </Pressable>
         ) : perdida ? (
-          <FaixaPerdida perdida={perdida} />
+          <CartaoPerdida
+            perdida={perdida}
+            aoLigar={() => router.push({ pathname: '/ligar', params: { numero: perdida.numero } })}
+          />
         ) : null}
 
         {bloqueado ? <QuadroBloqueio estado={mensagens.estado} /> : null}
@@ -367,23 +215,6 @@ const styles = StyleSheet.create({
     paddingBottom: espaco[5],
     gap: espaco[3],
   },
-  faixa: {
-    minHeight: tamanho.alvoMin + 4,
-    flexDirection: 'row',
-    backgroundColor: cor.surfaceRaised,
-    borderWidth: 2,
-    borderColor: cor.border,
-    borderRadius: raio.md,
-    overflow: 'hidden',
-  },
-  parte: {
-    flex: 1,
-    minHeight: tamanho.alvoMin,
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: espaco[2],
-  },
   protecao: {
     minHeight: tamanho.alvoMin,
     flexDirection: 'row',
@@ -393,45 +224,6 @@ const styles = StyleSheet.create({
     borderRadius: raio.md,
   },
   protecaoPendente: { backgroundColor: cor.surfaceRaised, borderWidth: 3, borderColor: cor.ink },
-  perdida: {
-    minHeight: 88,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: espaco[3],
-    padding: espaco[3],
-    backgroundColor: cor.surfaceRaised,
-    borderWidth: 3,
-    borderColor: cor.ink,
-    borderRadius: raio.lg,
-  },
-  perdidaQuem: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: espaco[3] },
-  perdidaInicial: {
-    width: 52,
-    height: 52,
-    borderRadius: raio.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  perdidaTextos: { flex: 1 },
-  perdidaNome: { fontFamily: texto.label.fontFamily, fontSize: 24, color: cor.ink },
-  perdidaBotao: {
-    minHeight: tamanho.alvoMin,
-    maxWidth: 130,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: espaco[2],
-    paddingHorizontal: espaco[3],
-    backgroundColor: cor.fnLigar,
-    borderRadius: raio.md,
-  },
-  perdidaBotaoTexto: {
-    flexShrink: 1,
-    fontFamily: texto.label.fontFamily,
-    fontSize: 20,
-    lineHeight: 22,
-    color: cor.inkInverse,
-  },
   // Três linhas iguais que dividem o espaço que sobra: nada sai da tela.
   grade: { flex: 1, gap: espaco[3] },
   linha: { flex: 1, flexDirection: 'row', gap: espaco[3] },
