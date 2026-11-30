@@ -1,13 +1,12 @@
-import type { Veredito as TipoVeredito } from '@sapos/regras';
+import { resultadoVerificacaoSchema, type ResultadoVerificacao, type Veredito as TipoVeredito } from '@sapos/regras';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, CircleAlert, CircleHelp, Phone, ShieldCheck } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { CONTATO_AJUDA } from '../src/contatos';
 import { radius, size, space, type } from '../src/theme';
-import { lerResultado } from '../src/ultimoResultado';
 import { type Tema, useTema } from '../src/useTema';
 
 const FRASE_JA_FIZ_PIX = 'Ligue agora para o seu banco e conte o que aconteceu. Depois, avise a família.';
@@ -27,10 +26,25 @@ const VISUAL: Record<TipoVeredito, Visual> = {
   },
 };
 
+// O resultado chega pelo link da notificação (saposidosos://veredito?r=<JSON>): o app pode
+// ter sido aberto num processo novo, sem nada na memória.
+function lerParametro(r: string | undefined): ResultadoVerificacao | null {
+  if (!r) return null;
+  try {
+    const lido = resultadoVerificacaoSchema.safeParse(JSON.parse(r));
+    // Qualquer site ou app pode abrir este link: só "golpe" é aceito (é o único que a
+    // notificação manda). Um "Parece seguro" falso seria o app da família liberando o golpe.
+    return lido.success && lido.data.veredito === 'golpe' ? lido.data : null;
+  } catch {
+    return null;
+  }
+}
+
 // Veredito da mensagem (mockup IdosoVeredito), sem o aviso à família: ele ainda não existe.
 export default function Veredito() {
   const tema = useTema();
-  const [resultado] = useState(lerResultado);
+  const { r } = useLocalSearchParams<{ r?: string }>();
+  const resultado = useMemo(() => lerParametro(r), [r]);
   const [jaFezPix, setJaFezPix] = useState(false);
 
   useEffect(() => {

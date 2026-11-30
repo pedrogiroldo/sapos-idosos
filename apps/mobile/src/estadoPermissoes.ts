@@ -3,15 +3,18 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, PermissionsAndroid, Platform } from 'react-native';
 
 import {
+  abrirConfiguracaoAcessibilidade,
   abrirEscolhaTelaInicial,
   ehTelaInicialPadrao,
   pedirPapelTriagem,
   podeAvisar,
   podeUsarTelaCheia,
+  leitorAtivo,
   temPapelTriagem,
+  temTotp,
 } from '../modules/protecao-android';
 
-export type Passo = 'telaInicial' | 'triagem' | 'avisar' | 'encerrar';
+export type Passo = 'telaInicial' | 'triagem' | 'avisar' | 'leitorWhatsapp' | 'responsavel' | 'encerrar';
 export type EstadoPermissoes = Record<Passo, boolean>;
 
 // Estado do módulo, vale por execução do app.
@@ -30,11 +33,14 @@ export function reiniciarEstadoDaExecucao() {
   negacoesTriagem = 0;
 }
 
-const ORDEM: Passo[] = ['telaInicial', 'triagem', 'avisar', 'encerrar'];
+// Quem lê o WhatsApp precisa poder avisar; o responsável vem depois da leitura, porque só bloqueia quem lê.
+const ORDEM: Passo[] = ['telaInicial', 'triagem', 'avisar', 'leitorWhatsapp', 'responsavel', 'encerrar'];
 const TUDO_PENDENTE: EstadoPermissoes = {
   telaInicial: false,
   triagem: false,
   avisar: false,
+  leitorWhatsapp: false,
+  responsavel: false,
   encerrar: false,
 };
 // Depois de duas negações o Android não mostra mais o pedido do papel.
@@ -57,6 +63,8 @@ export async function estadoPermissoes(): Promise<EstadoPermissoes> {
     telaInicial: ehTelaInicialPadrao(),
     triagem: temPapelTriagem(),
     avisar: podeAvisar(),
+    leitorWhatsapp: leitorAtivo(),
+    responsavel: temTotp(),
     encerrar: await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ANSWER_PHONE_CALLS),
   };
 }
@@ -95,6 +103,12 @@ export async function executarPasso(passo: Passo): Promise<void> {
       await Linking.openSettings();
       return;
     }
+    case 'leitorWhatsapp':
+      abrirConfiguracaoAcessibilidade();
+      return;
+    case 'responsavel':
+      // A tela do passo cuida da chave e do primeiro código (confirmarTotp).
+      return;
     case 'encerrar':
       if (
         (await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ANSWER_PHONE_CALLS)) !==

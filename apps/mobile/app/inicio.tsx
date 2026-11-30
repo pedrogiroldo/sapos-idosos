@@ -1,9 +1,11 @@
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { Camera, Image as Foto, MessageCircle, Phone, ShieldCheck } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { estadoBloqueio, type EstadoBloqueio } from '../modules/protecao-android';
 import { atalhos, type AtalhoId } from '../src/atalhos';
+import { AreaLiberar, QuadroBloqueio } from '../src/QuadroBloqueio';
 import { consumirPrimeiraVisita, proximaPendente, usePermissoes } from '../src/estadoPermissoes';
 import { radius, size, space, type } from '../src/theme';
 import { useTema } from '../src/useTema';
@@ -42,11 +44,38 @@ function useAgora() {
   return agora;
 }
 
+const LIVRE: EstadoBloqueio = { bloqueado: false, motivo: null, frase: null };
+
+function lerBloqueio(): EstadoBloqueio {
+  try {
+    return estadoBloqueio();
+  } catch {
+    return LIVRE;
+  }
+}
+
+// O bloqueio pode começar com o app em segundo plano (o serviço manda o idoso para a tela inicial):
+// relê ao voltar o foco e sempre que o app volta ao primeiro plano.
+function useBloqueio() {
+  const [estado, setEstado] = useState<EstadoBloqueio>(LIVRE);
+  const reler = useCallback(() => setEstado(lerBloqueio()), []);
+  useFocusEffect(reler);
+  useEffect(() => {
+    const assinatura = AppState.addEventListener('change', (s) => {
+      if (s === 'active') reler();
+    });
+    return () => assinatura.remove();
+  }, [reler]);
+  return { estado, reler };
+}
+
 export default function Inicio() {
   const tema = useTema();
   const { estado } = usePermissoes();
   const agora = useAgora();
   const redirecionar = useRef<boolean | null>(null);
+  const bloqueio = useBloqueio();
+  const bloqueado = bloqueio.estado.bloqueado;
 
   // Tela inicial do celular: "voltar" não sai do app. Só vale com /inicio em foco,
   // para o "voltar" das outras telas continuar funcionando.
@@ -67,8 +96,13 @@ export default function Inicio() {
     agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }),
   );
 
+  // Rola quando o quadro de bloqueio aparece e a tela não cabe tudo.
   return (
-    <View style={[styles.tela, { backgroundColor: tema.surfacePage }]}>
+    <ScrollView
+      style={{ backgroundColor: tema.surfacePage }}
+      testID="tela-inicial"
+      contentContainerStyle={styles.conteudo}
+    >
       <View style={styles.cabecalho}>
         <Pressable onLongPress={() => router.push('/demo')} delayLongPress={1000}>
           <Text style={[type.pClock, { color: tema.ink }]}>{hora}</Text>
@@ -90,8 +124,11 @@ export default function Inicio() {
         </Pressable>
       ) : null}
 
+      {bloqueado ? <QuadroBloqueio estado={bloqueio.estado} /> : null}
+
       <View style={styles.grade}>
-        {atalhos.map((atalho) => {
+        {/* Durante o bloqueio o WhatsApp some da tela inicial. */}
+        {atalhos.filter((a) => !(bloqueado && a.id === 'whatsapp')).map((atalho) => {
           const Icone = ICONES[atalho.id];
           return (
             <Pressable
@@ -109,19 +146,16 @@ export default function Inicio() {
         })}
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push('/golpe')}
-        style={[styles.botao, { backgroundColor: tema.brand }]}
-      >
-        <Text style={[type.pAction, { color: tema.onBrand }]}>Isso é golpe?</Text>
-      </Pressable>
-    </View>
+      {bloqueado ? <AreaLiberar aoLiberar={bloqueio.reler} /> : null}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   tela: { flex: 1, padding: space[5], paddingTop: space[12], paddingBottom: space[8], gap: space[5] },
+  // Na ScrollView o conteúdo cresce (flexGrow) em vez de ficar preso à altura da tela (flex: 1),
+  // senão nada rola e o que não cabe fica cortado.
+  conteudo: { flexGrow: 1, padding: space[5], paddingTop: space[12], paddingBottom: space[8], gap: space[5] },
   cabecalho: { gap: space[1] },
   selo: {
     alignSelf: 'flex-start',
@@ -155,13 +189,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: space[4],
     paddingVertical: space[2],
-    justifyContent: 'center',
-  },
-  botao: {
-    marginTop: 'auto',
-    minHeight: size.targetProtected,
-    borderRadius: radius.full,
-    alignItems: 'center',
     justifyContent: 'center',
   },
 });

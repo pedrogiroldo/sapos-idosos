@@ -14,6 +14,8 @@ jest.mock('../modules/protecao-android', () => ({
   ehTelaInicialPadrao: jest.fn(() => true),
   temPapelTriagem: jest.fn(() => false),
   podeAvisar: jest.fn(() => true),
+  leitorAtivo: jest.fn(() => true),
+  temTotp: jest.fn(() => false),
   versaoBase: jest.fn(() => 7),
   totalNumeros: jest.fn(),
   regra: jest.fn(() => 'avisar'),
@@ -32,13 +34,15 @@ beforeEach(() => {
 });
 
 describe('painel de demo', () => {
-  it('mostra versão da base, total de números e as 4 permissões', async () => {
+  it('mostra versão da base, total de números e as 6 permissões', async () => {
     await render(<Demo />);
     expect(await screen.findByText('Versão da base: 7')).toBeTruthy();
     expect(screen.getByText('Números na base: 3')).toBeTruthy();
     expect(screen.getByText('Tela inicial: sim')).toBeTruthy();
     expect(screen.getByText('Triagem de chamadas: não')).toBeTruthy();
     expect(screen.getByText('Avisos: sim')).toBeTruthy();
+    expect(screen.getByText('Leitura do WhatsApp: sim')).toBeTruthy();
+    expect(screen.getByText('Responsável cadastrado: não')).toBeTruthy();
     expect(screen.getByText('Desligar chamada: não')).toBeTruthy();
   });
 

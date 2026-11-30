@@ -38,3 +38,36 @@ describe('sinais de link', () => {
     expect(ids('pague em http://192.168.0.10/pix')).toContain('dominio_parecido');
   });
 });
+
+describe('lojas conhecidas', () => {
+  test.each([
+    'https://www.amazon.com.br/produto/123',
+    'www.amazon.com/dp/abc',
+    'https://www.mercadolivre.com.br/oferta',
+    'produto.mercadolivre.com.br/MLB-123',
+    'www.magazineluiza.com.br/geladeira',
+    'www.magalu.com/ofertas',
+    'shopee.com.br/produto-1',
+    'www.americanas.com.br/item',
+    'www.casasbahia.com.br/tv',
+    'br.shein.com/vestido',
+    'pt.aliexpress.com/item/1',
+  ])('link verdadeiro de loja não é suspeito: %s', (link) => {
+    const sinais = ids(`olha esse produto ${link}`);
+    expect(sinais).not.toContain('link');
+    expect(sinais).not.toContain('dominio_parecido');
+  });
+
+  test.each([
+    'amaz0n-ofertas.com',
+    'mercadolivre.com.br.promocao-pix.com',
+    'magazineluiza-queima-total.com',
+    'shopee-premio.net',
+    'americana5.com',
+    'casasbahia-liquidacao.online',
+    'sheln-brasil.store',
+    'aliexpres-cupom.top',
+  ])('imitação de loja é suspeita: %s', (dominio) => {
+    expect(ids(`aproveite em ${dominio}/oferta`)).toEqual(expect.arrayContaining(['link', 'dominio_parecido']));
+  });
+});

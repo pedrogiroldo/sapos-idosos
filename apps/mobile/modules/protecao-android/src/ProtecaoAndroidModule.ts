@@ -1,6 +1,6 @@
 import { NativeModule, requireNativeModule } from 'expo';
 
-import type { NumeroGolpe, Regra, TipoGolpe } from './ProtecaoAndroid.types';
+import type { EstadoBloqueio, NumeroGolpe, Regra, ResultadoLiberar, TipoGolpe } from './ProtecaoAndroid.types';
 
 declare class ProtecaoAndroidModule extends NativeModule<{}> {
   temPapelTriagem(): boolean;
@@ -23,6 +23,15 @@ declare class ProtecaoAndroidModule extends NativeModule<{}> {
   definirRegra(regra: Regra): void;
   regra(): Regra;
   encerrarChamada(): boolean;
+  leitorAtivo(): boolean;
+  abrirConfiguracaoAcessibilidade(): void;
+  mostrarAlertaMensagem(resultadoJson: string, conversa: string): void;
+  bloquear(motivo: string, frase: string, chaves: string[], conversa: string): boolean;
+  estadoBloqueio(): EstadoBloqueio;
+  liberar(codigo: string): ResultadoLiberar;
+  temTotp(): boolean;
+  gerarSegredoTotp(): string;
+  confirmarTotp(codigo: string): boolean;
 }
 
 export default requireNativeModule<ProtecaoAndroidModule>('ProtecaoAndroid');

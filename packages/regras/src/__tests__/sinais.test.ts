@@ -36,6 +36,26 @@ describe('extrairSinais', () => {
     ]);
   });
 
+  // Variações do falso parente vistas no teste com o aparelho (29/11): sem elas, "mudei de número"
+  // + Pix ficava só com a IA e o bloqueio não acontecia.
+  test.each([
+    'Mãe, mudei de número, esse é o novo',
+    'mudei o numero do zap',
+    'perdi meu celular, to com esse numero',
+    'roubaram meu celular, esse é meu numero agora',
+    'meu celular quebrou, anota esse numero',
+    'esse é meu novo número',
+  ])('troca de número em "%s"', (texto) => {
+    expect(ids(texto)).toContain('troca_numero');
+  });
+
+  test.each(['Mudei de casa, mãe', 'perdi o ônibus', 'meu celular está sem bateria'])(
+    'sem troca de número em "%s"',
+    (texto) => {
+      expect(ids(texto)).not.toContain('troca_numero');
+    },
+  );
+
   test('mensagem normal não tem sinal', () => {
     expect(ids('Bom dia, mãe! Já cheguei.')).toEqual([]);
   });

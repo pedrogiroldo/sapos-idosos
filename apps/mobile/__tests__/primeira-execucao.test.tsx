@@ -23,15 +23,29 @@ jest.mock('../modules/protecao-android', () => ({
   podeUsarTelaCheia: jest.fn(),
   abrirEscolhaTelaInicial: jest.fn(),
   pedirPapelTriagem: jest.fn(),
+  leitorAtivo: jest.fn(),
+  abrirConfiguracaoAcessibilidade: jest.fn(),
+  temTotp: jest.fn(),
+  gerarSegredoTotp: jest.fn(),
+  confirmarTotp: jest.fn(),
 }));
 
 const mock = (f: unknown) => f as jest.Mock;
-const todos = { telaInicial: true, triagem: true, avisar: true, encerrar: true };
+const todos = {
+  telaInicial: true,
+  triagem: true,
+  avisar: true,
+  leitorWhatsapp: true,
+  responsavel: true,
+  encerrar: true,
+};
 
 function definir(e: typeof todos) {
   mock(nativo.ehTelaInicialPadrao).mockReturnValue(e.telaInicial);
   mock(nativo.temPapelTriagem).mockReturnValue(e.triagem);
   mock(nativo.podeAvisar).mockReturnValue(e.avisar);
+  mock(nativo.leitorAtivo).mockReturnValue(e.leitorWhatsapp);
+  mock(nativo.temTotp).mockReturnValue(e.responsavel);
   jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(e.encerrar);
 }
 
@@ -46,10 +60,13 @@ beforeEach(() => {
 });
 
 describe('proximaPendente', () => {
-  it('segue a ordem tela inicial, triagem, avisar, encerrar', () => {
-    expect(proximaPendente({ telaInicial: false, triagem: false, avisar: false, encerrar: false })).toBe('telaInicial');
-    expect(proximaPendente({ ...todos, triagem: false, avisar: false, encerrar: false })).toBe('triagem');
-    expect(proximaPendente({ ...todos, avisar: false, encerrar: false })).toBe('avisar');
+  it('segue a ordem tela inicial, triagem, avisar, leitura do WhatsApp, responsável, encerrar', () => {
+    const nada = Object.fromEntries(Object.keys(todos).map((k) => [k, false])) as typeof todos;
+    expect(proximaPendente(nada)).toBe('telaInicial');
+    expect(proximaPendente({ ...nada, telaInicial: true })).toBe('triagem');
+    expect(proximaPendente({ ...nada, telaInicial: true, triagem: true })).toBe('avisar');
+    expect(proximaPendente({ ...todos, leitorWhatsapp: false, responsavel: false, encerrar: false })).toBe('leitorWhatsapp');
+    expect(proximaPendente({ ...todos, responsavel: false, encerrar: false })).toBe('responsavel');
     expect(proximaPendente({ ...todos, encerrar: false })).toBe('encerrar');
     expect(proximaPendente(todos)).toBeNull();
   });
@@ -60,6 +77,7 @@ describe('primeira execução', () => {
     ['telaInicial', 'Usar como tela inicial'],
     ['triagem', 'Ativar aviso de golpe'],
     ['avisar', 'Permitir avisos'],
+    ['leitorWhatsapp', 'Ativar proteção do WhatsApp'],
     ['encerrar', 'Permitir desligar golpista'],
   ] as const)('passo %s mostra o botão "%s"', async (passo, botao) => {
     definir({ ...todos, [passo]: false });
@@ -229,5 +247,76 @@ describe('primeira execução', () => {
     });
     await render(<PrimeiraExecucao />);
     expect(await screen.findByText('Usar como tela inicial')).toBeTruthy();
+  });
+
+  it('acessibilidade desligada: mostra a frase e o botão que abre a configuração', async () => {
+    definir({ ...todos, leitorWhatsapp: false });
+    await render(<PrimeiraExecucao />);
+    expect(
+      await screen.findByText(
+        'Para avisar quando uma mensagem do WhatsApp for golpe, o app precisa ver a tela do WhatsApp. Ele só olha o WhatsApp. As mensagens não saem do celular, a não ser as suspeitas, e mesmo essas vão sem CPF, telefone, cartão ou e-mail. Se aparecer um golpe, o app pausa o WhatsApp, o Facebook e o SMS até o responsável liberar.',
+      ),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByText('Ativar proteção do WhatsApp'));
+    expect(nativo.abrirConfiguracaoAcessibilidade).toHaveBeenCalled();
+  });
+
+  describe('responsável', () => {
+    const CHAVE = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+    beforeEach(() => {
+      definir({ ...todos, responsavel: false });
+      mock(nativo.gerarSegredoTotp).mockReturnValue(CHAVE);
+    });
+
+    it('avisa antes de tudo que o responsável precisa do Google Authenticator instalado', async () => {
+      await render(<PrimeiraExecucao />);
+      expect(
+        await screen.findByText(
+          'O responsável precisa ter o Google Authenticator instalado no celular dele. É com esse app que ele libera o WhatsApp, o Facebook e o SMS se aparecer um golpe. Ele é grátis, na Play Store e na App Store.',
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(
+          '1. No celular do responsável, abra o Google Authenticator, toque em + e depois em Inserir chave de configuração.',
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText('2. Digite a chave abaixo.')).toBeTruthy();
+      expect(screen.getByText('3. Digite aqui o código de 6 números que aparecer.')).toBeTruthy();
+    });
+
+    it('mostra a chave em grupos de 4, a conta e o tipo', async () => {
+      await render(<PrimeiraExecucao />);
+      expect(await screen.findByText('GEZD GNBV GY3T QOJQ GEZD GNBV GY3T QOJQ')).toBeTruthy();
+      expect(screen.getByText('Conta: App família')).toBeTruthy();
+      expect(screen.getByText('Tipo: baseada em tempo')).toBeTruthy();
+      expect(nativo.gerarSegredoTotp).toHaveBeenCalledTimes(1);
+    });
+
+    it('primeiro código certo conclui o passo', async () => {
+      mock(nativo.confirmarTotp).mockImplementation(() => {
+        mock(nativo.temTotp).mockReturnValue(true);
+        return true;
+      });
+      await render(<PrimeiraExecucao />);
+      await fireEvent.changeText(await screen.findByLabelText('Primeiro código de 6 números'), '287082');
+      await fireEvent.press(screen.getByRole('button', { name: 'Confirmar' }));
+      expect(nativo.confirmarTotp).toHaveBeenCalledWith('287082');
+      await waitFor(() => expect(mockRedirect).toHaveBeenCalledWith('/inicio'));
+    });
+
+    it('código errado avisa e mantém a chave na tela', async () => {
+      mock(nativo.confirmarTotp).mockReturnValue(false);
+      await render(<PrimeiraExecucao />);
+      await fireEvent.changeText(await screen.findByLabelText('Primeiro código de 6 números'), '000000');
+      await fireEvent.press(screen.getByRole('button', { name: 'Confirmar' }));
+      expect(screen.getByText('Esse código não bateu. Confira a chave e digite o código que aparece agora.')).toBeTruthy();
+      expect(screen.getByText('GEZD GNBV GY3T QOJQ GEZD GNBV GY3T QOJQ')).toBeTruthy();
+    });
+
+    it('"Fazer isso depois" continua indo para /inicio', async () => {
+      await render(<PrimeiraExecucao />);
+      await fireEvent.press(await screen.findByText('Fazer isso depois'));
+      expect(router.replace).toHaveBeenCalledWith('/inicio');
+    });
   });
 });

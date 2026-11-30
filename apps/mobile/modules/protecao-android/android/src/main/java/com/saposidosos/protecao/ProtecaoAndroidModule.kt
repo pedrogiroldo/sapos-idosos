@@ -2,12 +2,14 @@ package com.saposidosos.protecao
 
 import android.Manifest
 import android.app.role.RoleManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
 import android.telecom.TelecomManager
 import android.util.Log
+import java.security.SecureRandom
 import androidx.core.content.ContextCompat
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
@@ -26,6 +28,7 @@ class NumeroGolpe : Record {
 
 class ProtecaoAndroidModule : Module() {
   private var pedidoPapel: Promise? = null
+  private var segredoPendente: ByteArray? = null
 
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
@@ -150,6 +153,71 @@ class ProtecaoAndroidModule : Module() {
         Regra.AVISAR -> "avisar"
         Regra.BLOQUEAR -> "bloquear"
       }
+    }
+
+    // Leitura do WhatsApp: o serviço de acessibilidade está ligado nas configurações?
+    Function("leitorAtivo") {
+      val ligados = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+      val nosso = ComponentName(context, LeitorWhatsappService::class.java)
+      ligados.split(':').any { ComponentName.unflattenFromString(it) == nosso }
+    }
+
+    Function("abrirConfiguracaoAcessibilidade") {
+      val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+      val atividade = appContext.currentActivity
+      if (atividade != null) atividade.startActivity(intent)
+      else context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    Function("mostrarAlertaMensagem") { resultadoJson: String, conversa: String ->
+      AlertaMensagem.mostrar(context, resultadoJson, conversa)
+    }
+
+    // Golpe (das regras ou da IA): pausa os apps. Sem chave do responsável não bloqueia (false).
+    Function("bloquear") { motivo: String, frase: String, chaves: List<String>, conversa: String ->
+      if (!bloqueioDoAparelho(context).bloquear(motivo, frase, conversa)) return@Function false
+      LeitorWhatsappService.tratadas(context).marcar(chaves)
+      val leitor = LeitorWhatsappService.instancia
+      if (leitor != null) {
+        leitor.aplicarPacotes(true)
+        leitor.desviar()
+      } else if (!LeitorWhatsappService.ehTelaInicialPadrao(context)) {
+        LeitorWhatsappService.abrirTelaInicial(context)
+      }
+      true
+    }
+
+    Function("estadoBloqueio") {
+      val b = bloqueioDoAparelho(context)
+      mapOf("bloqueado" to b.bloqueado(), "motivo" to b.motivo(), "frase" to b.frase())
+    }
+
+    Function("liberar") { codigo: String ->
+      when (bloqueioDoAparelho(context).liberar(codigo)) {
+        Bloqueio.Resultado.LIBERADO -> {
+          LeitorWhatsappService.instancia?.aplicarPacotes(false)
+          "liberado"
+        }
+        Bloqueio.Resultado.CODIGO_ERRADO -> "codigo_errado"
+        Bloqueio.Resultado.TRAVADO -> "travado"
+      }
+    }
+
+    Function("temTotp") { Segredo.existe(context) }
+
+    // A chave pendente fica só na memória do módulo até o primeiro código confirmar.
+    Function("gerarSegredoTotp") {
+      val novo = ByteArray(20).also { SecureRandom().nextBytes(it) }
+      segredoPendente = novo
+      Base32.codificar(novo)
+    }
+
+    Function("confirmarTotp") { codigo: String ->
+      val pendente = segredoPendente ?: return@Function false
+      if (Totp.periodoValido(pendente, codigo, System.currentTimeMillis() / 1000, -1) == null) return@Function false
+      Segredo.gravar(context, pendente)
+      segredoPendente = null
+      true
     }
 
     Function("encerrarChamada") {

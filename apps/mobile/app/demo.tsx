@@ -65,6 +65,8 @@ export default function Demo() {
           `Tela inicial: ${simNao(estado.telaInicial)}`,
           `Triagem de chamadas: ${simNao(estado.triagem)}`,
           `Avisos: ${simNao(estado.avisar)}`,
+          `Leitura do WhatsApp: ${simNao(estado.leitorWhatsapp)}`,
+          `Responsável cadastrado: ${simNao(estado.responsavel)}`,
           `Desligar chamada: ${simNao(estado.encerrar)}`,
         ]
       : []),

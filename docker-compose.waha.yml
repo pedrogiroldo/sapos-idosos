@@ -1,0 +1,29 @@
+# WhatsApp (WAHA) para desenvolvimento, com a API rodando nesta máquina na porta 3000:
+#   docker compose -f docker-compose.waha.yml --env-file apps/api/.env up -d
+# Painel (QR code): http://localhost:3100/dashboard. Na API: WAHA_URL=http://localhost:3100
+# Fica fora do docker-compose.yml para o "up -d db" não exigir as chaves do WAHA.
+name: sapos-idosos-waha
+services:
+  waha:
+    image: devlikeapro/waha:gows-2026.10.1
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:3100:3000'
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    environment:
+      WHATSAPP_DEFAULT_ENGINE: GOWS
+      WHATSAPP_START_SESSION: default
+      WHATSAPP_RESTART_ALL_SESSIONS: 'True'
+      WHATSAPP_HOOK_URL: http://host.docker.internal:3000/whatsapp/webhook
+      WHATSAPP_HOOK_EVENTS: message
+      WHATSAPP_HOOK_HMAC_KEY: ${WAHA_HMAC_KEY:?defina WAHA_HMAC_KEY}
+      WAHA_API_KEY: ${WAHA_API_KEY:?defina WAHA_API_KEY}
+      WAHA_DASHBOARD_USERNAME: ${WAHA_PAINEL_USUARIO:?defina WAHA_PAINEL_USUARIO}
+      WAHA_DASHBOARD_PASSWORD: ${WAHA_PAINEL_SENHA:?defina WAHA_PAINEL_SENHA}
+      WHATSAPP_SWAGGER_USERNAME: ${WAHA_PAINEL_USUARIO}
+      WHATSAPP_SWAGGER_PASSWORD: ${WAHA_PAINEL_SENHA}
+    volumes:
+      - waha:/app/.sessions
+volumes:
+  waha:

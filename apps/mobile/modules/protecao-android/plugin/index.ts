@@ -4,21 +4,35 @@ type Manifesto = AndroidConfig.Manifest.AndroidManifest;
 type FiltroIntent = NonNullable<AndroidConfig.Manifest.ManifestActivity['intent-filter']>[number];
 
 const SERVICO_TRIAGEM = 'com.saposidosos.protecao.TriagemService';
+const SERVICO_LEITOR = 'com.saposidosos.protecao.LeitorWhatsappService';
+const SERVICO_ANALISE = 'com.saposidosos.protecao.AnaliseTaskService';
+
+// Apps que o app abre ou que o bloqueio pausa: sem declarar, o Android 11+ esconde o pacote.
+const PACOTES_CONSULTADOS = [
+  'com.whatsapp',
+  'com.facebook.katana',
+  'com.facebook.orca',
+  'com.google.android.apps.messaging',
+  'com.samsung.android.messaging',
+];
 
 const PERMISSOES = [
   'android.permission.USE_FULL_SCREEN_INTENT',
   'android.permission.POST_NOTIFICATIONS',
   'android.permission.ANSWER_PHONE_CALLS',
+  // O HeadlessJsTaskService segura o celular acordado enquanto a análise roda.
+  'android.permission.WAKE_LOCK',
 ];
 
 const nome = (valor: string) => ({ $: { 'android:name': valor } });
 
-/** Registra o serviço de triagem, as permissões e a opção de ser a tela inicial. */
+/** Registra os serviços (triagem, leitor do WhatsApp, análise), as permissões e a opção de ser a tela inicial. */
 export function aplicarManifesto(manifesto: Manifesto): Manifesto {
   AndroidConfig.Permissions.ensurePermissions(manifesto, PERMISSOES);
 
   const app = AndroidConfig.Manifest.getMainApplicationOrThrow(manifesto);
-  const servicos = (app.service ?? []).filter((s) => s.$['android:name'] !== SERVICO_TRIAGEM);
+  const nossos = [SERVICO_TRIAGEM, SERVICO_LEITOR, SERVICO_ANALISE];
+  const servicos = (app.service ?? []).filter((s) => !nossos.includes(s.$['android:name']));
   servicos.push({
     $: {
       'android:name': SERVICO_TRIAGEM,
@@ -27,6 +41,19 @@ export function aplicarManifesto(manifesto: Manifesto): Manifesto {
     },
     'intent-filter': [{ action: [nome('android.telecom.CallScreeningService')] }],
   });
+  // Lê só o WhatsApp aberto (configuração em res/xml/leitor_whatsapp.xml do módulo).
+  servicos.push({
+    $: {
+      'android:name': SERVICO_LEITOR,
+      'android:permission': 'android.permission.BIND_ACCESSIBILITY_SERVICE',
+      'android:exported': 'false',
+      'android:label': '@string/leitor_whatsapp_nome',
+    },
+    'intent-filter': [{ action: [nome('android.accessibilityservice.AccessibilityService')] }],
+    'meta-data': [{ $: { 'android:name': 'android.accessibilityservice', 'android:resource': '@xml/leitor_whatsapp' } }],
+  } as (typeof servicos)[number]);
+  // Tarefa em segundo plano do React Native que analisa as mensagens lidas.
+  servicos.push({ $: { 'android:name': SERVICO_ANALISE, 'android:exported': 'false' } });
   app.service = servicos;
 
   const atividade = AndroidConfig.Manifest.getMainActivityOrThrow(manifesto);
@@ -39,14 +66,13 @@ export function aplicarManifesto(manifesto: Manifesto): Manifesto {
   });
   atividade['intent-filter'] = filtros;
 
-  // Android 11+: sem declarar o pacote, getLaunchIntentForPackage('com.whatsapp') devolve null.
+  // Android 11+: sem declarar o pacote, getLaunchIntentForPackage devolve null.
   type Consultas = { package?: { $: { 'android:name': string } }[] };
   const raiz = manifesto.manifest as unknown as { queries?: Consultas[] };
   const consultas = raiz.queries ?? [{}];
-  const jaTem = consultas.some((q) => (q.package ?? []).some((p) => p.$['android:name'] === 'com.whatsapp'));
-  if (!jaTem) {
-    consultas[0].package = [...(consultas[0].package ?? []), { $: { 'android:name': 'com.whatsapp' } }];
-  }
+  const declarados = new Set(consultas.flatMap((q) => (q.package ?? []).map((p) => p.$['android:name'])));
+  const faltam = PACOTES_CONSULTADOS.filter((p) => !declarados.has(p));
+  consultas[0].package = [...(consultas[0].package ?? []), ...faltam.map((p) => ({ $: { 'android:name': p } }))];
   raiz.queries = consultas;
 
   return manifesto;

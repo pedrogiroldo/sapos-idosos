@@ -34,6 +34,16 @@ export const MARCAS = [
   'serasa',
   'picpay',
   'mercadopago',
+  // Lojas
+  'amazon',
+  'mercadolivre',
+  'magazineluiza',
+  'magalu',
+  'shopee',
+  'americanas',
+  'casasbahia',
+  'shein',
+  'aliexpress',
 ];
 
 // Domínios que podem usar o nome da marca de verdade (e seus subdomínios).
@@ -49,4 +59,17 @@ export const DOMINIOS_OFICIAIS = [
   'serasa.com.br',
   'picpay.com',
   'mercadopago.com.br',
+  // Lojas
+  'amazon.com.br',
+  'amazon.com',
+  'mercadolivre.com.br',
+  'mercadolivre.com',
+  'magazineluiza.com.br',
+  'magalu.com',
+  'magalu.com.br',
+  'shopee.com.br',
+  'americanas.com.br',
+  'casasbahia.com.br',
+  'shein.com',
+  'aliexpress.com',
 ];
