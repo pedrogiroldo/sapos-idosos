@@ -16,7 +16,7 @@ const DETECTORES: Detector[] = [
     id: 'troca_numero',
     motivo: 'Diz que trocou de número',
     testa: casa(
-      /troquei (de |o )?(numero|celular|telefone|chip|zap)|(numero|zap|whats(app)?) novo|novo (numero|zap|whats)|salva (esse|este|o meu|meu) (numero|novo)/,
+      /(troquei|mudei|mudou) (de |o |meu )?(numero|celular|telefone|chip|zap)|(numero|zap|whats(app)?) novo|novo (numero|zap|whats)|salva (esse|este|o meu|meu) (numero|novo)|(perdi|roubaram|quebrou|quebrei) (o |meu )?(celular|telefone|chip)|(meu )?(celular|telefone) (quebrou|foi roubado)|(anota|to com|estou com|esse e meu|este e meu) (esse |este )?numero/,
     ),
   },
   {

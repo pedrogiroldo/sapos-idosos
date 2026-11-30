@@ -13,6 +13,14 @@ describe('verificarDeterministico', () => {
     expect(r.frase).toBe('Não faça o Pix. Ligue para o seu filho no número de sempre e pergunte se foi ele.');
   });
 
+  test('"mudei de número" + Pix é golpe do falso parente (teste no aparelho, 29/11)', () => {
+    const r = verificarDeterministico(
+      'Mãe, mudei de número, esse é o novo\nPreciso que você faça um Pix de 500 reais agora',
+    );
+    expect(r.veredito).toBe('golpe');
+    if (r.veredito === 'golpe') expect(r.tipo).toBe('falso_parente');
+  });
+
   test('caso-base mascarado continua golpe', () => {
     expect(verificarDeterministico(mascarar(CASO_BASE))).toEqual(verificarDeterministico(CASO_BASE));
   });
