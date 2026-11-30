@@ -269,6 +269,31 @@ Antes: o idoso já pareado, e o app da família aberto na tela dele, no cartão 
 - Com o vigia ligado: o discador abre e não é fechado.
 - Com WhatsApp, Facebook e SMS pausados por golpe, o botão "Emergência" continua na tela inicial.
 
+### (q) Tela de bloqueio
+
+Antes: no preparo, depois da assistente, aparecem "Tirar a senha da tela" (escolha **Nenhum** na tela do Android) e
+"Avisar das mensagens" (ligue "App família: avisar das mensagens"; no Android 13+ pode pedir "Permitir
+configurações restritas"). Depois, "Prender o celular".
+
+- Apague a tela no botão e acenda de novo. Esperado: aparece a nossa tela (relógio, data, faixa, avisos e "Abrir"),
+  sem a tela inicial piscar antes e sem a tela da Samsung.
+- "Abrir": vai para a tela inicial. O Voltar do Android na tela de bloqueio não faz nada.
+- Na tela de bloqueio, puxe a barra de cima. Esperado: ela fecha sozinha.
+- Lanterna: acende e apaga pela faixa. Bateria e internet não abrem nada.
+- Perca uma ligação de um contato com a tela apagada. Esperado: "Ana ligou" com "Ligar de volta", que abre a
+  confirmação; depois de desligar, o celular volta ao início.
+- Receba uma mensagem no WhatsApp com a tela apagada. Esperado: "Há mensagens no WhatsApp", sem nome nem texto.
+  Tocar abre o WhatsApp; ao voltar, cai no início. Depois de ler a mensagem, o cartão some.
+- Com WhatsApp pausado por golpe: o cartão do WhatsApp não aparece.
+- Receba uma ligação com a tela apagada. Esperado: a tela de chamada aparece por cima.
+- Durante uma ligação, encoste o celular no rosto e afaste. Esperado: a ligação continua na frente, sem a tela de
+  bloqueio.
+- Deixe um alarme tocar com a tela apagada. Esperado: a tela do alarme aparece, não a de bloqueio.
+- Destrave pelo código do responsável, troque a trava do Android para "Deslizar", prenda de novo e apague e acenda
+  a tela. Esperado: a tela da Samsung aparece (deslize e cai na nossa); destravando de novo, o passo "Tirar a senha
+  da tela" volta a aparecer no preparo.
+- Com PIN no Android: a nossa tela não aparece (só a trava do Android).
+
 ## Modo responsável (issue #5)
 
 O celular testado fica no modo **idoso**. O lado do **responsável** pode ser outro celular Android
