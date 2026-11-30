@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import Index from '../app/index';
 import EscolhaModo from '../app/modo';
-import { escolherModo, lerModo } from '../src/modo';
+import { escolherModo, lerModo, lerPareado } from '../src/modo';
 
 const mockRedirect = jest.fn();
 const mockRecomecar = jest.fn();
@@ -14,7 +14,7 @@ jest.mock('expo-router', () => ({
     return null;
   },
 }));
-jest.mock('../src/modo', () => ({ escolherModo: jest.fn(async () => undefined), lerModo: jest.fn() }));
+jest.mock('../src/modo', () => ({ escolherModo: jest.fn(async () => undefined), lerModo: jest.fn(), lerPareado: jest.fn() }));
 
 const m = (f: unknown) => f as jest.Mock;
 
@@ -38,11 +38,13 @@ describe('escolha do modo', () => {
 
 describe('rota inicial', () => {
   it.each([
-    [null, '/modo'],
-    ['idoso', '/inicio'],
-    ['responsavel', '/familia'],
-  ])('modo %s vai para %s', async (modo, destino) => {
+    [null, false, '/modo'],
+    ['idoso', false, '/parear'],
+    ['idoso', true, '/inicio'],
+    ['responsavel', false, '/familia'],
+  ])('modo %s, pareado %s vai para %s', async (modo, pareado, destino) => {
     m(lerModo).mockResolvedValue(modo);
+    m(lerPareado).mockResolvedValue(pareado);
     await render(<Index />);
     await screen.findByTestId('rota-inicial-pronta');
     expect(mockRedirect).toHaveBeenCalledWith(destino);

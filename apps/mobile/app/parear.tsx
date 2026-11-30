@@ -52,6 +52,11 @@ export default function Parear() {
     }
   }, []);
 
+  const tentarDeNovo = () => {
+    setEstado({ tipo: 'carregando' });
+    pedirCodigo();
+  };
+
   useEffect(() => {
     montado.current = true;
     pedirCodigo();
@@ -106,11 +111,16 @@ export default function Parear() {
       ) : null}
       <Text style={[textoIdoso.titulo, styles.ink]}>Mostre este número para quem cuida de você</Text>
       {estado.tipo === 'falhou' ? (
-        <Text style={[textoIdoso.corpo, styles.ink]}>
-          {estado.semInternet
-            ? 'Sem internet agora. Dá para fazer isso depois.'
-            : 'Não deu certo agora. Dá para fazer isso depois.'}
-        </Text>
+        <>
+          <Text style={[textoIdoso.corpo, styles.ink]}>
+            {estado.semInternet
+              ? 'Sem internet agora. Ligue a internet para continuar.'
+              : 'Não deu certo agora. Toque em Tentar de novo.'}
+          </Text>
+          <Pressable accessibilityRole="button" onPress={tentarDeNovo} style={styles.tentar}>
+            <Text style={[textoIdoso.acao, styles.ink]}>Tentar de novo</Text>
+          </Pressable>
+        </>
       ) : (
         <>
           <Text style={[textoIdoso.corpo, styles.ink]}>Essa pessoa vai digitar o número no celular dela.</Text>
@@ -125,9 +135,6 @@ export default function Parear() {
           </Text>
         </>
       )}
-      <Pressable accessibilityRole="button" onPress={() => router.replace('/inicio')} style={styles.depois}>
-        <Text style={[textoIdoso.acao, styles.ink]}>Fazer isso depois</Text>
-      </Pressable>
     </View>
   );
 }
@@ -152,8 +159,7 @@ const styles = StyleSheet.create({
   },
   numero: { letterSpacing: 6 },
   voltar: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: alvo.idoso, alignSelf: 'flex-start' },
-  depois: {
-    marginTop: 'auto',
+  tentar: {
     minHeight: alvo.idoso,
     borderWidth: 3,
     borderColor: cores.ink,

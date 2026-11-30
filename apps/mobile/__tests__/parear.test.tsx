@@ -112,11 +112,29 @@ describe('código no celular do idoso', () => {
     expect(screen.queryByText('Voltar')).toBeNull();
   });
 
-  it('sem internet, avisa e deixa fazer depois', async () => {
-    m(api).mockRejectedValue(new SemInternet());
+  it('não oferece "Fazer isso depois": o pareamento é obrigatório', async () => {
+    apiResponde({ pareado: false, totalResponsaveis: 0 });
     await render(<Parear />);
-    expect(await screen.findByText('Sem internet agora. Dá para fazer isso depois.')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Fazer isso depois'));
-    expect(router.replace).toHaveBeenCalledWith('/inicio');
+    await screen.findByText('482 915');
+    expect(screen.queryByText('Fazer isso depois')).toBeNull();
+  });
+
+  it('sem internet, avisa e deixa tentar de novo, pedindo outro código', async () => {
+    m(api).mockRejectedValueOnce(new SemInternet());
+    await render(<Parear />);
+    expect(await screen.findByText('Sem internet agora. Ligue a internet para continuar.')).toBeTruthy();
+    expect(screen.queryByText('Fazer isso depois')).toBeNull();
+    apiResponde({ pareado: false, totalResponsaveis: 0 });
+    await fireEvent.press(screen.getByText('Tentar de novo'));
+    expect(await screen.findByText('482 915')).toBeTruthy();
+    expect(api).toHaveBeenCalledTimes(2);
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('em outra falha, pede para tentar de novo', async () => {
+    m(api).mockRejectedValue(new Error('falhou'));
+    await render(<Parear />);
+    expect(await screen.findByText('Não deu certo agora. Toque em Tentar de novo.')).toBeTruthy();
+    expect(screen.getByText('Tentar de novo')).toBeTruthy();
   });
 });

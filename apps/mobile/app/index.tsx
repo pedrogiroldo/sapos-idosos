@@ -2,25 +2,32 @@ import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { lerModo, type Modo } from '../src/modo';
+import { lerModo, lerPareado, type Modo } from '../src/modo';
 
-const DESTINO: Record<Modo | 'nenhum', '/modo' | '/inicio' | '/familia'> = {
+// O launcher do idoso só existe depois de parear com o responsável.
+type Destino = '/modo' | '/parear' | '/inicio' | '/familia';
+
+const DESTINO: Record<Modo | 'nenhum', Destino> = {
   nenhum: '/modo',
   idoso: '/inicio',
   responsavel: '/familia',
 };
 
 export default function Index() {
-  const [modo, setModo] = useState<Modo | 'nenhum' | null>(null);
+  const [destino, setDestino] = useState<Destino | null>(null);
   useEffect(() => {
-    lerModo()
-      .then((m) => setModo(m ?? 'nenhum'))
-      .catch(() => setModo('nenhum'));
+    (async () => {
+      const modo = (await lerModo()) ?? 'nenhum';
+      if (modo === 'idoso' && !(await lerPareado())) return '/parear' as const;
+      return DESTINO[modo];
+    })()
+      .catch(() => '/modo' as const)
+      .then(setDestino);
   }, []);
-  if (!modo) return <View style={{ flex: 1 }} />;
+  if (!destino) return <View style={{ flex: 1 }} />;
   return (
     <View testID="rota-inicial-pronta" style={{ flex: 1 }}>
-      <Redirect href={DESTINO[modo]} />
+      <Redirect href={destino} />
     </View>
   );
 }
