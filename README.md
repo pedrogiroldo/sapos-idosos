@@ -50,7 +50,7 @@ pnpm --filter api test && pnpm --filter api test:e2e   # e2e precisa do Postgres
 
 ### Variáveis da API
 
-`DATABASE_URL`, `ANTHROPIC_API_KEY` e `HASH_SALT` (as demais estão comentadas em `apps/api/.env.example`). As chaves ficam só no `.env` do servidor, nunca no APK nem no git.
+`DATABASE_URL`, `ANTHROPIC_API_KEY` e `BETTER_AUTH_SECRET` (as demais, inclusive as da Twilio Voice, estão comentadas em `apps/api/.env.example`). As chaves ficam só no `.env` do servidor, nunca no APK nem no git.
 
 ## Proteção do WhatsApp (no celular do idoso)
 

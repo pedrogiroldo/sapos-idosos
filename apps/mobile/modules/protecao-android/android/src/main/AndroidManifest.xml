@@ -1,6 +1,3 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <application>
-    <!-- Botões Atender/Recusar da notificação da ligação; só o próprio app dispara. -->
-    <receiver android:name="com.saposidosos.protecao.AcaoChamada" android:exported="false" />
-  </application>
+  <!-- Serviços, receivers e permissões do módulo são registrados pelo config plugin (plugin/index.ts). -->
 </manifest>
