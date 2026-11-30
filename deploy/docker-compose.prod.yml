@@ -1,4 +1,4 @@
-# Produção na VPS: Postgres + API + WAHA (WhatsApp) + Caddy (HTTPS automático com Let's Encrypt).
+# Produção na VPS: Postgres + API + Caddy (HTTPS automático com Let's Encrypt).
 # Na raiz do repositório:
 #   cp apps/api/.env.example deploy/.env   # e preencha
 #   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build
@@ -23,29 +23,6 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-sapos}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-sapos}
       PORT: '3000'
-      WAHA_URL: http://waha:3000
-
-  # WhatsApp pelo WAHA. Só a API fala com ele, pela rede interna; o painel (QR code)
-  # fica no 127.0.0.1 da VPS e se abre por túnel: ssh -L 3100:127.0.0.1:3100 <vps>
-  waha:
-    image: devlikeapro/waha:gows-2026.10.1
-    restart: unless-stopped
-    ports:
-      - '127.0.0.1:3100:3000'
-    environment:
-      WHATSAPP_DEFAULT_ENGINE: GOWS
-      WHATSAPP_START_SESSION: default
-      WHATSAPP_RESTART_ALL_SESSIONS: 'True'
-      WHATSAPP_HOOK_URL: http://api:3000/whatsapp/webhook
-      WHATSAPP_HOOK_EVENTS: message
-      WHATSAPP_HOOK_HMAC_KEY: ${WAHA_HMAC_KEY:?defina WAHA_HMAC_KEY}
-      WAHA_API_KEY: ${WAHA_API_KEY:?defina WAHA_API_KEY}
-      WAHA_DASHBOARD_USERNAME: ${WAHA_PAINEL_USUARIO:?defina WAHA_PAINEL_USUARIO}
-      WAHA_DASHBOARD_PASSWORD: ${WAHA_PAINEL_SENHA:?defina WAHA_PAINEL_SENHA}
-      WHATSAPP_SWAGGER_USERNAME: ${WAHA_PAINEL_USUARIO}
-      WHATSAPP_SWAGGER_PASSWORD: ${WAHA_PAINEL_SENHA}
-    volumes:
-      - waha:/app/.sessions
 
   caddy:
     image: caddy:2
@@ -63,4 +40,3 @@ services:
 volumes:
   dados:
   caddy:
-  waha:

@@ -1,7 +1,7 @@
 {
   "name": "api",
   "version": "0.0.1",
-  "description": "API do verificador de golpes: regras + IA (Mastra) + WhatsApp (WAHA).",
+  "description": "API do verificador de golpes: regras + IA (Mastra).",
   "author": "",
   "private": true,
   "license": "UNLICENSED",

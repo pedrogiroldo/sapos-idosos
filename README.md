@@ -2,7 +2,7 @@
 
 App família anti-golpe (Hack Brasil 2026, trilha Cibersegurança). Instalado pelo filho ou neto no celular do idoso, junta um launcher simplificado, o aviso de ligações de números denunciados e a **proteção do WhatsApp**.
 
-A proteção lê as mensagens que o idoso recebe enquanto o WhatsApp está aberto. Quando uma delas é golpe, o celular mostra **"Pare. É golpe."**, com os motivos e o que fazer. O app também pausa o WhatsApp, o Facebook e o SMS até o responsável liberar. Também dá para encaminhar uma mensagem suspeita para o nosso número de WhatsApp, que responde **"Pare. É golpe."**, **"Parece seguro"** ou **"Não deu para ter certeza"**.
+A proteção lê as mensagens que o idoso recebe enquanto o WhatsApp está aberto. Quando uma delas é golpe, o celular mostra **"Pare. É golpe."**, com os motivos e o que fazer. O app também pausa o WhatsApp, o Facebook e o SMS até o responsável liberar.
 
 ## Como o verificador decide
 
@@ -14,7 +14,7 @@ A proteção lê as mensagens que o idoso recebe enquanto o WhatsApp está abert
 
 ```
 apps/mobile/      App Expo (Android) + módulo Kotlin (triagem de ligações, leitura do WhatsApp, bloqueio)
-apps/api/         NestJS + Prisma (Postgres) + Mastra + WhatsApp (WAHA)
+apps/api/         NestJS + Prisma (Postgres) + Mastra
 packages/regras/  Máscara e regras em TypeScript puro, usadas pelo app e pela API
 deploy/           Docker Compose de produção (Postgres + API + Caddy com HTTPS)
 ```
@@ -47,11 +47,10 @@ pnpm --filter api test && pnpm --filter api test:e2e   # e2e precisa do Postgres
 |---|---|
 | `POST /verificacoes` `{ texto }` | Verifica uma mensagem (até 4000 caracteres, 10 por minuto por IP) |
 | `GET /numeros-denunciados?desde=<versão>` | Base de números denunciados (sintética) |
-| `POST /whatsapp/webhook` | Recebe mensagens do WhatsApp (WAHA, assinadas com HMAC) e responde com o veredito |
 
 ### Variáveis da API
 
-`DATABASE_URL`, `ANTHROPIC_API_KEY`, `WAHA_URL` (endereço do WAHA), `WAHA_API_KEY`, `WAHA_HMAC_KEY` (a mesma chave com que o WAHA assina o webhook), `WAHA_SESSAO` (padrão `default`) e `HASH_SALT`. O Compose também pede `WAHA_PAINEL_USUARIO` e `WAHA_PAINEL_SENHA` (login do painel do WAHA). Gere as chaves com `openssl rand -hex 32`. As chaves ficam só no `.env` do servidor, nunca no APK nem no git.
+`DATABASE_URL`, `ANTHROPIC_API_KEY` e `HASH_SALT` (as demais estão comentadas em `apps/api/.env.example`). As chaves ficam só no `.env` do servidor, nunca no APK nem no git.
 
 ## Proteção do WhatsApp (no celular do idoso)
 
@@ -93,16 +92,6 @@ Para liberar: no pé da tela inicial, **"Responsável: liberar"** e o código do
 - **Economia de bateria:** a One UI (Samsung) pode desligar o serviço. Tire o App família da otimização de bateria.
 - **Só Android.** O iPhone não deixa um app ler a tela de outro.
 
-## Testar pelo WhatsApp (WAHA)
-
-O [WAHA](https://waha.devlike.pro) liga um número de WhatsApp de verdade à API, lendo um QR code. Ele **não é oficial** e o WhatsApp pode bloquear o número: use um **chip de teste**, nunca o número pessoal de alguém.
-
-1. Suba o WAHA. Nesta máquina, com a API rodando na porta 3000 e `WAHA_URL=http://localhost:3100` no `apps/api/.env`: `docker compose -f docker-compose.waha.yml --env-file apps/api/.env up -d`. Na VPS ele já sobe com o Compose de produção.
-2. Abra o painel em `http://localhost:3100/dashboard` (usuário e senha de `WAHA_PAINEL_USUARIO` e `WAHA_PAINEL_SENHA`). Na VPS, antes, abra o túnel: `ssh -L 3100:127.0.0.1:3100 <vps>`.
-3. Na sessão `default`, leia o QR code com o WhatsApp do chip de teste (*Aparelhos conectados → Conectar um aparelho*).
-4. De outro celular, encaminhe para esse número uma mensagem suspeita, por exemplo: *"Oi mãe, troquei de número. Salva esse. Consegue fazer um Pix de R$ 1.800 pra mim? É urgente, te devolvo amanhã."*
-5. A resposta chega em poucos segundos. Grupos, status e mensagens do próprio número são ignorados.
-
 ## Publicar (VPS)
 
 ```bash
@@ -111,7 +100,7 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec api npx prisma db seed
 ```
 
-O domínio precisa apontar para a VPS (o Caddy emite o certificado HTTPS sozinho). O WAHA chama a API pela rede interna do Compose (`http://api:3000/whatsapp/webhook`) e a porta dele (3100) só existe no `127.0.0.1` da VPS: não abra essa porta no firewall. A imagem `devlikeapro/waha:gows-2026.10.1` é para x86; numa VPS ARM, troque por `gows-arm-2026.10.1`.
+O domínio precisa apontar para a VPS (o Caddy emite o certificado HTTPS sozinho).
 
 ## App (APK)
 

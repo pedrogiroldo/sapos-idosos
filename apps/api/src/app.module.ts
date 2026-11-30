@@ -11,7 +11,6 @@ import { PushModule } from './push/push.module.js';
 import { SincronizacaoModule } from './sincronizacao/sincronizacao.module.js';
 import { VerificacaoModule } from './verificacao/verificacao.module.js';
 import { VozModule } from './voz/voz.module.js';
-import { WhatsappModule } from './whatsapp/whatsapp.module.js';
 
 @Module({
   imports: [
@@ -20,7 +19,6 @@ import { WhatsappModule } from './whatsapp/whatsapp.module.js';
     PushModule,
     NumerosModule,
     VerificacaoModule,
-    WhatsappModule,
     DispositivosModule,
     PareamentosModule,
     SincronizacaoModule,
