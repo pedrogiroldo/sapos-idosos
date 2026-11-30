@@ -25,6 +25,7 @@ describe('+native-intent (links do próprio app)', () => {
     ['saposidosos://inicio', '/inicio'],
     ['saposidosos://veredito?r=%7B%22a%22%3A1%7D', '/veredito?r=%7B%22a%22%3A1%7D'],
     ['saposidosos://parte-fechada', '/parte-fechada'],
+    ['saposidosos://bloqueio', '/bloqueio'],
     ['saposidosos://alarme-tocando?id=abc', '/alarme-tocando?id=abc'],
     ['saposidosos://alarmes', '/alarmes'],
     [

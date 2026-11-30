@@ -14,6 +14,7 @@ const PERMITIDAS = new Set([
   'inicio',
   'veredito',
   'parte-fechada',
+  'bloqueio',
   'alarme-tocando',
   'alarmes',
   'alerta-ligacao',

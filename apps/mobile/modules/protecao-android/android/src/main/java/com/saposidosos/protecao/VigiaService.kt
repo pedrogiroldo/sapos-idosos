@@ -2,9 +2,11 @@ package com.saposidosos.protecao
 
 import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.net.Uri
@@ -27,12 +29,73 @@ class VigiaService : AccessibilityService() {
   private var outrasTelasIniciais: Set<String> = emptySet()
   private var pacoteConfiguracoes = "com.android.settings"
   private var calculadoEm = 0L
+  private var receptorTela: BroadcastReceiver? = null
 
   override fun onServiceConnected() {
     super.onServiceConnected()
     instancia = this
     EstadoLauncher.abrir(this).ativo = true
     recalcular()
+    registrarReceptorTela()
+  }
+
+  /** Tela apagou: abre a nossa tela de bloqueio, para ela já estar lá ao acender. Acendeu: vê se a trava do Android apareceu. */
+  private fun registrarReceptorTela() {
+    if (receptorTela != null) return
+    val receptor = object : BroadcastReceiver() {
+      override fun onReceive(context: Context, intent: Intent) {
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        when (intent.action) {
+          Intent.ACTION_SCREEN_OFF -> {
+            if (SystemClock.elapsedRealtime() - calculadoEm > RECALCULAR_MS) recalcular()
+            val deve = deveMostrarTelaBloqueio(
+              EntradaTelaBloqueio(
+                ativo = EstadoLauncher.abrir(this@VigiaService).ativo,
+                ehTelaInicial = ehTelaInicialPadrao(),
+                emLigacao = emLigacao(),
+                alarmeTocando = AlarmeSomService.idTocando() != null,
+                comSenha = keyguard.isDeviceSecure,
+              ),
+            )
+            if (deve) abrirTelaBloqueio()
+          }
+          Intent.ACTION_SCREEN_ON ->
+            EstadoLauncher.abrir(this@VigiaService).viuTravaDoAndroid =
+              keyguard.isKeyguardLocked && !keyguard.isDeviceSecure
+        }
+      }
+    }
+    val filtro = IntentFilter().apply {
+      addAction(Intent.ACTION_SCREEN_OFF)
+      addAction(Intent.ACTION_SCREEN_ON)
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      registerReceiver(receptor, filtro, Context.RECEIVER_NOT_EXPORTED)
+    } else {
+      registerReceiver(receptor, filtro)
+    }
+    receptorTela = receptor
+  }
+
+  private fun removerReceptorTela() {
+    val receptor = receptorTela ?: return
+    receptorTela = null
+    try {
+      unregisterReceiver(receptor)
+    } catch (_: IllegalArgumentException) {
+    }
+  }
+
+  private fun abrirTelaBloqueio() {
+    try {
+      startActivity(
+        Intent(Intent.ACTION_VIEW, Uri.parse("saposidosos://bloqueio"))
+          .setPackage(packageName)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+      )
+    } catch (e: Exception) {
+      Log.w(TAG, "Não foi possível abrir a tela de bloqueio", e)
+    }
   }
 
   override fun onAccessibilityEvent(evento: AccessibilityEvent?) {
@@ -83,11 +146,13 @@ class VigiaService : AccessibilityService() {
   override fun onInterrupt() = Unit
 
   override fun onUnbind(intent: Intent?): Boolean {
+    removerReceptorTela()
     if (instancia === this) instancia = null
     return super.onUnbind(intent)
   }
 
   override fun onDestroy() {
+    removerReceptorTela()
     if (instancia === this) instancia = null
     super.onDestroy()
   }
