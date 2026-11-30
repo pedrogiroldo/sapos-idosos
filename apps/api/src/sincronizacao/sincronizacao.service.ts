@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { ConfigEntrada, ConfigIdoso, CorpoSincronizar, Evento, RespostaSincronizar } from '@sapos/contratos';
 
+import { garantirCodigo } from '../destravar/destravar.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { GanchosPush } from '../push/ganchos-push.js';
 
@@ -12,7 +13,7 @@ export class SincronizacaoService {
   ) {}
 
   async sincronizar(idosoId: string, corpo: CorpoSincronizar): Promise<RespostaSincronizar> {
-    const { novos, config } = await this.prisma.$transaction(async (tx) => {
+    const { novos, config, destravar } = await this.prisma.$transaction(async (tx) => {
       await tx.dispositivo.update({
         where: { id: idosoId },
         data: {
@@ -43,11 +44,18 @@ export class SincronizacaoService {
         guardada && guardada.versao !== corpo.versaoConfig
           ? { ...(guardada.dados as ConfigEntrada), versao: guardada.versao }
           : null;
-      return { novos: corpo.eventos.filter((e) => idsNovos.has(e.id)), config };
+      // Só quem já tem responsável recebe o código; o texto dele nunca sai da API.
+      const acompanhado = (await tx.acompanhamento.count({ where: { idosoId } })) > 0;
+      const guardado = acompanhado ? await garantirCodigo(tx, idosoId) : null;
+      return {
+        novos: corpo.eventos.filter((e) => idsNovos.has(e.id)),
+        config,
+        destravar: guardado && { sal: guardado.sal, hash: guardado.hash },
+      };
     });
 
     await this.avisarPush(idosoId, novos);
-    return { eventosRecebidos: corpo.eventos.map((e) => e.id), config };
+    return { eventosRecebidos: corpo.eventos.map((e) => e.id), config, destravar };
   }
 
   private async avisarPush(idosoId: string, eventos: Evento[]) {

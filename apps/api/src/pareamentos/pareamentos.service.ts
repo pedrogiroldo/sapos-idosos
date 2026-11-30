@@ -1,8 +1,9 @@
 import { randomInt } from 'node:crypto';
 
 import { Injectable } from '@nestjs/common';
-import { configPadrao, type Regra } from '@sapos/contratos';
+import { configPadrao, type Destravar, type PareamentoAtual, type Regra } from '@sapos/contratos';
 
+import { garantirCodigo } from '../destravar/destravar.js';
 import { erroApi } from '../erro-api.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -38,12 +39,15 @@ export class PareamentosService {
    * `pareado`: o último código pedido já foi usado (não "tem alguém"), para a tela do código
    * esperar o novo familiar mesmo quando outro já acompanha. Sem apelido: ele é do responsável.
    */
-  async atual(idosoId: string): Promise<{ pareado: boolean; totalResponsaveis: number }> {
+  async atual(idosoId: string): Promise<PareamentoAtual> {
     const [ultimo, totalResponsaveis] = await Promise.all([
       this.prisma.pareamento.findFirst({ where: { idosoId }, orderBy: { criadoEm: 'desc' } }),
       this.prisma.acompanhamento.count({ where: { idosoId } }),
     ]);
-    return { pareado: !!ultimo?.usadoEm, totalResponsaveis };
+    const pareado = !!ultimo?.usadoEm;
+    // Nunca o código em texto: o celular só recebe sal e hash.
+    const destravar = pareado ? await this.destravar(idosoId) : null;
+    return { pareado, totalResponsaveis, destravar };
   }
 
   async aceitar(responsavelId: string, codigo: string, apelido: string): Promise<{ idosoId: string }> {
@@ -66,8 +70,14 @@ export class PareamentosService {
         create: { responsavelId, idosoId, apelido },
         update: { apelido },
       });
+      await garantirCodigo(tx, idosoId);
     });
     return { idosoId };
+  }
+
+  private async destravar(idosoId: string): Promise<Destravar> {
+    const { sal, hash } = await garantirCodigo(this.prisma, idosoId);
+    return { sal, hash };
   }
 
   private async codigoLivre(tx: Prisma.TransactionClient): Promise<string> {

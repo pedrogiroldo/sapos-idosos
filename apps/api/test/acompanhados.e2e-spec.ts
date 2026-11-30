@@ -4,6 +4,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 
 import { AppModule } from '../src/app.module.js';
+import { derivar } from '../src/destravar/destravar.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { GanchosPush } from '../src/push/ganchos-push.js';
 import { limparModoResponsavel, novoDispositivo } from './ajuda.js';
@@ -83,6 +84,19 @@ describe('rotas do responsável (e2e)', () => {
     expect(detalhe.body.eventosHoje[0]).toEqual(expect.objectContaining({ tipo: expect.any(String), dados: expect.any(Object) }));
   });
 
+  it('o responsável vê o código de destravar e ele confere com o hash do idoso; trocar muda o hash', async () => {
+    const detalhe = await http().get(`/acompanhados/${idoso.id}`).set(auth(responsavel)).expect(200);
+    expect(detalhe.body.codigoDestravar).toMatch(/^\d{4}$/);
+    const antes = (await sincronizar([])).body.destravar as { sal: string; hash: string };
+    expect(derivar(detalhe.body.codigoDestravar, antes.sal).hash).toBe(antes.hash);
+
+    const nova = await http().post(`/acompanhados/${idoso.id}/codigo-destravar`).set(auth(responsavel)).expect(201);
+    expect(nova.body.codigoDestravar).toMatch(/^\d{4}$/);
+    const depois = (await sincronizar([])).body.destravar as { sal: string; hash: string };
+    expect(depois.hash).not.toBe(antes.hash);
+    expect(derivar(nova.body.codigoDestravar, depois.sal).hash).toBe(depois.hash);
+  });
+
   it('pessoa recém-pareada que nunca sincronizou', async () => {
     const lista = await http().get('/acompanhados').set(auth(responsavel)).expect(200);
     expect(lista.body[0]).toEqual({
@@ -158,6 +172,7 @@ describe('rotas do responsável (e2e)', () => {
       http().get(`${base}/config`),
       http().put(`${base}/config`).send({ regraLigacoes: 'avisar', numerosExtras: [], funcoes: [], contatos: [] }),
       http().delete(base),
+      http().post(`${base}/codigo-destravar`),
     ]) {
       const resposta = await r.set(auth(estranho)).expect(404);
       expect(resposta.body).toEqual({ mensagem: 'Pessoa não encontrada.' });

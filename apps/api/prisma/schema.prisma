@@ -120,6 +120,9 @@ model Dispositivo {
   versaoBase          Int?
   vistoEm             DateTime?
   tokenPush           String?
+  codigoDestravar     String?
+  salDestravar        String?
+  hashDestravar       String?
   criadoEm            DateTime         @default(now())
   pareamentos         Pareamento[]
   acompanhadoPor      Acompanhamento[] @relation("idoso")

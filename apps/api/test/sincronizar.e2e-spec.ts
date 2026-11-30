@@ -83,7 +83,46 @@ describe('POST /sincronizar (e2e)', () => {
   });
 
   it('sem configuração ainda, config é null', async () => {
-    expect((await sincronizar(corpo()).expect(200)).body).toEqual({ eventosRecebidos: [], config: null });
+    expect((await sincronizar(corpo()).expect(200)).body).toEqual({ eventosRecebidos: [], config: null, destravar: null });
+  });
+
+  describe('código de destravar', () => {
+    const parear = async () => {
+      const responsavel = await novoDispositivo(app, 'responsavel');
+      const http = () => request(app.getHttpServer());
+      const { body } = await http()
+        .post('/pareamentos')
+        .set('Authorization', `Bearer ${idoso.token}`)
+        .send({ regra: 'avisar' })
+        .expect(201);
+      await http()
+        .post(`/pareamentos/${body.codigo}/aceitar`)
+        .set('Authorization', `Bearer ${responsavel.token}`)
+        .send({ apelido: 'Mãe' })
+        .expect(201);
+    };
+
+    it('a resposta traz sal e hash, nunca o código', async () => {
+      await parear();
+      const r = await sincronizar(corpo()).expect(200);
+      expect(r.body.destravar).toEqual({ sal: expect.any(String), hash: expect.any(String) });
+      const d = await prisma.dispositivo.findUniqueOrThrow({ where: { id: idoso.id } });
+      expect(JSON.stringify(r.body)).not.toContain(d.codigoDestravar!);
+    });
+
+    it('idoso pareado antes da mudança, sem código no banco, recebe destravar e o banco ganha o código', async () => {
+      await parear();
+      await prisma.dispositivo.update({
+        where: { id: idoso.id },
+        data: { codigoDestravar: null, salDestravar: null, hashDestravar: null },
+      });
+      const r = await sincronizar(corpo()).expect(200);
+      expect(r.body.destravar).toEqual({ sal: expect.any(String), hash: expect.any(String) });
+      const d = await prisma.dispositivo.findUniqueOrThrow({ where: { id: idoso.id } });
+      expect(d.codigoDestravar).toMatch(/^\d{4}$/);
+      expect(r.body.destravar.hash).toBe(d.hashDestravar);
+      expect(JSON.stringify(r.body)).not.toContain(d.codigoDestravar!);
+    });
   });
 
   it('eventos repetidos não duplicam e os dois envios confirmam o id', async () => {

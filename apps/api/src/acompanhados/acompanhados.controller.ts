@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { esquemaConfigEntrada } from '@sapos/contratos';
 import { z } from 'zod';
 
@@ -52,6 +52,11 @@ export class AcompanhadosController {
       throw erroApi(400, 'Configuração inválida.');
     }
     return this.acompanhados.gravarConfig(r.id, idosoId, lida.data);
+  }
+
+  @Post(':idosoId/codigo-destravar')
+  trocarCodigoDestravar(@DispositivoAtual() r: DispositivoDaSessao, @Param('idosoId') idosoId: string) {
+    return this.acompanhados.trocarCodigoDestravar(r.id, idosoId);
   }
 
   @Delete(':idosoId')

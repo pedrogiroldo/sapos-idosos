@@ -48,12 +48,20 @@ describe('pareamento (e2e)', () => {
     expect(minutos).toBeLessThan(10.1);
 
     const semPar = await http().get('/pareamentos/atual').set(comToken(idoso.token)).expect(200);
-    expect(semPar.body).toEqual({ pareado: false, totalResponsaveis: 0 });
+    expect(semPar.body).toEqual({ pareado: false, totalResponsaveis: 0, destravar: null });
 
     const r = await aceitar(codigo, '  Mãe ').expect(201);
     expect(r.body).toEqual({ idosoId: idoso.id });
     const atual = await http().get('/pareamentos/atual').set(comToken(idoso.token)).expect(200);
-    expect(atual.body).toEqual({ pareado: true, totalResponsaveis: 1 });
+    expect(atual.body).toEqual({
+      pareado: true,
+      totalResponsaveis: 1,
+      destravar: { sal: expect.any(String), hash: expect.any(String) },
+    });
+    expect(JSON.stringify(atual.body)).not.toContain('codigoDestravar');
+    const gravado = await prisma.dispositivo.findUniqueOrThrow({ where: { id: idoso.id } });
+    expect(gravado.codigoDestravar).toMatch(/^\d{4}$/);
+    expect(JSON.stringify(atual.body)).not.toContain(gravado.codigoDestravar!);
 
     const acompanhamento = await prisma.acompanhamento.findFirstOrThrow();
     expect(acompanhamento).toMatchObject({ idosoId: idoso.id, responsavelId: responsavel.id, apelido: 'Mãe' });
@@ -84,11 +92,11 @@ describe('pareamento (e2e)', () => {
     await aceitar((await pedirCodigo()).codigo).expect(201);
     const { codigo } = await pedirCodigo();
     const antes = await http().get('/pareamentos/atual').set(comToken(idoso.token)).expect(200);
-    expect(antes.body).toEqual({ pareado: false, totalResponsaveis: 1 });
+    expect(antes.body).toEqual({ pareado: false, totalResponsaveis: 1, destravar: null });
     const outro = await novoDispositivo(app, 'responsavel');
     await aceitar(codigo, 'Vó', outro.token).expect(201);
     const depois = await http().get('/pareamentos/atual').set(comToken(idoso.token)).expect(200);
-    expect(depois.body).toEqual({ pareado: true, totalResponsaveis: 2 });
+    expect(depois.body).toMatchObject({ pareado: true, totalResponsaveis: 2 });
   });
 
   it('código inexistente', async () => {

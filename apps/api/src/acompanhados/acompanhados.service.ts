@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type {
   Acompanhado,
+  CodigoDestravar,
   ConfigEntrada,
   ConfigIdoso,
   DetalheAcompanhado,
@@ -9,6 +10,7 @@ import type {
   Regra,
 } from '@sapos/contratos';
 
+import { garantirCodigo, trocarCodigo } from '../destravar/destravar.js';
 import { erroApi } from '../erro-api.js';
 import type { Dispositivo, Evento as LinhaEvento } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -57,7 +59,18 @@ export class AcompanhadosService {
   async detalhe(responsavelId: string, idosoId: string): Promise<DetalheAcompanhado> {
     const a = await this.acompanhamento(responsavelId, idosoId);
     const eventosHoje = (await this.eventosDeHoje([idosoId])).get(idosoId) ?? [];
-    return { ...this.resumo(a.apelido, a.idoso, eventosHoje), versaoBase: a.idoso.versaoBase ?? 0, eventosHoje };
+    const { codigo } = await garantirCodigo(this.prisma, idosoId);
+    return {
+      ...this.resumo(a.apelido, a.idoso, eventosHoje),
+      versaoBase: a.idoso.versaoBase ?? 0,
+      eventosHoje,
+      codigoDestravar: codigo,
+    };
+  }
+
+  async trocarCodigoDestravar(responsavelId: string, idosoId: string): Promise<CodigoDestravar> {
+    await this.acompanhamento(responsavelId, idosoId);
+    return { codigoDestravar: await trocarCodigo(this.prisma, idosoId) };
   }
 
   async eventos(responsavelId: string, idosoId: string, antes: Date | undefined, limite: number): Promise<Evento[]> {
