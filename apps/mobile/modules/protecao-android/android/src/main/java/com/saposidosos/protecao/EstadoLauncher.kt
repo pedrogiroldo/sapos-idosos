@@ -34,8 +34,19 @@ class EstadoLauncher(
       prefs.edit().putBoolean(ATIVO, v).commit()
     }
 
+  /**
+   * Ao acender a tela, a trava do Android ("Deslizar") estava na frente. Sem senha, o Android não
+   * diferencia "Nenhum" de "Deslizar"; o vigia guarda o que viu para o passo do preparo voltar.
+   */
+  var viuTravaDoAndroid: Boolean
+    get() = prefs.getBoolean(VIU_TRAVA, false)
+    set(v) {
+      prefs.edit().putBoolean(VIU_TRAVA, v).apply()
+    }
+
   companion object {
     private const val ATIVO = "bloqueioAtivo"
+    private const val VIU_TRAVA = "viuTravaDoAndroid"
     const val ARQUIVO = "launcher_estado"
     private const val EXPLICOU = "explicouSalvarRede"
     private const val JANELA_WIFI_ATE = "janelaWifiAte"

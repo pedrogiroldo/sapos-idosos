@@ -22,4 +22,12 @@ class EstadoLauncherTest {
     agora += 2_000
     assertFalse(estado.janelaWifiLiberada)
   }
+
+  @Test fun viuTravaComecaFalsoEGuarda() {
+    assertFalse(estado.viuTravaDoAndroid)
+    estado.viuTravaDoAndroid = true
+    assertTrue(estado.viuTravaDoAndroid)
+    estado.viuTravaDoAndroid = false
+    assertFalse(estado.viuTravaDoAndroid)
+  }
 }
