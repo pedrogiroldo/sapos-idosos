@@ -3,6 +3,7 @@ import { Linking, StyleSheet } from 'react-native';
 
 import * as nativo from '../modules/protecao-android';
 import { AreaLiberar, QuadroBloqueio } from '../src/QuadroBloqueio';
+import { senior } from '../src/temaSenior';
 
 jest.mock('../modules/protecao-android', () => ({ liberar: jest.fn() }));
 
@@ -58,7 +59,7 @@ describe('quadro de bloqueio e área de liberar', () => {
     const aoLiberar = jest.fn();
     await render(<AreaLiberar aoLiberar={aoLiberar} />);
     await digitarCodigo('0000');
-    expect(screen.getByText('Código errado. Peça um código novo ao responsável.')).toBeTruthy();
+    expect(screen.getByText('Código errado. Peça o código ao responsável.')).toBeTruthy();
     expect(aoLiberar).not.toHaveBeenCalled();
   });
 
@@ -67,5 +68,28 @@ describe('quadro de bloqueio e área de liberar', () => {
     await render(<AreaLiberar aoLiberar={jest.fn()} />);
     await digitarCodigo('0000');
     expect(screen.getByText(/5 minutos/)).toBeTruthy();
+  });
+});
+
+// O quadro segue a paleta do Launcher Sênior (cartão branco com borda de emergência, "Ligar" verde),
+// como os outros cartões da tela inicial.
+describe('cores do quadro', () => {
+  it('cartão branco com borda vermelha de emergência e "Ligar" no verde da função', async () => {
+    await render(<QuadroBloqueio estado={ESTADO} />);
+    const cartao = StyleSheet.flatten(screen.getByTestId('quadro-bloqueio').props.style);
+    expect(cartao.backgroundColor).toBe(senior.cor.surfaceRaised);
+    expect(cartao.borderColor).toBe(senior.cor.sos);
+    const ligar = StyleSheet.flatten(screen.getByRole('button', { name: 'Ligar para o Pedro' }).props.style);
+    expect(ligar.backgroundColor).toBe(senior.cor.fnLigar);
+    const policia = StyleSheet.flatten(screen.getByRole('button', { name: 'Polícia · 190' }).props.style);
+    expect(policia.borderColor).toBe(senior.cor.ink);
+    expect(policia.minHeight).toBeGreaterThanOrEqual(senior.tamanho.alvoMin);
+  });
+
+  it('título na fonte do launcher', async () => {
+    await render(<QuadroBloqueio estado={ESTADO} />);
+    const titulo = StyleSheet.flatten(screen.getByText('WhatsApp, Facebook e SMS estão pausados.').props.style);
+    expect(titulo.fontFamily).toBe(senior.texto.label.fontFamily);
+    expect(titulo.color).toBe(senior.cor.ink);
   });
 });

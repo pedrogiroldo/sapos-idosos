@@ -4,8 +4,10 @@ import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-nat
 
 import { liberar, type EstadoBloqueio } from '../modules/protecao-android';
 import { CONTATO_AJUDA } from './contatoAjuda';
-import { radius, size, space, type } from './theme';
-import { useTema } from './useTema';
+import { senior } from './temaSenior';
+
+// Paleta do Launcher Sênior, como os outros cartões da tela inicial (CartaoPerdida, FaixaCelular).
+const { cor, texto, espaco, raio, tamanho } = senior;
 
 // A ligação comum nunca é bloqueada: estes números ficam sempre à mão.
 const EMERGENCIA = [
@@ -15,7 +17,7 @@ const EMERGENCIA = [
 ];
 
 const AVISOS = {
-  codigo_errado: 'Código errado. Peça um código novo ao responsável.',
+  codigo_errado: 'Código errado. Peça o código ao responsável.',
   travado: 'Muitas tentativas. Espere 5 minutos e tente de novo.',
 } as const;
 
@@ -24,25 +26,22 @@ const ligar = (tel: string) => Linking.openURL(`tel:${tel}`).catch(() => undefin
 // Quadro da tela inicial enquanto WhatsApp, Facebook e SMS estão pausados depois de um golpe.
 // O resto do celular continua funcionando.
 export function QuadroBloqueio({ estado }: { estado: EstadoBloqueio }) {
-  const tema = useTema();
   return (
-    <View style={[styles.quadro, { backgroundColor: tema.dangerSoft }]}>
+    <View testID="quadro-bloqueio" style={styles.quadro}>
       <View style={styles.titulo}>
-        <Lock size={28} color={tema.danger} strokeWidth={2.2} />
-        <Text style={[type.pAction, styles.flex, { color: tema.dangerInk }]}>
-          WhatsApp, Facebook e SMS estão pausados.
-        </Text>
+        <Lock size={32} color={cor.sos} strokeWidth={2.4} />
+        <Text style={[texto.label, styles.flex, { color: cor.ink }]}>WhatsApp, Facebook e SMS estão pausados.</Text>
       </View>
-      {estado.motivo ? <Text style={[type.pBody, { color: tema.dangerInk }]}>{estado.motivo}</Text> : null}
-      {estado.frase ? <Text style={[type.pBody, { color: tema.ink }]}>{estado.frase}</Text> : null}
+      {estado.motivo ? <Text style={[texto.label, styles.motivo]}>{estado.motivo}</Text> : null}
+      {estado.frase ? <Text style={[texto.body, { color: cor.ink }]}>{estado.frase}</Text> : null}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Ligar para o ${CONTATO_AJUDA.nome}`}
         onPress={() => ligar(CONTATO_AJUDA.telefone)}
-        style={[styles.botao, { backgroundColor: tema.safe }]}
+        style={[styles.botao, styles.ligar]}
       >
-        <Phone size={24} color={tema.onSafe} strokeWidth={2.2} />
-        <Text style={[type.pAction, { color: tema.onSafe }]}>{`Ligar para o ${CONTATO_AJUDA.nome}`}</Text>
+        <Phone size={28} color={cor.inkInverse} strokeWidth={2.4} />
+        <Text style={[texto.label, { color: cor.inkInverse }]}>{`Ligar para o ${CONTATO_AJUDA.nome}`}</Text>
       </Pressable>
       <View style={styles.linha}>
         {EMERGENCIA.map((c) => (
@@ -51,9 +50,9 @@ export function QuadroBloqueio({ estado }: { estado: EstadoBloqueio }) {
             accessibilityRole="button"
             accessibilityLabel={c.rotulo}
             onPress={() => ligar(c.tel)}
-            style={[styles.botao, styles.flex, { backgroundColor: tema.surfaceCard }]}
+            style={[styles.botao, styles.contorno, styles.flex]}
           >
-            <Text style={[type.pAction, { color: tema.ink }]}>{c.tel}</Text>
+            <Text style={[texto.label, { color: cor.ink }]}>{c.tel}</Text>
           </Pressable>
         ))}
       </View>
@@ -63,7 +62,6 @@ export function QuadroBloqueio({ estado }: { estado: EstadoBloqueio }) {
 
 // Pé da tela inicial: só o responsável libera, com o código de destravar de 4 dígitos que ele vê no app dele.
 export function AreaLiberar({ aoLiberar }: { aoLiberar: () => void }) {
-  const tema = useTema();
   const [pedindoCodigo, setPedindoCodigo] = useState(false);
   const [codigo, setCodigo] = useState('');
   const [aviso, setAviso] = useState<string | null>(null);
@@ -84,9 +82,9 @@ export function AreaLiberar({ aoLiberar }: { aoLiberar: () => void }) {
         accessibilityRole="button"
         accessibilityLabel="Responsável: liberar"
         onPress={() => setPedindoCodigo(true)}
-        style={[styles.botao, { backgroundColor: tema.fill }]}
+        style={[styles.botao, styles.contorno]}
       >
-        <Text style={[type.pAction, { color: tema.ink }]}>Responsável: liberar</Text>
+        <Text style={[texto.label, { color: cor.ink }]}>Responsável: liberar</Text>
       </Pressable>
     );
   }
@@ -98,34 +96,55 @@ export function AreaLiberar({ aoLiberar }: { aoLiberar: () => void }) {
         onChangeText={setCodigo}
         keyboardType="number-pad"
         maxLength={4}
-        style={[styles.campo, type.pAction, { color: tema.ink, backgroundColor: tema.surfaceCard }]}
+        style={[texto.action, styles.campo]}
       />
-      {aviso ? <Text style={[type.pBody, { color: tema.dangerInk }]}>{aviso}</Text> : null}
+      {aviso ? <Text style={[texto.body, { color: cor.sos }]}>{aviso}</Text> : null}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Liberar"
         onPress={tentarLiberar}
-        style={[styles.botao, { backgroundColor: tema.brand }]}
+        style={[styles.botao, styles.ligar]}
       >
-        <Text style={[type.pAction, { color: tema.onBrand }]}>Liberar</Text>
+        <Text style={[texto.label, { color: cor.inkInverse }]}>Liberar</Text>
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  quadro: { borderRadius: radius.lg, padding: space[4], gap: space[3] },
-  titulo: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  quadro: {
+    gap: espaco[3],
+    padding: espaco[4],
+    backgroundColor: cor.surfaceRaised,
+    borderWidth: 3,
+    borderColor: cor.sos,
+    borderRadius: raio.lg,
+  },
+  titulo: { flexDirection: 'row', alignItems: 'center', gap: espaco[3] },
+  motivo: { color: cor.sos },
   flex: { flex: 1 },
-  linha: { flexDirection: 'row', gap: space[2] },
-  codigo: { gap: space[3] },
-  campo: { minHeight: size.targetProtected, borderRadius: radius.md, paddingHorizontal: space[4], letterSpacing: 8 },
+  linha: { flexDirection: 'row', gap: espaco[2] },
+  codigo: { gap: espaco[3] },
   botao: {
-    minHeight: size.targetProtected,
-    borderRadius: radius.full,
+    minHeight: tamanho.alvoMin,
+    borderRadius: raio.md,
     flexDirection: 'row',
-    gap: space[2],
+    gap: espaco[2],
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: espaco[3],
+  },
+  ligar: { backgroundColor: cor.fnLigar },
+  contorno: { backgroundColor: cor.surfaceRaised, borderWidth: 3, borderColor: cor.ink },
+  campo: {
+    minHeight: tamanho.alvoMin,
+    color: cor.ink,
+    backgroundColor: cor.surfaceRaised,
+    borderWidth: 3,
+    borderColor: cor.ink,
+    borderRadius: raio.md,
+    paddingHorizontal: espaco[4],
+    letterSpacing: 12,
+    textAlign: 'center',
   },
 });
