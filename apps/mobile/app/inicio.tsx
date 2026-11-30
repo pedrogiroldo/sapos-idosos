@@ -12,9 +12,12 @@ import {
 import { useCallback, useContext, useEffect, useRef, useState, type ComponentType } from 'react';
 import { AppState, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import type { Funcao } from '@sapos/contratos';
 
 import { estadoBloqueio, type EstadoBloqueio } from '../modules/protecao-android';
 import { atalhos, type AtalhoId } from '../src/atalhos';
+import { assinarConfig, lerConfigLocal } from '../src/configLocal';
+import { atalhosVisiveis } from '../src/funcoesVisiveis';
 import { AreaLiberar, QuadroBloqueio } from '../src/QuadroBloqueio';
 import { foiRestaurado, useVigia } from '../src/vigia';
 import { formatarRelogio, useAgora } from '../src/agora';
@@ -82,11 +85,26 @@ function useSemParear(): boolean {
   return semParear;
 }
 
+// Funções que a família ligou para esta tela (null: sem configuração, mostra tudo).
+// Relê ao voltar o foco e troca na hora quando a sincronização grava uma configuração nova.
+function useFuncoesDaFamilia(): readonly Funcao[] | null {
+  const [funcoes, setFuncoes] = useState<readonly Funcao[] | null>(null);
+  const reler = useCallback(() => {
+    lerConfigLocal()
+      .then((c) => setFuncoes(c?.funcoes ?? null))
+      .catch(() => undefined);
+  }, []);
+  useFocusEffect(reler);
+  useEffect(() => assinarConfig((c) => setFuncoes(c.funcoes)), []);
+  return funcoes;
+}
+
 export default function Inicio() {
   const { estado } = usePermissoes();
   const { estado: bloqueio } = useVigia();
   const mensagens = useBloqueioMensagens();
   const bloqueado = mensagens.estado.bloqueado;
+  const funcoes = useFuncoesDaFamilia();
   const perdida = usePerdida();
   const agora = useAgora();
   const semParear = useSemParear();
@@ -164,7 +182,7 @@ export default function Inicio() {
 
         <View style={styles.grade}>
           {/* Durante o bloqueio de mensagens o WhatsApp some da tela inicial. */}
-          {emPares(atalhos.filter((a) => !(bloqueado && a.id === 'whatsapp'))).map((par, i) => (
+          {emPares(atalhosVisiveis(atalhos, funcoes, bloqueado)).map((par, i) => (
             <View key={i} style={styles.linha}>
               {par.map((atalho) => {
                 const IconeAtalho = ICONES[atalho.id];

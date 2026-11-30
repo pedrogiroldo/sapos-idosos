@@ -8,6 +8,7 @@ import { consumirPrimeiraVisita, reiniciarEstadoDaExecucao } from '../src/estado
 import { reiniciarLanterna } from '../src/lanterna';
 import { marcarRestaurado, reiniciarRestaurado } from '../src/vigia';
 import { lerModo, lerPareado } from '../src/modo';
+import { assinarConfig, lerConfigLocal } from '../src/configLocal';
 import * as nativo from '../modules/protecao-android';
 
 const mockRedirect = jest.fn();
@@ -46,6 +47,7 @@ jest.mock('../modules/protecao-android', () => ({
   perdidaDeContato: jest.fn(),
 }));
 jest.mock('../src/modo', () => ({ lerModo: jest.fn(), lerPareado: jest.fn() }));
+jest.mock('../src/configLocal', () => ({ lerConfigLocal: jest.fn(), assinarConfig: jest.fn() }));
 jest.mock('../src/estadoCelular', () => ({
   BATERIA_FRACA: 15,
   useEstadoCelular: jest.fn(),
@@ -82,6 +84,8 @@ beforeEach(() => {
   reiniciarRestaurado();
   mock(lerModo).mockResolvedValue('idoso');
   mock(lerPareado).mockResolvedValue(true);
+  mock(lerConfigLocal).mockResolvedValue(null);
+  mock(assinarConfig).mockReturnValue(jest.fn());
 });
 afterEach(() => jest.useRealTimers());
 
@@ -498,5 +502,41 @@ describe('bloqueio de mensagens', () => {
     const conteudo = StyleSheet.flatten(rolagem.props.contentContainerStyle);
     expect(conteudo.flex).toBeUndefined();
     expect(conteudo.flexGrow).toBe(1);
+  });
+});
+
+// "Funções da tela inicial": o responsável escolhe quais botões aparecem (Alarmes fica sempre).
+describe('funções escolhidas pelo responsável', () => {
+  const config = (funcoes: string[]) => ({
+    versao: 2,
+    regraLigacoes: 'avisar',
+    numerosExtras: [],
+    funcoes,
+    contatos: [],
+  });
+
+  it('mostra só as funções ligadas, mais Alarmes', async () => {
+    mock(lerConfigLocal).mockResolvedValue(config(['ligar', 'camera']));
+    await render(<Inicio />);
+    expect(await screen.findByText('Tirar foto')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('WhatsApp')).toBeNull());
+    expect(screen.getByText('Ligar')).toBeTruthy();
+    expect(screen.getByText('Alarmes')).toBeTruthy();
+    expect(screen.queryByText('Gravar vídeo')).toBeNull();
+    expect(screen.queryByText('Ver fotos')).toBeNull();
+  });
+
+  it('configuração nova da família muda os botões na hora, sem reabrir a tela', async () => {
+    let aoMudar: (c: unknown) => void = () => undefined;
+    mock(assinarConfig).mockImplementation((f) => {
+      aoMudar = f;
+      return jest.fn();
+    });
+    await render(<Inicio />);
+    expect(await screen.findByText('WhatsApp')).toBeTruthy();
+    await act(async () => aoMudar(config(['mensagens'])));
+    expect(screen.getByText('WhatsApp')).toBeTruthy();
+    expect(screen.queryByText('Tirar foto')).toBeNull();
+    expect(screen.getByText('Alarmes')).toBeTruthy();
   });
 });

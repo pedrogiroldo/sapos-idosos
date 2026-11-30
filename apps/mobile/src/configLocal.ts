@@ -15,6 +15,18 @@ export async function lerConfigLocal(): Promise<ConfigIdoso | null> {
   }
 }
 
+type Ouvinte = (config: ConfigIdoso) => void;
+const ouvintes = new Set<Ouvinte>();
+
+/** A tela inicial assina para trocar os botões assim que chega uma configuração nova da família. */
+export function assinarConfig(ouvinte: Ouvinte): () => void {
+  ouvintes.add(ouvinte);
+  return () => {
+    ouvintes.delete(ouvinte);
+  };
+}
+
 export async function gravarConfigLocal(config: ConfigIdoso): Promise<void> {
   await AsyncStorage.setItem(CHAVE, JSON.stringify(config));
+  ouvintes.forEach((ouvinte) => ouvinte(config));
 }
