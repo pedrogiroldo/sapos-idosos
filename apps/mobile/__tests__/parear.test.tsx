@@ -3,15 +3,18 @@ import { router } from 'expo-router';
 import { BackHandler } from 'react-native';
 
 import Parear from '../app/parear';
-import { regra } from '../modules/protecao-android';
+import { definirCodigoDestravar, regra } from '../modules/protecao-android';
 import { api, SemInternet } from '../src/api/cliente';
 import { marcarPareado } from '../src/modo';
 
 let mockParams: Record<string, string> = {};
 const mockRecomecar = jest.fn();
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
 jest.mock('../src/recomecar', () => ({ useRecomecar: () => mockRecomecar }));
 jest.mock('expo-router', () => ({ router: { replace: jest.fn() }, useLocalSearchParams: () => mockParams }));
-jest.mock('../modules/protecao-android', () => ({ regra: jest.fn(() => 'bloquear') }));
+jest.mock('../modules/protecao-android', () => ({ regra: jest.fn(() => 'bloquear'), definirCodigoDestravar: jest.fn() }));
 jest.mock('../src/modo', () => ({ marcarPareado: jest.fn(async () => undefined) }));
 jest.mock('../src/api/cliente', () => {
   class SemInternet extends Error {}
@@ -29,7 +32,7 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
-function apiResponde(atual: { pareado: boolean; totalResponsaveis: number }) {
+function apiResponde(atual: { pareado: boolean; totalResponsaveis: number; destravar?: { sal: string; hash: string } | null }) {
   m(api).mockImplementation(async (caminho: string) => {
     if (caminho === '/pareamentos') return { codigo: '482915', expiraEm: daqui(10) };
     if (caminho === '/pareamentos/atual') return atual;
@@ -60,6 +63,19 @@ describe('código no celular do idoso', () => {
       await jest.advanceTimersByTimeAsync(3_000);
     });
     expect(router.replace).toHaveBeenCalledWith('/inicio');
+  });
+
+  it('guarda o código de destravar antes de marcar como pareado', async () => {
+    apiResponde({ pareado: true, totalResponsaveis: 1, destravar: { sal: 's', hash: 'h' } });
+    await render(<Parear />);
+    await screen.findByText('482 915');
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(3_000);
+    });
+    expect(definirCodigoDestravar).toHaveBeenCalledWith('s', 'h');
+    expect(m(definirCodigoDestravar).mock.invocationCallOrder[0]).toBeLessThan(
+      m(marcarPareado).mock.invocationCallOrder[0],
+    );
   });
 
   it('pede outro código 10 minutos depois de receber, mesmo com o relógio do celular adiantado', async () => {

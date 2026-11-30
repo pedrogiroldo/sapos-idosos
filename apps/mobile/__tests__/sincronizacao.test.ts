@@ -25,6 +25,7 @@ jest.mock('../modules/protecao-android', () => ({
   definirRegra: jest.fn(),
   regra: jest.fn(),
   versaoBase: jest.fn(),
+  definirCodigoDestravar: jest.fn(),
 }));
 
 const m = (f: unknown) => f as jest.Mock;
@@ -136,5 +137,31 @@ describe('useSincronizacaoIdoso', () => {
     });
     expect(api).toHaveBeenCalledTimes(2);
     jest.useRealTimers();
+  });
+});
+
+describe('código de destravar', () => {
+  beforeEach(async () => {
+    await marcarPareado();
+  });
+
+  it('guarda o sal e o hash que a API devolve', async () => {
+    m(api).mockResolvedValue({ eventosRecebidos: [], config: null, destravar: { sal: 's', hash: 'h' } });
+    await expect(sincronizar()).resolves.toBe('ok');
+    expect(nativo.definirCodigoDestravar).toHaveBeenCalledWith('s', 'h');
+  });
+
+  it.each([[{ destravar: null }], [{}]])('não mexe no código guardado quando vem %j', async (extra) => {
+    m(api).mockResolvedValue({ eventosRecebidos: [], config: null, ...extra });
+    await expect(sincronizar()).resolves.toBe('ok');
+    expect(nativo.definirCodigoDestravar).not.toHaveBeenCalled();
+  });
+
+  it('se o nativo falhar, a sincronização continua ok', async () => {
+    m(nativo.definirCodigoDestravar).mockImplementation(() => {
+      throw new Error('nativo');
+    });
+    m(api).mockResolvedValue({ eventosRecebidos: [], config: null, destravar: { sal: 's', hash: 'h' } });
+    await expect(sincronizar()).resolves.toBe('ok');
   });
 });

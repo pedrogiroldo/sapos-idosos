@@ -1,4 +1,5 @@
 // Celular do idoso: mostra o código para a família digitar (mockup ParearIdoso.dc.html).
+import type { PareamentoAtual } from '@sapos/contratos';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -7,6 +8,7 @@ import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { regra } from '../modules/protecao-android';
 import { api, SemInternet } from '../src/api/cliente';
 import { marcarPareado } from '../src/modo';
+import { guardarDestravar } from '../src/sincronizacao';
 import { useRecomecar } from '../src/recomecar';
 import { alvo, canto, cores, espaco, textoIdoso } from '../src/temaFamilia';
 
@@ -18,7 +20,6 @@ type Codigo = { codigo: string; expiraEm: string };
 type CodigoRecebido = Codigo & { venceEm: number };
 const VALIDADE_MS = 10 * 60_000;
 // O apelido é do responsável ("Só você vê esse nome"): a API não o manda ao idoso.
-type Atual = { pareado: boolean; totalResponsaveis: number };
 type Estado =
   | { tipo: 'carregando' }
   | { tipo: 'codigo'; codigo: CodigoRecebido }
@@ -75,9 +76,10 @@ export default function Parear() {
         return;
       }
       try {
-        const atual = await api<Atual>('/pareamentos/atual');
+        const atual = await api<PareamentoAtual>('/pareamentos/atual');
         if (!atual.pareado || !montado.current) return;
         clearInterval(consulta);
+        guardarDestravar(atual.destravar);
         await marcarPareado();
         setEstado({ tipo: 'pronto' });
       } catch {

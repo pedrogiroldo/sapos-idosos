@@ -1,10 +1,11 @@
 // O celular do idoso manda estado e eventos e recebe a configuração (abordagem A da spec).
-import { esquemaEvento, type ConfigIdoso, type CorpoSincronizar, type Evento, type RespostaSincronizar } from '@sapos/contratos';
+import { esquemaEvento, type ConfigIdoso, type CorpoSincronizar, type Destravar, type Evento, type RespostaSincronizar } from '@sapos/contratos';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import {
   confirmarEventos,
+  definirCodigoDestravar,
   definirRegra,
   eventosPendentes,
   gravarExtras,
@@ -39,6 +40,16 @@ export async function aplicarConfig(config: ConfigIdoso): Promise<void> {
   await gravarConfigLocal(config);
 }
 
+/** Guarda sal e hash do código de destravar. Sem eles (API antiga) mantém o que já está guardado; falha do nativo não derruba quem chama. */
+export function guardarDestravar(d: Destravar | null | undefined): void {
+  if (!d) return;
+  try {
+    definirCodigoDestravar(d.sal, d.hash);
+  } catch {
+    // o código guardado continua o anterior; a próxima sincronização tenta de novo
+  }
+}
+
 async function sincronizarAgora(): Promise<ResultadoSincronizacao> {
   if ((await lerModo()) !== 'idoso' || !(await lerPareado())) return 'nao_pareado';
   try {
@@ -53,6 +64,7 @@ async function sincronizarAgora(): Promise<ResultadoSincronizacao> {
     const resposta = await api<RespostaSincronizar>('/sincronizar', { metodo: 'POST', corpo });
     confirmarEventos(resposta.eventosRecebidos);
     if (resposta.config) await aplicarConfig(resposta.config);
+    guardarDestravar(resposta.destravar);
     return 'ok';
   } catch {
     return 'falhou';
