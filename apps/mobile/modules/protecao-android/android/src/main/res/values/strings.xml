@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="vigia_nome">App família: prender o celular</string>
+  <string name="vigia_descricao">Mantém o celular nas telas do Sapo Idosos.</string>
+  <string name="leitor_whatsapp_nome">App família: proteção do WhatsApp</string>
+  <string name="leitor_whatsapp_descricao">Olha só a tela do WhatsApp, para avisar quando uma mensagem recebida for golpe. As mensagens não saem do celular, a não ser as suspeitas, e mesmo essas vão sem CPF, telefone, cartão ou e-mail. Se aparecer um golpe, o app pausa o WhatsApp, o Facebook e o SMS até o responsável liberar.</string>
+  <string name="ouvinte_nome">App família: avisar das mensagens</string>
+</resources>

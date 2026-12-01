@@ -1,1 +1,107 @@
 # sapos-idosos
+
+App família anti-golpe (Hack Brasil 2026, trilha Cibersegurança). Instalado pelo filho ou neto no celular do idoso, junta um launcher simplificado, o aviso de ligações de números denunciados e a **proteção do WhatsApp**.
+
+A proteção lê as mensagens que o idoso recebe enquanto o WhatsApp está aberto. Quando uma delas é golpe, o app pausa o WhatsApp, o Facebook e o SMS até o responsável liberar, e a tela inicial mostra o motivo, o que fazer e os contatos de emergência.
+
+## Como o verificador decide
+
+1. **Máscara (LGPD):** CPF, telefone, cartão e e-mail viram `***` no próprio celular, antes de qualquer envio.
+2. **Regras fixas** (`packages/regras`): combinações fortes viram "golpe" na hora, sem internet. Exemplos: número novo pedindo dinheiro, link escondido pedindo Pix, alguém pedindo um código, falso banco ou INSS com link. As regras nunca dizem "seguro".
+3. **IA, só na dúvida** (`apps/api`): um agente Mastra com Claude Haiku interpreta a mensagem e devolve uma resposta validada por schema. Se a IA disser "parece seguro" depois que as regras viram algo suspeito, a resposta vira "sem certeza". Sem internet ou com erro, a resposta também é "Não deu para ter certeza".
+
+## Estrutura
+
+```
+apps/mobile/      App Expo (Android) + módulo Kotlin (triagem de ligações, leitura do WhatsApp, bloqueio)
+apps/api/         NestJS + Prisma (Postgres) + Mastra
+packages/regras/  Máscara e regras em TypeScript puro, usadas pelo app e pela API
+deploy/           Docker Compose de produção (Postgres + API + Caddy com HTTPS)
+```
+
+## Rodar localmente
+
+Requisitos: Node 22+, pnpm 10 e Docker.
+
+```bash
+pnpm install
+docker compose up -d db                  # Postgres em localhost:5432
+cp apps/api/.env.example apps/api/.env   # preencha as chaves
+pnpm --filter @sapos/regras build
+pnpm --filter api exec prisma migrate deploy
+pnpm --filter api db:seed
+pnpm --filter api start:dev              # API em http://localhost:3000
+```
+
+Testes:
+
+```bash
+pnpm --filter @sapos/regras test
+pnpm --filter mobile test
+pnpm --filter api test && pnpm --filter api test:e2e   # e2e precisa do Postgres
+```
+
+### Rotas da API
+
+| Rota | O que faz |
+|---|---|
+| `POST /verificacoes` `{ texto }` | Verifica uma mensagem (até 4000 caracteres, 10 por minuto por IP) |
+| `GET /numeros-denunciados?desde=<versão>` | Base de números denunciados (sintética) |
+
+### Variáveis da API
+
+`DATABASE_URL`, `ANTHROPIC_API_KEY` e `BETTER_AUTH_SECRET` (as demais, inclusive as da Twilio Voice, estão comentadas em `apps/api/.env.example`). As chaves ficam só no `.env` do servidor, nunca no APK nem no git.
+
+## Proteção do WhatsApp (no celular do idoso)
+
+1. **Ler a tela:** um serviço de acessibilidade (`LeitorWhatsappService`) escuta só o `com.whatsapp`, e só enquanto ele está na tela. Ele pega as mensagens **recebidas** da conversa aberta; as enviadas pelo idoso e o que ele está digitando ficam de fora. Cada mensagem é analisada uma vez só.
+2. **O dicionário é o portão:** mensagem sem nenhum sinal (dinheiro, Pix, link, código, "troquei de número", banco ou INSS…) não sai do celular e não gera nada. O dicionário (`packages/regras/src/sinais.ts`) foi ampliado com uma coletânea dos golpes mais comuns no Brasil (Febraban, Aliança Nacional de Combate a Fraudes Bancárias Digitais/MJ, Serasa): falsa central e compra suspeita, valores a receber, CPF irregular, Receita, Detran e FGTS, falsa taxa de encomenda, falso emprego e renda extra, pedido de foto íntima, Pix "por engano", ameaças e prazos, prêmios. Cada termo tem teste dos dois lados, o golpe e a frase de família parecida (`coletanea.test.ts`).
+3. **Regras no celular, sobre as últimas 5 mensagens recebidas:** pegam o golpe dividido em várias mensagens ("troquei de número" e depois "faz um Pix"). Combinação forte é golpe na hora, sem internet.
+4. **IA só na dúvida:** vão para a API apenas as mensagens que têm sinal, mascaradas. No máximo uma chamada a cada 10 s.
+5. **Sem notificação:** golpe não gera notificação para o idoso; a reação é só o bloqueio abaixo. "Sem certeza" e "parece seguro" não mostram nada. A família recebe na próxima sincronização só o tipo do golpe e a hora.
+6. **Bloqueio (golpe das regras ou da IA, que entende gírias e jeitos de falar fora do dicionário):**
+   - o WhatsApp fecha e a tela inicial mostra o quadro "WhatsApp, Facebook e SMS estão pausados.", com "Ligar para o Pedro" e 190, 192 e 193;
+   - abrir o WhatsApp, o Facebook, o Messenger ou o SMS volta para a tela inicial;
+   - telefone, câmera e fotos continuam livres;
+   - o bloqueio continua depois de reiniciar o celular.
+7. **Liberação pelo responsável:**
+   - com o **código de destravar de 4 dígitos** que o responsável vê e troca no app dele ("Código para destravar o celular"); o celular do idoso guarda só o hash e confere sem internet;
+   - é o mesmo código da tela de bloqueio do launcher; vale o responsável tocar em **"Trocar código"** depois de liberar, para o idoso não decorar;
+   - 5 erros travam por 5 minutos;
+   - depois de liberar, a conversa que causou o bloqueio fica **5 minutos sem bloquear de novo** para o idoso poder abrir e conferir com a família.
+
+### Como ligar
+
+Na primeira execução do app (ou em **"Falta ativar a proteção"** na tela inicial):
+
+1. **Ativar proteção do WhatsApp:** abre **Configurações → Acessibilidade → Apps instalados**. Ligue **"App família: proteção do WhatsApp"**.
+2. **Parear com o responsável** (modo "Vou acompanhar alguém" no celular dele). O código de destravar chega sozinho pela sincronização.
+   - Sem código de destravar (celular não pareado), o app não bloqueia, porque ninguém conseguiria liberar. Sem notificação, o idoso não vê nada; só a família recebe o registro do golpe.
+
+Para liberar: no pé da tela inicial, **"Responsável: liberar"** e o código de destravar de 4 dígitos do app do responsável.
+
+### Limitações conhecidas
+
+- **Desligar a acessibilidade** nas Configurações contorna o bloqueio. Impedir isso exigiria que o app fosse "dono do dispositivo", o que só se configura com o celular zerado.
+- **A tela do WhatsApp muda entre versões.** Os IDs lidos ficam em `ExtratorWhatsapp.kt` e foram conferidos no WhatsApp de 29/11/2026. Se a leitura parar, compare com um `adb shell uiautomator dump` novo.
+- **Mensagem que não chega a aparecer na tela não é analisada.** Isso inclui a que fica sem ser aberta e a que chega com o WhatsApp fechado.
+- **Economia de bateria:** a One UI (Samsung) pode desligar o serviço. Tire o App família da otimização de bateria.
+- **Só Android.** O iPhone não deixa um app ler a tela de outro.
+
+## Publicar (VPS)
+
+```bash
+cp apps/api/.env.example deploy/.env   # chaves, DOMINIO e POSTGRES_PASSWORD
+docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build
+docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec api npx prisma db seed
+```
+
+O domínio precisa apontar para a VPS (o Caddy emite o certificado HTTPS sozinho).
+
+## App (APK)
+
+O endereço da API entra no build: `EXPO_PUBLIC_API_URL=https://<domínio>`. Os passos de build e de teste no aparelho estão em [`docs/roteiro-teste-aparelho.md`](docs/roteiro-teste-aparelho.md).
+
+## Dados
+
+Todos os números, nomes, domínios e mensagens de exemplo são inventados (edital 6.9).

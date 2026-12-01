@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Quem vai usar este celular?</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F4FB8}a:hover{color:#173c8c}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F7F4EE; color: #1A1A1A; font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; padding: 56px 20px 32px; display: flex; flex-direction: column; gap: 24px">
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <div style="width: 56px; height: 56px; border-radius: 16px; background: #1E7A46; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"></path><path d="M8.5 12l2.5 2.5 4.5-5"></path></svg>
+    </div>
+    <h1 style="margin: 16px 0 0; font-size: 30px; line-height: 1.15; font-weight: 700">Quem vai usar este celular?</h1>
+    <p style="margin: 0; font-size: 17px; line-height: 1.4; color: #4A463F">O mesmo app serve para os dois lados. Escolha uma vez; dá para trocar depois.</p>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 14px">
+    <a href="ParearIdoso.dc.html" style="text-decoration: none; color: #1A1A1A; background: #FFFFFF; border: 2px solid #D9D3C7; border-radius: 22px; padding: 20px; display: flex; gap: 16px; align-items: center">
+      <div style="width: 56px; height: 56px; flex-shrink: 0; border-radius: 999px; background: #1E7A46; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"></rect><path d="M11 18h2"></path></svg>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 4px; flex-grow: 1">
+        <span style="font-size: 20px; font-weight: 700">Este celular é de quem vou proteger</span>
+        <span style="font-size: 15px; line-height: 1.35; color: #4A463F">Ele vira a tela inicial simples, com aviso de golpe.</span>
+      </div>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4A463F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+    </a>
+
+    <a href="ParearResponsavel.dc.html" style="text-decoration: none; color: #1A1A1A; background: #FFFFFF; border: 2px solid #D9D3C7; border-radius: 22px; padding: 20px; display: flex; gap: 16px; align-items: center">
+      <div style="width: 56px; height: 56px; flex-shrink: 0; border-radius: 999px; background: #1F4FB8; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.6-3.4 3.3-5.5 6.5-5.5s5.9 2.1 6.5 5.5"></path><path d="M16 4.5a3.5 3.5 0 0 1 0 7"></path><path d="M18.5 14.8c1.7.8 2.8 2.6 3 5.2"></path></svg>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 4px; flex-grow: 1">
+        <span style="font-size: 20px; font-weight: 700">Vou acompanhar alguém</span>
+        <span style="font-size: 15px; line-height: 1.35; color: #4A463F">Você vê se a pessoa está protegida e ajusta o celular dela daqui.</span>
+      </div>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4A463F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+    </a>
+  </div>
+
+  <p style="margin: auto 0 0; font-size: 15px; line-height: 1.4; color: #4A463F">Você vê quando houve uma tentativa de golpe e de que tipo. As conversas da pessoa nunca aparecem aqui.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

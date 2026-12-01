@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>O que aconteceu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F4FB8}a:hover{color:#173c8c}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F7F4EE; color: #1A1A1A; font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; padding: 20px 20px 28px; display: flex; flex-direction: column; gap: 14px">
+  <a href="Idoso.dc.html" style="align-self: flex-start; min-height: 48px; display: flex; align-items: center; gap: 6px; text-decoration: none; color: #1A1A1A; font-size: 17px; font-weight: 700">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>
+    Mãe
+  </a>
+  <div style="display: flex; flex-direction: column; gap: 4px">
+    <h1 style="margin: 0; font-size: 28px; line-height: 1.15; font-weight: 700">O que aconteceu</h1>
+    <p style="margin: 0; font-size: 15px; line-height: 1.4; color: #4A463F">Você vê o tipo de golpe e a hora. O que foi dito ou escrito fica só com ela.</p>
+  </div>
+
+  <sc-for list="{{grupos}}" as="grupo" hint-placeholder-count="2">
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <h2 style="margin: 4px 0 0; font-size: 17px; font-weight: 700; color: #4A463F">{{grupo.dia}}</h2>
+      <sc-for list="{{grupo.itens}}" as="item" hint-placeholder-count="3">
+        <div style="background: #FFFFFF; border: 2px solid #D9D3C7; border-radius: 22px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+          <div style="width: 40px; height: 40px; flex-shrink: 0; border-radius: 999px; display: flex; align-items: center; justify-content: center; background: {{item.fundo}}">
+            <sc-if value="{{item.ehLigacao}}" hint-placeholder-val="{{ true }}">
+              <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{item.cor}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"></path></svg>
+            </sc-if>
+            <sc-if value="{{item.ehMensagem}}" hint-placeholder-val="{{ false }}">
+              <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{item.cor}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+            </sc-if>
+            <sc-if value="{{item.ehAjuda}}" hint-placeholder-val="{{ false }}">
+              <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{item.cor}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.6-3.4 3.3-5.5 6.5-5.5s5.9 2.1 6.5 5.5"></path><path d="M16 4.5a3.5 3.5 0 0 1 0 7"></path></svg>
+            </sc-if>
+          </div>
+          <span style="display: flex; flex-direction: column; gap: 2px; flex-grow: 1; min-width: 0">
+            <span style="font-size: 17px; font-weight: 700">{{item.titulo}}</span>
+            <span style="font-size: 15px; line-height: 1.35; color: #4A463F">{{item.detalhe}}</span>
+          </span>
+          <span style="font-size: 15px; color: #4A463F; flex-shrink: 0">{{item.hora}}</span>
+        </div>
+      </sc-for>
+    </section>
+  </sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const golpe = { fundo: '#FDF0D5', cor: '#8A5A00' };
+    const seguro = { fundo: '#E3F1E8', cor: '#17603A' };
+    const neutro = { fundo: '#E3DED3', cor: '#1A1A1A' };
+    const ajuda = { fundo: '#E1E8F7', cor: '#1F4FB8' };
+    const ligacao = { ehLigacao: true, ehMensagem: false, ehAjuda: false };
+    const mensagem = { ehLigacao: false, ehMensagem: true, ehAjuda: false };
+    const pedido = { ehLigacao: false, ehMensagem: false, ehAjuda: true };
+    return {
+      grupos: [
+        {
+          dia: 'Hoje',
+          itens: [
+            { ...ligacao, ...golpe, titulo: 'Ligação de golpe avisada', detalhe: 'Fingia ser do banco · ela não atendeu', hora: '10:12' },
+            { ...mensagem, ...seguro, titulo: 'Mensagem conferida', detalhe: 'Parece seguro', hora: '08:40' },
+          ],
+        },
+        {
+          dia: 'Ontem',
+          itens: [
+            { ...mensagem, ...golpe, titulo: 'Mensagem de golpe', detalhe: 'Pedia Pix com pressa', hora: '19:05' },
+            { ...pedido, ...ajuda, titulo: 'Pediu ajuda', detalhe: 'Ligou para você', hora: '19:07' },
+            { ...ligacao, ...golpe, titulo: 'Ligação de golpe bloqueada', detalhe: 'Fingia ser do INSS · nem tocou', hora: '14:30' },
+            { ...mensagem, ...neutro, titulo: 'Mensagem conferida', detalhe: 'Não deu para ter certeza', hora: '09:18' },
+          ],
+        },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

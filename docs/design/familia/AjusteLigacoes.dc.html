@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ligações suspeitas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F4FB8}a:hover{color:#173c8c}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F7F4EE; color: #1A1A1A; font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; padding: 20px 20px 28px; display: flex; flex-direction: column; gap: 14px">
+  <a href="Idoso.dc.html" style="align-self: flex-start; min-height: 48px; display: flex; align-items: center; gap: 6px; text-decoration: none; color: #1A1A1A; font-size: 17px; font-weight: 700">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>
+    Mãe
+  </a>
+  <h1 style="margin: 0; font-size: 28px; line-height: 1.15; font-weight: 700">Ligações suspeitas</h1>
+
+  <fieldset style="margin: 0; padding: 0; border: none; display: flex; flex-direction: column; gap: 8px">
+    <legend style="padding: 0; margin-bottom: 8px; font-size: 18px; font-weight: 700">Quando um número de golpe ligar</legend>
+    <sc-for list="{{opcoes}}" as="o" hint-placeholder-count="2">
+      <button type="button" role="radio" aria-checked="{{o.marcada}}" onClick="{{o.escolher}}" style="box-sizing: border-box; border-radius: 22px; background: #FFFFFF; padding: 14px; display: flex; align-items: flex-start; gap: 12px; font-family: inherit; color: #1A1A1A; cursor: pointer; text-align: left; border: 2px solid {{o.borda}}">
+        <span style="width: 24px; height: 24px; flex-shrink: 0; box-sizing: border-box; border-radius: 999px; border: 2px solid #1A1A1A; display: flex; align-items: center; justify-content: center; margin-top: 1px">
+          <span style="width: 12px; height: 12px; border-radius: 999px; background: {{o.ponto}}"></span>
+        </span>
+        <span style="display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 17px; font-weight: 700">{{o.titulo}}</span>
+          <span style="font-size: 15px; line-height: 1.35; color: #4A463F">{{o.detalhe}}</span>
+        </span>
+      </button>
+    </sc-for>
+  </fieldset>
+
+  <section style="display: flex; flex-direction: column; gap: 8px">
+    <h2 style="margin: 6px 0 0; font-size: 18px; font-weight: 700">Outros números para barrar</h2>
+    <p style="margin: 0; font-size: 15px; line-height: 1.4; color: #4A463F">Somam à lista de golpistas que já vem no app.</p>
+    <div style="background: #FFFFFF; border: 2px solid #D9D3C7; border-radius: 22px; display: flex; flex-direction: column; overflow: hidden">
+      <div style="min-height: 52px; padding: 0 8px 0 14px; display: flex; align-items: center; justify-content: space-between; font-size: 17px; border-bottom: 2px solid #E3DED3">
+        (11) 90000-0011
+        <button type="button" aria-label="Tirar (11) 90000-0011" style="width: 44px; height: 44px; border: none; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A463F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
+        </button>
+      </div>
+      <div style="min-height: 52px; padding: 0 8px 0 14px; display: flex; align-items: center; justify-content: space-between; font-size: 17px">
+        (21) 90000-0012
+        <button type="button" aria-label="Tirar (21) 90000-0012" style="width: 44px; height: 44px; border: none; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A463F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
+        </button>
+      </div>
+    </div>
+    <div style="display: flex; gap: 8px">
+      <label for="novo" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Número para barrar</label>
+      <input id="novo" inputmode="tel" placeholder="DDD + número" style="flex-grow: 1; min-width: 0; height: 52px; box-sizing: border-box; border: 2px solid #D9D3C7; border-radius: 16px; background: #FFFFFF; padding: 0 14px; font-family: inherit; font-size: 17px; color: #1A1A1A">
+      <button type="button" style="height: 52px; box-sizing: border-box; border: 2px solid #1A1A1A; border-radius: 16px; background: transparent; padding: 0 16px; font-family: inherit; font-size: 17px; font-weight: 700; color: #1A1A1A; cursor: pointer">Barrar</button>
+    </div>
+  </section>
+
+  <div style="margin-top: auto">
+    <a href="Idoso.dc.html" style="min-height: 56px; border-radius: 22px; background: #1E7A46; color: #FFFFFF; text-decoration: none; font-size: 20px; font-weight: 700; display: flex; align-items: center; justify-content: center">Mandar para o celular dela</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { regra: 'avisar' };
+  }
+  renderVals() {
+    const base = [
+      { id: 'avisar', titulo: 'Avisar na tela', detalhe: 'O telefone não toca e aparece “Cuidado! Pode ser golpe”. Ela ainda pode atender.' },
+      { id: 'bloquear', titulo: 'Barrar sem tocar', detalhe: 'A ligação cai sozinha. Ela nem fica sabendo; você vê aqui.' },
+    ];
+    const opcoes = base.map((o) => {
+      const marcada = this.state.regra === o.id;
+      return {
+        ...o,
+        marcada,
+        borda: marcada ? '#1E7A46' : '#D9D3C7',
+        ponto: marcada ? '#1E7A46' : 'transparent',
+        escolher: () => this.setState({ regra: o.id }),
+      };
+    });
+    return { opcoes };
+  }
+}
+</script>
+</body>
+</html>

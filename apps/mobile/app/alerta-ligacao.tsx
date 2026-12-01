@@ -3,13 +3,15 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { cancelarAlerta, encerrarChamada, mostrarTelaChamada } from '../modules/protecao-android';
+import {
+  cancelarAlerta,
+  encerrarChamada,
+  enfileirarEvento,
+  mostrarTelaChamada,
+} from '../modules/protecao-android';
 import { descreverTipo, ehTipoGolpe, formatarTelefone } from '../src/textos';
 import { radius, size, space, type } from '../src/theme';
 import { useTema } from '../src/useTema';
-
-// Cor opaca do botão secundário: branco a 16% sobre dangerDeep (sem transparência no modo protegido).
-const BOTAO_SECUNDARIO = '#8f3138';
 
 // Falha nativa nunca prende a pessoa nesta tela.
 function tentar(acao: () => unknown) {
@@ -22,7 +24,7 @@ function tentar(acao: () => unknown) {
 
 export default function AlertaLigacao() {
   const tema = useTema();
-  const { numero, tipo } = useLocalSearchParams<{ numero?: string; tipo?: string }>();
+  const { numero, tipo, evento } = useLocalSearchParams<{ numero?: string; tipo?: string; evento?: string }>();
   const tipoGolpe = ehTipoGolpe(tipo) ? tipo : 'outro';
   const opacidade = useRef(new Animated.Value(0)).current;
 
@@ -31,7 +33,19 @@ export default function AlertaLigacao() {
     Animated.timing(opacidade, { toValue: 1, duration: 250, useNativeDriver: false }).start();
   }, [opacidade]);
 
+  // A família vê se a pessoa atendeu. Um id fixo por alerta: tocar duas vezes não duplica.
+  const registrar = (resposta: 'nao_atender' | 'atender') => {
+    if (!evento) return;
+    enfileirarEvento({
+      id: `${evento}:resposta`,
+      tipo: 'alerta_respondido',
+      ocorridoEm: new Date().toISOString(),
+      dados: { eventoId: evento, resposta },
+    });
+  };
+
   const naoAtender = () => {
+    tentar(() => registrar('nao_atender'));
     tentar(cancelarAlerta);
     // Se não deu para encerrar, a tela fecha mesmo assim e a chamada segue tocando.
     tentar(encerrarChamada);
@@ -39,6 +53,7 @@ export default function AlertaLigacao() {
   };
 
   const atenderMesmoAssim = () => {
+    tentar(() => registrar('atender'));
     tentar(cancelarAlerta);
     // Traz a tela da ligação do Android para a pessoa atender.
     tentar(mostrarTelaChamada);
@@ -80,7 +95,7 @@ export default function AlertaLigacao() {
         <Pressable
           accessibilityRole="button"
           onPress={atenderMesmoAssim}
-          style={[styles.botao, { backgroundColor: BOTAO_SECUNDARIO }]}
+          style={[styles.botao, { backgroundColor: tema.dangerDeepAction }]}
         >
           <Text style={[type.pAction, { color: tema.onDangerDeep }]}>Atender mesmo assim</Text>
         </Pressable>

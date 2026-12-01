@@ -3,12 +3,13 @@ import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import AlertaLigacao from '../app/alerta-ligacao';
-import { cancelarAlerta, encerrarChamada, mostrarTelaChamada } from '../modules/protecao-android';
+import { cancelarAlerta, encerrarChamada, enfileirarEvento, mostrarTelaChamada } from '../modules/protecao-android';
 
 jest.mock('../modules/protecao-android', () => ({
   encerrarChamada: jest.fn(),
   cancelarAlerta: jest.fn(),
   mostrarTelaChamada: jest.fn(),
+  enfileirarEvento: jest.fn(),
 }));
 jest.mock('expo-haptics', () => ({
   notificationAsync: jest.fn(),
@@ -24,12 +25,14 @@ const cancelar = cancelarAlerta as jest.Mock;
 const mostrarChamada = mostrarTelaChamada as jest.Mock;
 const replace = router.replace as jest.Mock;
 const params = useLocalSearchParams as jest.Mock;
+const enfileirar = enfileirarEvento as jest.Mock;
 
 beforeEach(() => {
   jest.clearAllMocks();
   encerrar.mockReturnValue(true);
   cancelar.mockReset();
   mostrarChamada.mockReset();
+  enfileirar.mockReset();
   params.mockReturnValue({ numero: '+5511900000001', tipo: 'falso_banco' });
 });
 
@@ -116,5 +119,39 @@ describe('tela de alerta da ligação', () => {
     await fireEvent.press(screen.getByText('Atender mesmo assim'));
     expect(mostrarChamada).toHaveBeenCalledTimes(1);
     expect(replace).toHaveBeenCalledTimes(2);
+  });
+
+  it('com o id do evento, "Não atender" registra a resposta e fecha', async () => {
+    params.mockReturnValue({ numero: '+5511900000001', tipo: 'falso_banco', evento: 'e1' });
+    await render(<AlertaLigacao />);
+    await fireEvent.press(screen.getByText('Não atender'));
+    expect(enfileirar).toHaveBeenCalledWith(
+      expect.objectContaining({ tipo: 'alerta_respondido', dados: { eventoId: 'e1', resposta: 'nao_atender' } }),
+    );
+    expect(replace).toHaveBeenCalledWith('/inicio');
+  });
+
+  it('com o id do evento, "Atender mesmo assim" registra "atender"', async () => {
+    params.mockReturnValue({ numero: '+5511900000001', tipo: 'falso_banco', evento: 'e1' });
+    await render(<AlertaLigacao />);
+    await fireEvent.press(screen.getByText('Atender mesmo assim'));
+    expect(enfileirar.mock.calls[0][0].dados).toEqual({ eventoId: 'e1', resposta: 'atender' });
+  });
+
+  it('fecha mesmo se registrar a resposta falhar', async () => {
+    params.mockReturnValue({ numero: '+5511900000001', tipo: 'falso_banco', evento: 'e1' });
+    enfileirar.mockImplementation(() => {
+      throw new Error('falhou');
+    });
+    await render(<AlertaLigacao />);
+    await fireEvent.press(screen.getByText('Não atender'));
+    expect(encerrar).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith('/inicio');
+  });
+
+  it('sem o id do evento, não registra nada', async () => {
+    await render(<AlertaLigacao />);
+    await fireEvent.press(screen.getByText('Não atender'));
+    expect(enfileirar).not.toHaveBeenCalled();
   });
 });

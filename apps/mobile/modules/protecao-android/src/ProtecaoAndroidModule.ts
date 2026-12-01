@@ -1,24 +1,85 @@
 import { NativeModule, requireNativeModule } from 'expo';
 
-import type { NumeroGolpe, Regra, TipoGolpe } from './ProtecaoAndroid.types';
+import type { Alarme, Atendida, ConfigAssistente, Contato, DadosMoveis, EstadoBloqueio, EstadoChamada, EstadoTrava, EstadoVigia, NumeroGolpe, RedeWifi, Regra, ResultadoDestravar, ResultadoLiberar, ResultadoSalvar, TipoGolpe } from './ProtecaoAndroid.types';
 
-declare class ProtecaoAndroidModule extends NativeModule<{}> {
+type Eventos = { aoMudarChamada: (estado: EstadoChamada) => void };
+
+declare class ProtecaoAndroidModule extends NativeModule<Eventos> {
   temPapelTriagem(): boolean;
   pedirPapelTriagem(): Promise<boolean>;
+  ehTelefonePadrao(): boolean;
+  pedirPapelTelefone(): Promise<boolean>;
+  ligarComoTelefone(numero: string): boolean;
   ehTelaInicialPadrao(): boolean;
   abrirEscolhaTelaInicial(): void;
   podeAvisar(): boolean;
   podeUsarTelaCheia(): boolean;
   cancelarAlerta(): void;
+  cancelarAvisoPerdidas(): void;
+  perdidaDeContato(): { nome: string; numero: string; quantidade: number } | null;
   abrirApp(pacote: string): boolean;
   mostrarTelaChamada(): void;
   gravarBase(numeros: NumeroGolpe[], versao: number): void;
   adicionarNumeroTeste(numero: string, tipo: TipoGolpe): void;
+  gravarExtras(numeros: string[]): void;
+  eventosPendentes(): string;
+  confirmarEventos(ids: string[]): void;
+  enfileirarEvento(eventoJson: string): void;
   versaoBase(): number;
   totalNumeros(): number;
   definirRegra(regra: Regra): void;
   regra(): Regra;
   encerrarChamada(): boolean;
+  contatos(): Contato[];
+  gravarContatos(lista: Contato[]): boolean;
+  lanternaDisponivel(): boolean;
+  definirLanterna(acesa: boolean): boolean;
+  nivelSinal(): number;
+  alarmes(): Alarme[];
+  gravarAlarmes(lista: Alarme[]): boolean;
+  podeAgendarAlarmes(): boolean;
+  pararAlarme(): void;
+  adiarAlarme(): void;
+  mostrarSobreBloqueio(mostrar: boolean): Promise<void>;
+  procurarRedes(): Promise<RedeWifi[]>;
+  salvarRede(nome: string, senha: string | null): Promise<ResultadoSalvar>;
+  redeAtual(): string | null;
+  dadosMoveis(): DadosMoveis | null;
+  abrirInternetDoChip(): Promise<boolean>;
+  explicouSalvarRede(): boolean;
+  marcarExplicouSalvarRede(): void;
+  estadoVigia(): EstadoVigia;
+  definirVigia(ativo: boolean): void;
+  temMensagemWhatsapp(): boolean;
+  acessoNotificacoesLigado(): boolean;
+  abrirAcessoNotificacoes(): void;
+  estadoTrava(): EstadoTrava;
+  abrirTravaDoAndroid(): void;
+  abrirAcessibilidade(): void;
+  abrirInfoDoApp(): void;
+  restaurarCelular(): void;
+  leitorAtivo(): boolean;
+  abrirConfiguracaoAcessibilidade(): void;
+  bloquear(motivo: string, frase: string, chaves: string[], conversa: string): boolean;
+  estadoBloqueio(): EstadoBloqueio;
+  liberar(codigo: string): ResultadoLiberar;
+  definirCodigoDestravar(sal: string, hash: string): void;
+  conferirCodigoDestravar(codigo: string): ResultadoDestravar;
+  definirConexao(url: string, token: string): void;
+  definirAssistente(config: ConfigAssistente): void;
+  assistenteLigada(): boolean;
+  testarConferencia(): Promise<boolean>;
+  estadoChamada(): EstadoChamada;
+  atender(): void;
+  recusar(): void;
+  desligar(): void;
+  alternarMudo(): void;
+  alternarVivaVoz(): void;
+  enviarTecla(digito: string): void;
+  ligar(numero: string): void;
+  atendidas(): Atendida[];
+  devolverPapelDiscador(): void;
+  numeroDoAparelho(): string | null;
 }
 
 export default requireNativeModule<ProtecaoAndroidModule>('ProtecaoAndroid');

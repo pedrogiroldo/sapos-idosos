@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cores da tela de ligação, copiadas de src/temaSenior.ts (tema claro). Sempre clara. -->
+<resources>
+  <!-- surface -->
+  <color name="ligacao_surface">#F7F4EE</color>
+  <!-- ink -->
+  <color name="ligacao_ink">#1A1A1A</color>
+  <!-- inkMuted -->
+  <color name="ligacao_ink_muted">#4A463F</color>
+  <!-- inkInverse -->
+  <color name="ligacao_ink_inverse">#FFFFFF</color>
+  <!-- fnLigar -->
+  <color name="ligacao_fn_ligar">#1E7A46</color>
+  <!-- fnMensagens (círculo da inicial do contato) -->
+  <color name="ligacao_fn_mensagens">#1F4FB8</color>
+  <!-- sos -->
+  <color name="ligacao_sos">#C1121F</color>
+  <!-- sosSurface -->
+  <color name="ligacao_sos_surface">#FBEAEA</color>
+  <!-- sosInk -->
+  <color name="ligacao_sos_ink">#8E0D17</color>
+  <!-- surfaceMuted -->
+  <color name="ligacao_surface_muted">#E3DED3</color>
+</resources>
