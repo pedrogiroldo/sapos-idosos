@@ -4,6 +4,8 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from
 
 import {
   adicionarNumeroTeste,
+  bloquear,
+  enfileirarEvento,
   assistenteLigada,
   definirRegra,
   devolverPapelDiscador,
@@ -14,6 +16,7 @@ import {
   versaoBase,
   type Regra,
 } from '../modules/protecao-android';
+import { analisarMensagens } from '../src/analisarMensagens';
 import { useVigia } from '../src/vigia';
 import { CONTATOS_DEMO } from '../src/contatos';
 import { alternarAssistente } from '../src/assistente';
@@ -72,6 +75,18 @@ export default function Demo() {
     setInvalido(!entrou);
     setTotal(novoTotal);
     if (entrou) setNumero('');
+  };
+
+  // Mensagem de golpe sintética pelo caminho real (regras, bloqueio, registro para a família), como
+  // se o leitor da tela tivesse lido no WhatsApp. Cada toque é uma mensagem e uma conversa novas.
+  const simularGolpe = async () => {
+    const texto = 'Oi mãe, mudei de número. Salva esse. Preciso de um Pix de R$ 500 urgente, te devolvo amanhã.';
+    const agora = Date.now();
+    await analisarMensagens(
+      { novas: [texto], contexto: [texto], chaves: [`demo-${agora}|${texto}`], conversa: `demo-${agora}` },
+      { bloquear, registrar: enfileirarEvento, agora: Date.now },
+    );
+    router.replace('/inicio');
   };
 
   const gravar = (lista: typeof CONTATOS_DEMO) => {
@@ -177,6 +192,14 @@ export default function Demo() {
         style={[styles.botao, { backgroundColor: tema.brandSoft }]}
       >
         <Text style={[type.pAction, { color: tema.brandInk }]}>Devolver o telefone ao aparelho</Text>
+      </Pressable>
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={simularGolpe}
+        style={[styles.botao, { backgroundColor: tema.brandSoft }]}
+      >
+        <Text style={[type.pAction, { color: tema.brandInk }]}>Simular golpe no WhatsApp</Text>
       </Pressable>
 
       <Pressable

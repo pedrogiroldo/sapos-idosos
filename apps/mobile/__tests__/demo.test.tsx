@@ -5,14 +5,18 @@ import { PermissionsAndroid, StyleSheet } from 'react-native';
 import Demo from '../app/demo';
 import * as nativo from '../modules/protecao-android';
 import { CONTATOS_DEMO } from '../src/contatos';
+import { analisarMensagens } from '../src/analisarMensagens';
 
 import { escolherModo, lerPareado } from '../src/modo';
 
 const mockRecomecar = jest.fn();
 jest.mock('../src/recomecar', () => ({ useRecomecar: () => mockRecomecar }));
 jest.mock('expo-router', () => ({ router: { replace: jest.fn(), push: jest.fn() } }));
+jest.mock('../src/analisarMensagens', () => ({ analisarMensagens: jest.fn(async () => undefined) }));
 jest.mock('../src/modo', () => ({ lerPareado: jest.fn(), escolherModo: jest.fn(async () => undefined) }));
 jest.mock('../modules/protecao-android', () => ({
+  bloquear: jest.fn(() => true),
+  enfileirarEvento: jest.fn(),
   ehTelaInicialPadrao: jest.fn(() => true),
   ehTelefonePadrao: jest.fn(() => false),
   temPapelTriagem: jest.fn(() => false),
@@ -186,5 +190,21 @@ describe('painel de demo', () => {
     await render(<Demo />);
     await fireEvent.press(await screen.findByText('Devolver o telefone ao aparelho'));
     expect(nativo.devolverPapelDiscador).toHaveBeenCalledTimes(1);
+  });
+
+  // Para a demonstração (pitch): uma mensagem de golpe sintética passa pelo caminho real (regras,
+  // bloqueio, registro para a família), sem precisar de uma conversa de verdade no WhatsApp.
+  it('"Simular golpe no WhatsApp" analisa uma mensagem sintética e volta para o início', async () => {
+    await render(<Demo />);
+    await fireEvent.press(await screen.findByText('Simular golpe no WhatsApp'));
+    expect(analisarMensagens).toHaveBeenCalledTimes(1);
+    const [pedido, acoes] = (analisarMensagens as jest.Mock).mock.calls[0];
+    expect(pedido.novas).toHaveLength(1);
+    expect(pedido.novas[0]).toMatch(/mudei de número/);
+    expect(pedido.contexto).toEqual(pedido.novas);
+    expect(pedido.chaves).toHaveLength(1);
+    expect(typeof acoes.bloquear).toBe('function');
+    expect(typeof acoes.registrar).toBe('function');
+    expect(router.replace).toHaveBeenCalledWith('/inicio');
   });
 });
